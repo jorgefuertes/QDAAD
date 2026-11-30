@@ -215,10 +215,22 @@ func buildImagePage(images map[int][]byte, at, room int, report Progress) (image
 		return imagePage{}, nil, err
 	}
 
+	// A drawing already laid down, by its bytes: the same one asked for under
+	// several numbers is carried once, and the index points twice at it. The
+	// archives repeat themselves freely — see cpcPictureBank — and here the
+	// room is the few kilobytes between the database and the stub.
+	already := make(map[string]int, len(numbers))
+
 	// Filling the page is a pass of its own, after all of them are compressed:
 	// whether one fits depends on what the ones before it took.
 	for i, n := range numbers {
 		one := built[i]
+
+		if at, twice := already[string(one)]; twice {
+			page.starts[n] = at
+
+			continue
+		}
 
 		// Three bytes for the entry this picture will take in the index, on
 		// top of the data itself.
@@ -231,6 +243,7 @@ func buildImagePage(images map[int][]byte, at, room int, report Progress) (image
 		}
 
 		page.starts[n] = at + len(page.body)
+		already[string(one)] = page.starts[n]
 		page.body = append(page.body, one...)
 	}
 

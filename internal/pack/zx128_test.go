@@ -251,10 +251,11 @@ func TestAPictureIsThePlus3Picture(t *testing.T) {
 	require.Equal(t, want, built[3])
 }
 
-// Two copies of one drawing are twice the room on the machine that has least of
-// it. It is said and not fixed: which of the two the adventure should stop
-// naming is the author's call.
-func TestTheSameDrawingTwiceIsSaid(t *testing.T) {
+// One drawing under two numbers is carried once, and how much that saved is
+// said. The archives repeat themselves freely — a location with no drawing of
+// its own gets the generic, stored again — and on this machine room is the
+// thing that runs out.
+func TestTheSameDrawingIsCarriedOnceAndSaid(t *testing.T) {
 	var said []string
 
 	note := func(_ Notice, text string) { said = append(said, text) }
@@ -264,7 +265,17 @@ func TestTheSameDrawingTwiceIsSaid(t *testing.T) {
 	require.NoError(t, err)
 
 	require.Len(t, said, 1)
-	require.Contains(t, said[0], "the same drawing")
+	require.Contains(t, said[0], "already carried under another number")
+
+	// And the banks hold one of them, not two.
+	banks, _, _, err := zx128Pages(
+		map[int][]byte{1: blankScreen(), 2: blankScreen()}, nil, 0x8400, nil, nil)
+	require.NoError(t, err)
+
+	one, _, _, err := zx128Pages(map[int][]byte{1: blankScreen()}, nil, 0x8400, nil, nil)
+	require.NoError(t, err)
+
+	require.Equal(t, len(one[0].body), len(banks[0].body), "both copies were carried")
 }
 
 // A database that reaches the stub has nowhere left to go, and on this machine

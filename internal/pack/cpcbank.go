@@ -203,6 +203,17 @@ func cpcPictureBank(opts Options, gameEnd int, onDisc bool) (cpcBank, error) {
 
 	landed := make(map[int]placed, len(numbers))
 
+	// A drawing already laid down, by its bytes, so that the same one asked for
+	// under several numbers is carried once.
+	//
+	// The archives repeat themselves freely: La Aventura Original's second part
+	// names the generic under twelve numbers, each a location with no drawing
+	// of its own, and the Amstrad edition stores it twelve times. On a machine
+	// where every picture competes for four banks that is a quarter of the
+	// room given away. The index is numbers pointing at places, so two numbers
+	// may point at one place and nothing downstream can tell.
+	already := make(map[string]placed, len(numbers))
+
 	// How much of the buffer the biggest picture read from the disk needs.
 	widest := 0
 
@@ -214,6 +225,13 @@ func cpcPictureBank(opts Options, gameEnd int, onDisc bool) (cpcBank, error) {
 	// does not fit.
 	for _, i := range cpcStandInFirst(numbers, opts.Generic) {
 		number, entry := numbers[i], entries[i]
+
+		if seen, twice := already[string(entry)]; twice {
+			landed[number] = seen
+			bank.carried = append(bank.carried, number)
+
+			continue
+		}
 
 		// The first place it fits, which fills the blocks rather than evening
 		// them out and is what gets the most pictures in.
@@ -257,6 +275,7 @@ func cpcPictureBank(opts Options, gameEnd int, onDisc bool) (cpcBank, error) {
 		at := where[put].at + len(blocks[put])
 
 		landed[number] = placed{config: where[put].config, at: at}
+		already[string(entry)] = landed[number]
 		blocks[put] = append(blocks[put], entry...)
 		bank.carried = append(bank.carried, number)
 	}

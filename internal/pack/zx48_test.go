@@ -86,9 +86,14 @@ func TestTheEmptyIndexStillSaysThereAreNoPictures(t *testing.T) {
 // And a build with pictures says where each one is, in the same backwards
 // order: three bytes a picture, number first and then the address.
 func TestTheIndexPointsAtEachPicture(t *testing.T) {
+	// Two different screens: two of the same would share a place, which is
+	// what TestTheSameDrawingIsCarriedOnce is about.
+	second := make([]byte, screenSize)
+	second[0] = 0xFF
+
 	page, dropped, err := zxPictures(map[int][]byte{
 		3: make([]byte, screenSize),
-		7: make([]byte, screenSize),
+		7: second,
 	}, 0x8400+2000, 2099, nil)
 	require.NoError(t, err)
 	require.Empty(t, dropped, "two blank screens fit in a 48K with room to spare")
@@ -106,6 +111,35 @@ func TestTheIndexPointsAtEachPicture(t *testing.T) {
 
 	at := int(index[5])<<8 | int(index[4])
 	require.Equal(t, page.starts[3], at, "the address of picture 3, backwards")
+}
+
+// One drawing under several numbers is carried once, and the index points at
+// it twice.
+//
+// The archives repeat themselves freely: La Aventura Original's second part
+// names its generic under twelve numbers, each a location with no drawing of
+// its own, and every edition stores it twelve times. Here the room is the few
+// kilobytes between the database and the graphics stub, so carrying one of them
+// is the difference between a few pictures and a few more.
+func TestTheSameDrawingIsCarriedOnce(t *testing.T) {
+	same := make([]byte, screenSize)
+	for i := range same {
+		same[i] = byte(i)
+	}
+
+	page, dropped, err := zxPictures(map[int][]byte{
+		3: same, 7: same, 11: same,
+	}, 0x8400+2000, 2099, nil)
+	require.NoError(t, err)
+	require.Empty(t, dropped)
+
+	require.Equal(t, page.starts[3], page.starts[7], "the same drawing, the same place")
+	require.Equal(t, page.starts[3], page.starts[11])
+
+	// And the page holds one of them, not three.
+	one, _, err := zxPictures(map[int][]byte{3: same}, 0x8400+2000, 2099, nil)
+	require.NoError(t, err)
+	require.Equal(t, len(one.body), len(page.body), "three copies were carried")
 }
 
 // The font that ends up on screen is the one written over the stub, not the one

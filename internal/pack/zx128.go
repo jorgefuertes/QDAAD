@@ -255,8 +255,22 @@ func zx128Pages(
 
 	var dropped []int
 
+	// A drawing already laid down, by its bytes. Two numbers may share a slot:
+	// the index names each picture and says where it is, so nothing stops two
+	// of them saying the same place. See cpcPictureBank, where the same
+	// archives make the same saving.
+	already := make(map[string]zx128Slot, len(numbers))
+
 	for _, n := range order {
 		body := built[n]
+
+		if seen, twice := already[string(body)]; twice {
+			slots = append(slots, zx128Slot{
+				bank: seen.bank, offset: seen.offset, body: nil, picture: n,
+			})
+
+			continue
+		}
 
 		placed := false
 
@@ -268,6 +282,7 @@ func zx128Pages(
 			slots = append(slots, zx128Slot{
 				bank: zx128Banks[i], offset: offset[i], body: body, picture: n,
 			})
+			already[string(body)] = slots[len(slots)-1]
 			offset[i] += len(body)
 			placed = true
 
@@ -343,24 +358,33 @@ func zx128Pictures(
 		built[n] = bodies[i]
 	}
 
-	// Two pictures with the same bytes are two copies of one drawing taking
-	// twice the room, and on this machine room is the thing that runs out. It
-	// is said rather than fixed, because which of the two the adventure should
-	// stop naming is not ours to decide.
+	// Two pictures with the same bytes are one drawing under two numbers, which
+	// the archives do freely: a location with no drawing of its own gets the
+	// generic, stored again. It is carried once and the index points at it
+	// twice — see where the slots are filled — and what is said here is how
+	// much that came to, because on this machine room is the thing that runs
+	// out.
 	seen := make(map[string]int, len(numbers))
+	saved, repeats := 0, 0
 
 	for _, n := range numbers {
 		key := string(built[n])
 
-		if first, repeat := seen[key]; repeat {
-			note.say(NoticeSaid,
-				"pictures %d and %d are the same drawing: using one of them twice would save %d bytes",
-				first, n, len(built[n]))
+		if _, repeat := seen[key]; repeat {
+			saved += len(built[n])
+			repeats++
 
 			continue
 		}
 
 		seen[key] = n
+	}
+
+	if repeats > 0 {
+		note.say(NoticeSaid,
+			"%d of the %d pictures are drawings already carried under another number: "+
+				"they are stored once, which saves %d bytes",
+			repeats, len(numbers), saved)
 	}
 
 	return built, numbers, nil
