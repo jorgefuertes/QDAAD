@@ -3,6 +3,7 @@ package pack
 import (
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -32,6 +33,9 @@ import (
 // one, whatever the machine does inside.
 type Release struct {
 	files []File
+	// owns are glob patterns naming the files a release for this machine
+	// uses. See Owns.
+	owns []string
 }
 
 // File is one named blob of a release. The name is the name the machine's own
@@ -56,6 +60,20 @@ func NewRelease(files ...File) *Release {
 func (r *Release) Add(name, note string, body []byte) {
 	r.files = append(r.files, File{Name: name, Body: body, Note: note})
 }
+
+// Owns says which names in a directory belong to a release for this machine,
+// as the patterns filepath.Match takes. WriteDir clears the ones this build is
+// not writing.
+//
+// It is a list and not a rule because the only thing that can know it is the
+// packager that writes the names: an interpreter opens what it opens, and
+// nothing about the release says which other names it would have opened
+// instead.
+//
+// A machine that declares nothing keeps the old behaviour and clears nothing,
+// which is the right answer where a build writes the same names every time: a
+// rebuild overwrites them and there is nothing stale to leave.
+func (r *Release) Owns(patterns ...string) { r.owns = append(r.owns, patterns...) }
 
 // AsTZX turns a one-tape release into the same tape as a TZX.
 //
@@ -106,30 +124,150 @@ func (r *Release) names() []string {
 	return out
 }
 
-// WriteDir writes the release into a directory, making it if it is not there.
+// WriteDir writes the release into a directory, making it if it is not there,
+// and comes back with the stale files it cleared out of the way.
 //
-// An existing directory is written into rather than emptied, and that is the
-// cautious choice on purpose: the name given is somebody's own path, and a
-// packager that cleared it would be a packager that can delete work. What it
-// will not do is write outside it — a file named with a path separator or a
-// parent is refused, because the names come from a machine's conventions and
-// none of those conventions has a directory in it.
-func (r *Release) WriteDir(dir string) error {
+// An existing directory is **not** emptied, and that is the cautious choice on
+// purpose: the name given is somebody's own path, and a packager that cleared
+// it would be a packager that can delete work. What it clears instead is only
+// what Owns names — the files a release for this machine writes — and only the
+// ones this build is not writing. A README, a note, a subdirectory, anything a
+// person put there: untouched, because none of it is a name the interpreter
+// would open.
+//
+// Leaving them is worse than it sounds, which is why this is here at all. A
+// stale picture is not dead weight: the interpreter opens it by name and plays
+// it, so a drawing deleted from a tree goes on appearing, and on a machine
+// that probes several extensions for one picture an old file under a
+// preferred extension hides the new one under a later one. NextDAAD's own
+// authoring kit clears its RELEASE folder for exactly that reason, after a
+// stale 001.NX2 shadowed a fresh 001.NXI — work/NextDAAD/sd/README.txt.
+//
+// A name may carry a folder — "DATA/GAME.DDB", which is where a NEXTDAAD
+// release keeps everything that is not the interpreter — and what it may not do
+// is leave the directory it was given. An absolute name, or one that climbs
+// with "..", is refused: the names come from a machine's conventions, and no
+// convention asks to write above the folder it was handed.
+func (r *Release) WriteDir(dir string) (cleared []string, err error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return err
+		return nil, err
 	}
 
 	for _, f := range r.files {
-		if f.Name != filepath.Base(f.Name) || f.Name == "." || f.Name == ".." {
-			return fmt.Errorf("%q is not a file name", f.Name)
+		if err := validName(f.Name); err != nil {
+			return nil, err
+		}
+	}
+
+	cleared, err = r.clear(dir)
+	if err != nil {
+		return nil, err
+	}
+
+	for _, f := range r.files {
+		at := filepath.Join(dir, filepath.FromSlash(f.Name))
+
+		if err := os.MkdirAll(filepath.Dir(at), 0o755); err != nil {
+			return nil, err
 		}
 
-		if err := os.WriteFile(filepath.Join(dir, f.Name), f.Body, 0o644); err != nil {
-			return err
+		if err := os.WriteFile(at, f.Body, 0o644); err != nil {
+			return nil, err
+		}
+	}
+
+	return cleared, nil
+}
+
+// validName rejects anything that is not a relative path inside the release.
+//
+// The separator is a slash whatever the host writes, because these names are a
+// machine's own and not this one's: a card formatted on a Next spells its
+// folders the way the interpreter asks for them.
+func validName(name string) error {
+	bad := fmt.Errorf("%q is not a file name", name)
+
+	if name == "" || strings.HasPrefix(name, "/") || filepath.IsAbs(name) {
+		return bad
+	}
+
+	for _, part := range strings.Split(name, "/") {
+		if part == "" || part == "." || part == ".." {
+			return bad
 		}
 	}
 
 	return nil
+}
+
+// clear removes the files this machine's releases use and this one does not
+// write. It runs before the writing so that a name this build does write is
+// never deleted and put back.
+//
+// It looks in the folders this release writes into and nowhere else, so a
+// NEXTDAAD build cleans its own DATA and leaves everything beside it alone.
+// Walking the whole tree would reach a folder that belongs to somebody —
+// another game's, on a card where each one gets its own.
+func (r *Release) clear(root string) ([]string, error) {
+	if len(r.owns) == 0 {
+		return nil, nil
+	}
+
+	writing := make(map[string]bool, len(r.files))
+	folders := map[string]bool{".": true}
+
+	for _, f := range r.files {
+		writing[f.Name] = true
+		folders[path.Dir(f.Name)] = true
+	}
+
+	var cleared []string
+
+	for folder := range folders {
+		entries, err := os.ReadDir(filepath.Join(root, filepath.FromSlash(folder)))
+		if err != nil {
+			if os.IsNotExist(err) {
+				continue
+			}
+
+			return nil, err
+		}
+
+		for _, e := range entries {
+			name := path.Join(folder, e.Name())
+
+			// A folder is never ours to remove: a multi-part NEXTDAAD release
+			// keeps a part's assets in one, and a card holds a game per folder.
+			if e.IsDir() || writing[name] || !r.ours(e.Name()) {
+				continue
+			}
+
+			if err := os.Remove(filepath.Join(root, filepath.FromSlash(name))); err != nil {
+				return nil, err
+			}
+
+			cleared = append(cleared, name)
+		}
+	}
+
+	sort.Strings(cleared)
+
+	return cleared, nil
+}
+
+// ours reports whether a name is one a release for this machine writes.
+//
+// Case-insensitively, because these directories live on the card and the disk
+// of a machine whose filesystem does not care: a 001.nxi left by one tool and
+// a 001.NXI written by another are one file to the interpreter.
+func (r *Release) ours(name string) bool {
+	for _, pattern := range r.owns {
+		if ok, err := filepath.Match(strings.ToUpper(pattern), strings.ToUpper(name)); ok && err == nil {
+			return true
+		}
+	}
+
+	return false
 }
 
 // Listing describes the release for a person, one line per file.

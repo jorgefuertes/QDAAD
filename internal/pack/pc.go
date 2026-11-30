@@ -119,6 +119,16 @@ func PCRelease(database []byte, subtarget string, opts Options) (*Release, error
 
 	release.Add(pcStarter(opts.Name), "starts it", pcBatch())
 
+	// What a PC release holds, so that a rebuild clears what it is no longer
+	// writing. There is one name per picture here rather than six, so the
+	// stale case is narrower than the Next's — a drawing taken out of a tree,
+	// or a font swapped between the two names the interpreter reads
+	// differently — and it is the same hazard: the interpreter opens what is
+	// there by name and plays it.
+	release.Owns(
+		"*.MSD", pcDatabase, pcFont, pcLegacyFont, pcXMessages, pcInterpreter, "*.BAT",
+	)
+
 	return release, nil
 }
 
@@ -175,6 +185,17 @@ func pcFontNote(name string) string {
 // DOS prompt wants: the directory lists one obvious thing to type. Eight
 // characters and no more, because this is a filesystem that gives you eight.
 func pcStarter(name string) string {
+	return shortName(name) + ".BAT"
+}
+
+// shortName is an adventure's name as a filesystem of eight characters will
+// take it: upper case, letters and digits, cut to eight, and "GAME" when what
+// was given leaves nothing.
+//
+// It is shared because two machines name a file after the adventure for the
+// same reason — somebody has to look at a directory and know what to type, or
+// what to launch — and both of them write to a filesystem that gives eight.
+func shortName(name string) string {
 	const dosNameLength = 8
 
 	bare := make([]byte, 0, dosNameLength)
@@ -190,10 +211,10 @@ func pcStarter(name string) string {
 	}
 
 	if len(bare) == 0 {
-		return "GAME.BAT"
+		return "GAME"
 	}
 
-	return string(bare) + ".BAT"
+	return string(bare)
 }
 
 // pcBatch is the batch file itself.

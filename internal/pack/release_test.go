@@ -17,7 +17,8 @@ func TestWritingAReleaseToADirectory(t *testing.T) {
 		File{Name: "PART1.DDB", Body: []byte("database"), Note: "the game"},
 	)
 
-	require.NoError(t, r.WriteDir(dir), "it would not make the directory it was given")
+	_, err := r.WriteDir(dir)
+	require.NoError(t, err, "it would not make the directory it was given")
 
 	for name, want := range map[string]string{"DISK": "loader", "PART1.DDB": "database"} {
 		body, err := os.ReadFile(filepath.Join(dir, name))
@@ -58,14 +59,29 @@ func TestOnlyAReleaseOfOneIsOneFile(t *testing.T) {
 func TestAReleaseCannotEscapeItsDirectory(t *testing.T) {
 	dir := t.TempDir()
 
-	for _, name := range []string{"../escapado", "sub/fichero", "/absoluto", "..", "."} {
-		err := NewRelease(File{Name: name, Body: []byte("x")}).WriteDir(dir)
+	for _, name := range []string{
+		"../escapado", "/absoluto", "..", ".", "",
+		"DATA/../../fuera", "DATA/", "/DATA/fichero",
+	} {
+		_, err := NewRelease(File{Name: name, Body: []byte("x")}).WriteDir(dir)
 		require.ErrorContains(t, err, "is not a file name", "name %q was accepted", name)
 	}
 
 	left, err := os.ReadDir(dir)
 	require.NoError(t, err)
 	require.Empty(t, left, "something was written anyway")
+
+	// A folder inside it is allowed, and made: a NEXTDAAD release keeps
+	// everything but the interpreter in one.
+	_, err = NewRelease(
+		File{Name: "AO1.NEX", Body: []byte("interpreter")},
+		File{Name: "DATA/GAME.DDB", Body: []byte("adventure")},
+	).WriteDir(dir)
+	require.NoError(t, err)
+
+	body, err := os.ReadFile(filepath.Join(dir, "DATA", "GAME.DDB"))
+	require.NoError(t, err)
+	require.Equal(t, "adventure", string(body))
 }
 
 // And the listing a person reads after a build names every file and says what
@@ -81,4 +97,137 @@ func TestTheListingSaysWhatEachFileIsFor(t *testing.T) {
 	require.Contains(t, listing, "DISK")
 	require.Contains(t, listing, "the BASIC loader")
 	require.Contains(t, listing, "2076")
+}
+
+// A rebuild clears the files it is not writing any more, and nothing else.
+//
+// Leaving them is not dead weight: the interpreter opens what is there by
+// name, so a drawing taken out of a tree goes on being played, and on a
+// machine that probes several extensions for one picture an old file under a
+// preferred one hides the new file under a later one.
+func TestARebuildClearsWhatItNoLongerWrites(t *testing.T) {
+	dir := t.TempDir()
+
+	before := NewRelease(
+		File{Name: "GAME.DDB", Body: []byte("one")},
+		File{Name: "003.NX2", Body: []byte("the wide one")},
+		File{Name: "044.NXI", Body: []byte("a drawing this tree had")},
+	)
+	before.Owns("*.NX2", "*.NXI", "GAME.DDB")
+
+	cleared, err := before.WriteDir(dir)
+	require.NoError(t, err)
+	require.Empty(t, cleared, "nothing was there to clear")
+
+	// Somebody's own file, and a directory, neither of them ours.
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "NOTAS.TXT"), []byte("mías"), 0o644))
+	require.NoError(t, os.Mkdir(filepath.Join(dir, "PART2"), 0o755))
+
+	// The second build draws picture 3 the narrow way and has dropped 44.
+	after := NewRelease(
+		File{Name: "GAME.DDB", Body: []byte("two")},
+		File{Name: "003.NXI", Body: []byte("the narrow one")},
+	)
+	after.Owns("*.NX2", "*.NXI", "GAME.DDB")
+
+	cleared, err = after.WriteDir(dir)
+	require.NoError(t, err)
+
+	require.Equal(t, []string{"003.NX2", "044.NXI"}, cleared)
+
+	left := make([]string, 0, 4)
+
+	entries, err := os.ReadDir(dir)
+	require.NoError(t, err)
+
+	for _, e := range entries {
+		left = append(left, e.Name())
+	}
+
+	require.Equal(t, []string{"003.NXI", "GAME.DDB", "NOTAS.TXT", "PART2"}, left)
+
+	// And the file it does write is the new one, not the old one put back.
+	body, err := os.ReadFile(filepath.Join(dir, "GAME.DDB"))
+	require.NoError(t, err)
+	require.Equal(t, "two", string(body))
+}
+
+// A machine that declares nothing clears nothing, which is what every target
+// that is not a directory release wants: the old behaviour, untouched.
+func TestAReleaseThatOwnsNothingClearsNothing(t *testing.T) {
+	dir := t.TempDir()
+
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "003.NXI"), []byte("x"), 0o644))
+
+	cleared, err := NewRelease(File{Name: "GAME.DDB", Body: []byte("x")}).WriteDir(dir)
+	require.NoError(t, err)
+
+	require.Empty(t, cleared)
+	require.FileExists(t, filepath.Join(dir, "003.NXI"))
+}
+
+// The card and the disk these go on have a filesystem that does not care about
+// case, so a 001.nxi left by one tool and a 001.NXI written by another are one
+// file to the interpreter and have to be one file here.
+func TestClearingDoesNotCareAboutCase(t *testing.T) {
+	dir := t.TempDir()
+
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "007.nx2"), []byte("x"), 0o644))
+
+	r := NewRelease(File{Name: "GAME.DDB", Body: []byte("x")})
+	r.Owns("*.NX2")
+
+	cleared, err := r.WriteDir(dir)
+	require.NoError(t, err)
+
+	require.Equal(t, []string{"007.nx2"}, cleared)
+}
+
+// Clearing follows the release into the folders it writes, and no further.
+//
+// Both halves matter. A stale picture under DATA is read by the interpreter
+// exactly like one at the top, so leaving it there would be the same bug in a
+// subdirectory; and a card holds a folder per game, so a packager that walked
+// the whole tree would reach somebody else's.
+func TestClearingFollowsTheReleaseIntoItsFolders(t *testing.T) {
+	dir := t.TempDir()
+
+	before := NewRelease(
+		File{Name: "AO1.NEX", Body: []byte("one")},
+		File{Name: "DATA/GAME.DDB", Body: []byte("one")},
+		File{Name: "DATA/003.NXI", Body: []byte("a drawing this tree had")},
+	)
+	before.Owns("*.NEX", "*.NXI", "*.NXZ", "GAME.DDB")
+
+	_, err := before.WriteDir(dir)
+	require.NoError(t, err)
+
+	// A folder of ours to leave alone, with one of our own names in it.
+	require.NoError(t, os.MkdirAll(filepath.Join(dir, "OTROJUEGO"), 0o755))
+	require.NoError(t, os.WriteFile(
+		filepath.Join(dir, "OTROJUEGO", "004.NXI"), []byte("not ours"), 0o644))
+
+	// And a saved game, which is nobody's to delete.
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "DATA", "PARTIDA.SAV"),
+		[]byte("progress"), 0o644))
+
+	// The second build compresses, so 003 changes name, and renames the
+	// interpreter with the adventure.
+	after := NewRelease(
+		File{Name: "AO.NEX", Body: []byte("two")},
+		File{Name: "DATA/GAME.DDB", Body: []byte("two")},
+		File{Name: "DATA/003.NXZ", Body: []byte("the same drawing, packed")},
+	)
+	after.Owns("*.NEX", "*.NXI", "*.NXZ", "GAME.DDB")
+
+	cleared, err := after.WriteDir(dir)
+	require.NoError(t, err)
+
+	require.Equal(t, []string{"AO1.NEX", "DATA/003.NXI"}, cleared)
+
+	require.NoFileExists(t, filepath.Join(dir, "DATA", "003.NXI"))
+	require.FileExists(t, filepath.Join(dir, "DATA", "003.NXZ"))
+	require.FileExists(t, filepath.Join(dir, "DATA", "PARTIDA.SAV"))
+	require.FileExists(t, filepath.Join(dir, "OTROJUEGO", "004.NXI"),
+		"another game's folder is not this release's to clean")
 }

@@ -116,6 +116,16 @@ func main() {
 					"It costs about a quarter of the disk and hands out Amstrad's " +
 					"CP/M with the adventure, which is why it is asked for.",
 			},
+			&cli.BoolFlag{
+				Name: "compress",
+				Usage: "Pack the pictures with ZX0. Only the Next reads it, and " +
+					"only that machine has the choice: every other one here either " +
+					"compresses because its interpreter cannot read a picture any " +
+					"other way, or cannot at all. A card has no room to run out of, " +
+					"so what this buys is loading speed — about a fifth of the size " +
+					"on La Aventura Original's drawings — against a stream format " +
+					"the interpreter cannot check, which is why it is asked for.",
+			},
 			&cli.StringFlag{
 				Name:    "loading",
 				Aliases: []string{"l"},
@@ -206,7 +216,8 @@ func run(_ context.Context, cmd *cli.Command) error {
 	started := time.Now()
 
 	release, err := assemble(format, parts[0], name,
-		cmd.Int("lines"), cmd.Int("generic"), cmd.Int("ram"), loadingPalette, cmd.Bool("boot"))
+		cmd.Int("lines"), cmd.Int("generic"), cmd.Int("ram"), loadingPalette,
+		cmd.Bool("boot"), cmd.Bool("compress"))
 	if err != nil {
 		return err
 	}
@@ -267,14 +278,26 @@ func report(
 // one knowing about it.
 func assemble(
 	format string, b build.Build, name string, lines, generic, memory int, loadingPalette []byte,
-	boot bool,
+	boot, compress bool,
 ) (*pack.Release, error) {
+	// A flag the machine does not read is worth an error and not a shrug. This
+	// one asks for something visible — smaller pictures, under different names
+	// — so a build that quietly ignored it would look like a build where the
+	// compression did not work, which is a long way from where the fault is.
+	if compress && b.Machine != arch.NEXT {
+		return nil, fmt.Errorf(
+			"--compress is the Next's and this build is for a %s: every other machine "+
+				"here either compresses its pictures because its interpreter cannot read "+
+				"them any other way, or cannot compress them at all", b.Machine)
+	}
+
 	opts := pack.Options{
 		Language: b.Language, Name: name,
 		Charset: b.Charset, Images: b.Images, Palettes: b.Palettes, Loading: b.Loading,
 		XMessages: b.XMessages, Lines: lines, Generic: generic, Memory: memory,
 		LoadingPalette: loadingPalette,
 		Boot:           boot,
+		Compress:       compress,
 		Note:           notes(),
 		Progress:       progress(),
 	}
@@ -320,6 +343,11 @@ func assemble(
 		// interpreter opens. See pack.PCRelease.
 		case arch.PC:
 			return pack.PCRelease(b.Database, b.Subtarget, opts)
+		// And the Next of NEXTDAAD is the same answer again, more so: the
+		// interpreter opens its assets by relative name, so the folder it was
+		// launched from IS its asset directory. See pack.NextDAADRelease.
+		case arch.NEXT:
+			return pack.NextDAADRelease(b.Database, opts)
 		default:
 			return nil, notPackaged(b.Machine)
 		}
@@ -329,6 +357,13 @@ func assemble(
 	// single binary in a file called .tap: not a tape, and not a thing that says
 	// so until a 464 is asked to load it.
 	case formatTAP:
+		// The Next of NEXTDAAD writes ZX in no byte of anything and has no tape
+		// to be: it is told apart here so that it gets its own answer rather
+		// than being pointed at an Amstrad.
+		if b.Machine == arch.NEXT {
+			return nil, noContainer(b.Machine)
+		}
+
 		if b.Machine != arch.ZX {
 			return nil, fmt.Errorf(
 				"a TAP is a Spectrum tape, and this build is for a %s"+
@@ -360,6 +395,10 @@ func assemble(
 	// it any other way would be a second assembly of the same blocks and a
 	// second place for them to go wrong.
 	case formatTZX:
+		if b.Machine == arch.NEXT {
+			return nil, noContainer(b.Machine)
+		}
+
 		if b.Machine != arch.ZX {
 			return nil, fmt.Errorf("a TZX is a Spectrum tape, and this build is for a %s",
 				b.Machine)
@@ -400,6 +439,10 @@ func assemble(
 			return nil, fmt.Errorf(
 				"a PC release is a directory of files and not a disk image: --format %s",
 				formatDir)
+		// And the Next for the same reason: it reads a card, and a card holds
+		// folders rather than disk images of other machines.
+		case arch.NEXT:
+			return nil, noContainer(b.Machine)
 		default:
 			return nil, notPackaged(b.Machine)
 		}
@@ -495,8 +538,24 @@ func isTerminal(f *os.File) bool {
 }
 
 func notPackaged(machine arch.Machine) error {
+	if machine == arch.NEXT {
+		return noContainer(machine)
+	}
+
 	return fmt.Errorf(
-		"only the Spectrum, the CPC, the PCW and the PC are packaged so far, not the %s", machine)
+		"only the Spectrum, the CPC, the PCW, the PC and the Next are packaged so far, "+
+			"not the %s", machine)
+}
+
+// noContainer is the answer for a machine whose release is loose files, asked
+// for as something it can be put inside.
+//
+// It is worth its own sentence rather than falling through to "not packaged":
+// the build did work, and what is wrong is the format and not the machine.
+func noContainer(machine arch.Machine) error {
+	return fmt.Errorf(
+		"a %s release is a folder you copy to a card and launch the interpreter from "+
+			"inside, not a container: --format %s", machine, formatDir)
 }
 
 // write puts the release where it was asked for, as a directory or as the one
@@ -508,8 +567,18 @@ func write(format, out, from string, release *pack.Release) (string, error) {
 	}
 
 	if format == formatDir {
-		if err := release.WriteDir(out); err != nil {
+		cleared, err := release.WriteDir(out)
+		if err != nil {
 			return "", err
+		}
+
+		// Said out loud rather than done quietly. Deleting somebody's file is
+		// not a thing to do in silence, and the reason it is done — a stale
+		// drawing the interpreter would have played — is worth a line.
+		if len(cleared) > 0 {
+			notes()(pack.NoticeSaid, fmt.Sprintf(
+				"cleared out of the way, left by an earlier build: %s",
+				strings.Join(cleared, ", ")))
 		}
 
 		return out, nil

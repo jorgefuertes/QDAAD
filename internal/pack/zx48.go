@@ -148,6 +148,15 @@ type Options struct {
 	// machine whose screens do not carry their own: sixteen pens and the
 	// border, as the firmware numbers its colours. Only the Amstrad wants it.
 	LoadingPalette []byte
+	// Compress asks for the pictures to go in ZX0 rather than raw. Only
+	// NEXTDAAD reads it: every other machine here either compresses because
+	// its interpreter has no other way to read a picture, or cannot at all.
+	//
+	// It is asked for rather than assumed because a card has no size to run
+	// out of, so this buys loading speed and not room, and the failure if the
+	// two ends ever disagree on the format is a picture of noise with nothing
+	// on screen to say why. See nextDAADPicture.
+	Compress bool
 	// Boot asks for a disk that starts on its own. Only the Amstrad PCW reads
 	// it: its releases are ordinary CP/M disks that the player boots a system
 	// disk for and then types a name at, and this puts the system on the disk
