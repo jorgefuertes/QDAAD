@@ -178,6 +178,7 @@ func TestTheSlotSizesAreTheOnesTheInterpretersUse(t *testing.T) {
 		{arch.AMIGA, "", 64 * k},
 		{arch.ST, "", 64 * k},
 		{arch.PC, "vga256", 64 * k},
+		{arch.NEXT, "", 64 * k},
 		// And the ones that cannot: a PC that is not VGA256 has no Maluva to
 		// read them with.
 		{arch.PC, "vga", 0},

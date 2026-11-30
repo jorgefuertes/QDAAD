@@ -853,6 +853,11 @@ func noteLength(m arch.Machine, subtarget string) int {
 	switch m {
 	case arch.ZX81:
 		return 195
+	// The interpreter's own manual says this target scales by 0.6, which would
+	// be 120. The compiler is what actually does the scaling and it says 100,
+	// so 100 is what a database gets. drb.php:1537 on the fork branch.
+	case arch.NEXT:
+		return 100
 	case arch.ZX:
 		// The models with more to do in a frame count faster.
 		switch strings.ToUpper(subtarget) {

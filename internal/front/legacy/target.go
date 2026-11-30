@@ -145,6 +145,12 @@ func cols(m arch.Machine, sub string) int {
 
 	case arch.PCW:
 		return 90
+
+	// Not the Spectrum's 42 even though the machine is a Spectrum: the text
+	// here is the Next's own tilemap and not the ULA screen. The ZX target
+	// with the NEXT subtarget is the other interpreter and does keep 42.
+	case arch.NEXT:
+		return 80
 	}
 
 	// ZX, MSX and anything unlisted.
@@ -172,7 +178,7 @@ func msx2Cols(sub string) int {
 
 func rows(m arch.Machine) int {
 	switch m {
-	case arch.PCW:
+	case arch.PCW, arch.NEXT:
 		return 32
 	case arch.MSX2:
 		return 26

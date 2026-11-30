@@ -21,7 +21,11 @@ func TestTargetSymbols(t *testing.T) {
 		width     string
 	}{
 		{name: "a 128K Spectrum", machine: arch.ZX, subtarget: "128K", cols: 42, rows: 24, width: "BIT8"},
-		{name: "a Next", machine: arch.ZX, subtarget: "NEXT", cols: 42, rows: 24, width: "BIT8"},
+		// The two Nexts, and they are not the same screen. DAAD READY's draws
+		// its text on the Spectrum's own 42 columns; NEXTDAAD's is the Next
+		// tilemap at 80 by 32. drf.pas:126,137 for the second.
+		{name: "a Next of DAAD READY", machine: arch.ZX, subtarget: "NEXT", cols: 42, rows: 24, width: "BIT8"},
+		{name: "a NEXTDAAD", machine: arch.NEXT, cols: 80, rows: 32, width: "BIT8"},
 		{name: "an Amstrad PCW", machine: arch.PCW, cols: 90, rows: 32, width: "BIT8"},
 		{name: "a CPC", machine: arch.CPC, cols: 40, rows: 25, width: "BIT8"},
 		{name: "a Commodore 64", machine: arch.C64, cols: 40, rows: 25, width: "BIT8"},

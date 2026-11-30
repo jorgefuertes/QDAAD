@@ -97,6 +97,12 @@ func xmesSlot(machine arch.Machine, subtarget string) int {
 	case arch.ZX81, arch.MSX, arch.PCW, arch.CPM, arch.HTML, arch.AMIGA, arch.ST:
 		return 64 * k
 
+	// One file for the lot, read from the card on demand, which is the whole
+	// of what a slot means on a machine with a filesystem. drb.php:426 on the
+	// fork branch, and the interpreter opens it as 0.XMB.
+	case arch.NEXT:
+		return 64 * k
+
 	case arch.PC:
 		if strings.EqualFold(subtarget, "vga256") {
 			return 64 * k

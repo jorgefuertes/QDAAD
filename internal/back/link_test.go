@@ -61,6 +61,7 @@ func TestAPauseIsRescaledToTheMachine(t *testing.T) {
 	}{
 		{"a 48K Spectrum counts at 195", arch.ZX, "48K", 200, 195},
 		{"a 128K one counts at 100", arch.ZX, "128K", 200, 100},
+		{"and so does a NEXTDAAD", arch.NEXT, "", 200, 100},
 		{"a PC is the unit itself", arch.PC, "VGA", 200, 200},
 		{"a CPC counts slower", arch.CPC, "", 100, 150},
 		{"and cannot be asked for more than a byte", arch.CPC, "", 200, 255},

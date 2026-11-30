@@ -123,3 +123,29 @@ func TestParse(t *testing.T) {
 	_, err = Parse("SPECTRUM")
 	require.Error(t, err)
 }
+
+// The screens we know the size of, and one we do not. These numbers are said
+// twice — here and in the front end's cols and rows, which is where a source
+// reads COLS and ROWS from — so a machine listed here must match there.
+func TestTextSize(t *testing.T) {
+	for _, tc := range []struct {
+		m          Machine
+		rows, cols int
+		known      bool
+	}{
+		{m: PC, rows: 25, cols: 53, known: true},
+		{m: ZX, rows: 24, cols: 42, known: true},
+		{m: NEXT, rows: 32, cols: 80, known: true},
+		// Not every machine is on the list, and a caller has to be able to
+		// tell a screen it does not know from a screen of nought by nought.
+		{m: CPC},
+	} {
+		t.Run(tc.m.String(), func(t *testing.T) {
+			rows, cols, known := tc.m.TextSize()
+
+			require.Equal(t, tc.known, known)
+			require.Equal(t, tc.rows, rows)
+			require.Equal(t, tc.cols, cols)
+		})
+	}
+}

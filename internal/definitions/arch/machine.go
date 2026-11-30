@@ -104,8 +104,18 @@ var machines = map[Machine]MachineData{
 	CPM:  {name: "CPM", baseAddress: 0x2000, bits: 8},
 	// NEXTDAAD only exists on the origin/nextdaad branch of the DRC fork, and
 	// the mainline compiler has no target of this name — a Next is reached
-	// there as the ZX target with the NEXT subtarget. The width is the Z80N's.
-	NEXT: {name: "NEXTDAAD", baseAddress: 0x0000, bits: 8},
+	// there as the ZX target with the NEXT subtarget, which is a different
+	// interpreter and a different screen. The width is the Z80N's.
+	//
+	// The base is zero because the pointers in one of these databases are
+	// offsets into the file and not addresses: the interpreter needs no load
+	// address to read them, which is what lets a database reach 64 KiB here
+	// where a classic Spectrum one stops at 31744. See nextdaad.inc:195-209.
+	//
+	// Text is a hardware tilemap of 80 by 32, not a bitmap the interpreter
+	// draws into, so there is only ever this one size. drf.pas:126,137 on the
+	// fork branch.
+	NEXT: {name: "NEXTDAAD", baseAddress: 0x0000, bits: 8, textRows: 32, textCols: 80},
 	HTML: {name: "HTML", baseAddress: 0x0000, wordAligned: true},
 	CP4:  {name: "CP4", baseAddress: 0x7080, bits: 8},
 	// MSX2 is absent from the non-zero base list in drb.php, so it falls
