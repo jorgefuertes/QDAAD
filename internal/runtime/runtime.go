@@ -29,9 +29,10 @@ import (
 // tree, so that the desktop players can be left out by a build tag and actually
 // save their bytes. An //go:embed of the directory would carry them regardless.
 //
-//go:embed assets/zx assets/zx48 assets/zx128 assets/zxplus3 assets/zxnext assets/zxuno
+//go:embed assets/zx assets/zx48 assets/zx128 assets/zxplus3 assets/zxuno
 //go:embed assets/zxesxdos assets/cpc assets/c64 assets/cp4 assets/msx1
 //go:embed assets/msx2 assets/pcw assets/st assets/amiga assets/pc
+//go:embed assets/nextdaad
 var classic embed.FS
 
 // sources is where read looks, in order. The desktop build adds its own.
@@ -39,17 +40,16 @@ var sources = []fs.FS{classic}
 
 // Target names one machine to emit for.
 //
-// It is not arch.Machine, and it cannot be: six of these are the same machine.
-// A 48K Spectrum, a 128K, a +3, a Next, a ZX-Uno and an esxDOS all write ZX in
-// byte 1 of the database, and each one needs a different interpreter. What
-// tells them apart is the target, which is what the build asks for.
+// It is not arch.Machine, and it cannot be: five of these are the same machine.
+// A 48K Spectrum, a 128K, a +3, a ZX-Uno and an esxDOS all write ZX in byte 1
+// of the database, and each one needs a different interpreter. What tells them
+// apart is the target, which is what the build asks for.
 type Target string
 
 const (
 	ZX48     Target = "zx48"
 	ZX128    Target = "zx128"
 	ZXPlus3  Target = "zxplus3"
-	ZXNext   Target = "zxnext"
 	ZXUno    Target = "zxuno"
 	ZXesxDOS Target = "zxesxdos"
 	CPC      Target = "cpc"
@@ -61,6 +61,7 @@ const (
 	ST       Target = "st"
 	Amiga    Target = "amiga"
 	PC       Target = "pc"
+	NextDAAD Target = "nextdaad"
 )
 
 // Runtime is everything a target needs to have a game built for it.
@@ -99,10 +100,6 @@ var runtimes = map[Target]Runtime{
 	ZXPlus3: {interpreter: map[language.Language]string{
 		language.LanguageEnglish: "zxplus3/DSP3E3.BIN",
 		language.LanguageSpanish: "zxplus3/DSP3S3.BIN",
-	}},
-	ZXNext: {interpreter: map[language.Language]string{
-		language.LanguageEnglish: "zxnext/DSNEXTE3.BIN",
-		language.LanguageSpanish: "zxnext/DSNEXTS3.BIN",
 	}},
 	ZXUno: {interpreter: map[language.Language]string{
 		language.LanguageEnglish: "zxuno/DSZXUNOE3.BIN",
@@ -194,6 +191,21 @@ var runtimes = map[Target]Runtime{
 			language.LanguageSpanish: "pc/PCDAAD.EXE",
 		},
 		companions: []string{"pc/PC.FNT"},
+	},
+	// One binary and no language variant, which no other target here manages:
+	// a NEXTDAAD interpreter reads its system messages out of the database and
+	// carries none of its own, so English and Spanish are the same file.
+	//
+	// This is v0.14.0-beta, and it wants a Next core of 3.03.03 or later: an
+	// older one stops at the first frame with "NextDAAD needs core 3.03.03 or
+	// later" on a magenta bar. That rules out ZEsarUX 13.0, whose tbblue is
+	// older, so a release built here is testable on hardware or on CSpect
+	// 4.5.9.0 and no longer in the emulator the rest of this project uses.
+	NextDAAD: {
+		interpreter: map[language.Language]string{
+			language.LanguageEnglish: "nextdaad/NEXTDAAD.NEX",
+			language.LanguageSpanish: "nextdaad/NEXTDAAD.NEX",
+		},
 	},
 }
 
