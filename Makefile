@@ -304,7 +304,22 @@ example-ao-pc:
 			tmp/ao-pc-part$$part; \
 	done
 
-example-ao: example-ao-48 example-ao-128 example-ao-p3 example-ao-p3x example-ao-cpc example-ao-pcw example-ao-pc
+# The Spectrum Next, under NEXTDAAD rather than under DAAD READY's own Next:
+# one folder per part, which is what that interpreter reads — it opens its
+# assets by relative name, so the folder it was launched from is its asset
+# directory. The drawings are the Amiga edition's, sixteen colours apiece on a
+# machine that draws 256, converted by script/amigapcx; the windows are
+# measured for 80 columns by 32 rows. See
+# examples/AO/ZXSpectrum/Next/README.md.
+example-ao-next:
+	@for part in 1 2; do \
+		go run cmd/qdaad/qdaad.go compile -i "$(AO_EX)/Next/part$$part/game.sce" \
+			-o tmp/ao-next-part$$part -f build -m next -v 3 --part $$part; \
+		go run cmd/qpack/qpack.go -f dir -o tmp/AONEXT-$$part --name AO$$part \
+			tmp/ao-next-part$$part; \
+	done
+
+example-ao: example-ao-48 example-ao-128 example-ao-p3 example-ao-p3x example-ao-cpc example-ao-pcw example-ao-pc example-ao-next
 
 # Plays the walkthroughs in examples/AO/test, which is the first part of La
 # Aventura Original won and the second part entered, in the test language qrun

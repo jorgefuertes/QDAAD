@@ -327,12 +327,18 @@ func TestTheTablesTheLoopCallsAreNotCalledDeadCode(t *testing.T) {
 // answer then is to delete it.
 func TestTheExampleLoopsKeepWhatTheDecompilerCannotWriteYet(t *testing.T) {
 	kept := []string{
-		"PICTURE @38",  // the location's own picture, by indirection
-		"DISPLAY 0",    // which PICTURE only prepares
-		"CLEAR   40",   // "this location has a drawing", for the generic one
-		"SET     40",   //
-		"WINAT   14 0", // and the text below the picture rather than on it
-		"WINSIZE 24 42",
+		"PICTURE @38", // the location's own picture, by indirection
+		"DISPLAY 0",   // which PICTURE only prepares
+		"CLEAR   40",  // "this location has a drawing", for the generic one
+		"SET     40",  //
+		// And the text below the picture rather than on it. Without the
+		// numbers, because they are the machine's and not the loop's: the Next
+		// tree's text window is at row 18 of a screen of 32 where the
+		// Spectrum's is at row 14 of 24. What this is guarding is that the
+		// window is moved at all — the generated loop has no pictures to move
+		// it for, which the WINSIZE 0 0 below is the other half of.
+		"WINAT",
+		"WINSIZE",
 		// And the timeout asked for the way HASAT names a bit, which is not by
 		// flag number: 87 is flag 49 bit 7, and the 49 that used to be here is
 		// flag 53 bit 1 and never true when the clock runs out.
@@ -347,7 +353,7 @@ func TestTheExampleLoopsKeepWhatTheDecompilerCannotWriteYet(t *testing.T) {
 	loops, err := filepath.Glob(filepath.Join("..", "..", "..",
 		"examples", "AO", "ZXSpectrum", "*", "part*", v3LoopFile))
 	require.NoError(t, err)
-	require.Len(t, loops, 6, "three trees, two parts")
+	require.Len(t, loops, 8, "four trees, two parts")
 
 	for _, path := range loops {
 		t.Run(filepath.Base(filepath.Dir(path)), func(t *testing.T) {

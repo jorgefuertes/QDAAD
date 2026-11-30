@@ -19,6 +19,9 @@ ZXSpectrum/+3/           README.md, part1/, part2/   two disks, and the two
                                                      the same drawings
 ZXSpectrum/+3_Extended/  README.md, part1/, part2/   the same two disks, with
                                                      the 16-bit editions' texts
+ZXSpectrum/Next/         README.md, part1/, part2/   two folders for a card,
+                                                     with the Amiga edition's
+                                                     drawings in 256 colours
 Amstrad/CPC/             README.md, part1/, part2/   two disks and two tapes,
                                                      with the Amstrad's own
                                                      drawings and font
@@ -50,6 +53,15 @@ The Amstrad tree is the +3 Extended one with its pictures swapped: same text,
 and everything drawn taken out of the Amstrad edition of 1989 instead of the
 Spectrum's. It is the one place the two engines can be held against each other
 scene by scene.
+
+The Next tree is for **NextDAAD**, which is not DAAD READY's Next: it is a
+separate interpreter, MIT licensed and with a source of its own, and the two
+read none of each other's files. A release there is a folder you copy to a card
+and launch the interpreter from inside, the screen is 80 columns by 32 rows of
+hardware tilemap, and the drawings are the Amiga edition's — the one pairing
+here where the artwork is not what runs out, since the Amiga drew sixteen
+colours a picture and the Next draws 256. See
+[its README](ZXSpectrum/Next/README.md).
 
 ## Where each file comes from
 
