@@ -173,3 +173,49 @@ func TestEveryOffsetAndLengthComesBack(t *testing.T) {
 		})
 	}
 }
+
+// The two formats are not interchangeable, and this is the test that says so.
+//
+// They differ in two runs of bits — a new offset's high half, and the end
+// marker — which is few enough that a stream in the wrong one decodes a few
+// hundred bytes before it comes apart. That is what makes it worth pinning: a
+// picture that is half right and then noise looks like a corrupt file, and the
+// thing actually wrong is which of two formats somebody asked for.
+func TestTheTwoFormatsAreNotInterchangeable(t *testing.T) {
+	// Long enough to need a new offset: a short run of literals never writes
+	// one, and a new offset is where the two formats part.
+	data := bytes.Repeat([]byte("la aventura original "), 64)
+
+	ours := Compress(data)
+	classic := CompressClassic(data)
+
+	require.NotEqual(t, ours, classic, "the two formats came out the same")
+	require.Len(t, classic, len(ours), "and they are the same size, bit for bit")
+
+	// Each reads its own.
+	back, err := Decompress(ours)
+	require.NoError(t, err)
+	require.Equal(t, data, back)
+
+	back, err = DecompressClassic(classic)
+	require.NoError(t, err)
+	require.Equal(t, data, back)
+
+	// And neither reads the other's. What it must not do is come back with
+	// something that looks like an answer.
+	for _, tc := range []struct {
+		name string
+		read func([]byte) ([]byte, error)
+		from []byte
+	}{
+		{"ours reading classic", Decompress, classic},
+		{"classic reading ours", DecompressClassic, ours},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			back, err := tc.read(tc.from)
+			if err == nil {
+				require.NotEqual(t, data, back, "it read the other format's stream")
+			}
+		})
+	}
+}

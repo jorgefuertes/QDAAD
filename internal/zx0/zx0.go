@@ -105,12 +105,32 @@ const (
 // writes it down. The two halves are worth keeping apart — what the format can
 // say is one problem and which of the things it can say is cheapest is another,
 // and only the first of them is the machine's.
-func Compress(data []byte) []byte {
+func Compress(data []byte) []byte { return compress(data, false) }
+
+// CompressClassic encodes data as a ZX0 stream in the classic format, which is
+// Saukas' own ZX0 v1 and the one his -c switch writes.
+//
+// It differs from Compress in two runs of bits and nothing else: the data bits
+// of a new offset's high half, and the same bits in the end marker, go out
+// complemented. Everything else — the literals, the lengths, the offset's low
+// byte — is identical, and so is the size.
+//
+// Two formats and not one because the decoder decides, and the decoders here
+// disagree. The one the Spectrum and Amstrad interpreters carry builds the
+// offset's high half by counting up from 0xFE, so it wants those bits
+// inverted; NextDAAD's reads the value straight and negates it afterwards
+// (zx0_elias then "xor a / sub c", src/overlay2.asm), so it wants them plain.
+// Hand either one the other's stream and it reads a few hundred bytes and then
+// walks off the end — which on a Next is a picture that never appears, with
+// nothing on screen to say why.
+func CompressClassic(data []byte) []byte { return compress(data, true) }
+
+func compress(data []byte, classic bool) []byte {
 	if len(data) == 0 {
 		return nil
 	}
 
-	w := &writer{}
+	w := &writer{classic: classic}
 
 	lastOffset := initialOffset
 	at := 0
@@ -162,6 +182,8 @@ type writer struct {
 	// of its bits are still free.
 	at   int
 	left int
+	// classic picks which of the two formats goes out. See CompressClassic.
+	classic bool
 }
 
 func (w *writer) bit(b int) {
@@ -245,9 +267,19 @@ func (w *writer) match(offset, length int) {
 
 // eliasBits writes a run of data bits with no leading value: when the decoder
 // reads an offset its counter is already loaded, so what it wants is the bits.
+//
+// This is the one place the two formats part company. The bits computed here
+// are the ones that walk a counter up from 0xFE, which is the inverted form;
+// the classic format writes the value's own bits, which is the same run
+// complemented. See CompressClassic.
 func (w *writer) eliasBits(bits []int) {
 	for _, b := range bits {
 		w.bit(0)
+
+		if w.classic {
+			b = 1 - b
+		}
+
 		w.bit(b)
 	}
 
@@ -317,8 +349,14 @@ func (w *writer) end() {
 // flow follows its labels and the comments name them, because what makes it
 // worth having is that the two can be read side by side. Nothing plays
 // anything with it — it is what the tests hold the coder against.
-func Decompress(src []byte) ([]byte, error) {
-	r := &reader{src: src, a: 0x80}
+func Decompress(src []byte) ([]byte, error) { return decompress(src, false) }
+
+// DecompressClassic reads what CompressClassic writes. See that for why there
+// are two.
+func DecompressClassic(src []byte) ([]byte, error) { return decompress(src, true) }
+
+func decompress(src []byte, classic bool) ([]byte, error) {
+	r := &reader{src: src, a: 0x80, classic: classic}
 
 	var (
 		out    []byte
@@ -398,6 +436,8 @@ type reader struct {
 	src []byte
 	i   int
 	a   byte
+	// classic is the format being read. See CompressClassic.
+	classic bool
 }
 
 var errTruncated = errors.New("zx0: the stream ends in the middle of something")
@@ -494,6 +534,10 @@ func (r *reader) offset() (offset, length int, done bool, err error) {
 		data, err := r.bitAt()
 		if err != nil {
 			return 0, 0, false, err
+		}
+
+		if r.classic {
+			data = 1 - data
 		}
 
 		counter = (counter<<1 | data) & 0xFFFF

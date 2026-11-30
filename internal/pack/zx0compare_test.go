@@ -38,44 +38,61 @@ const (
 
 // The two formats Saukas' compress() writes, as its invert_mode takes them.
 //
-// classicMode is the oracle: it is what DCP.c:301 passes, and the only one the
-// interpreter's decoder reads. otherMode is here to be refused — see
-// TestTheClassicModeIsTheOneOurDecoderReads.
+// They are named for which decoder reads them and not for which is older,
+// because the other naming is what cost us a day. This file used to call mode
+// 1 "classic" on the grounds that DCP passes it — and then NextDAAD's depacker
+// asked in capitals for "ZX0 CLASSIC (v1)", which looked like the same thing
+// and is the other one. Every picture in the first Next build came out blank.
+//
+// invertedMode is what the Spectrum and Amstrad interpreters here read: their
+// decoder builds a new offset's high half by counting up from 0xFE, so it
+// wants those bits complemented. classicMode is Saukas' own v1, which reads
+// the value straight — NextDAAD's, and nothing else here.
 const (
-	classicMode = "1"
-	otherMode   = "0"
+	invertedMode = "1"
+	classicMode  = "0"
 )
 
-// TestTheClassicModeIsTheOneOurDecoderReads pins which ZX0 this is.
+// TestEachDecoderReadsItsOwnModeAndNotTheOther pins which ZX0 is which.
 //
-// Saukas' compress() takes an invert_mode, and the two modes are two formats:
-// one of them is what dzx0_standard.asm reads — the 68 bytes of Z80 the
-// interpreter runs, and what internal/zx0's Decompress is a translation of —
-// and the other walks it off into memory. DCP.c:301 passes TRUE, so TRUE is
-// what the reference pipeline writes and what the rest of this file compares
-// against.
+// Saukas' compress() takes an invert_mode and the two modes are two formats.
+// Both of them are written here now — the Spectrum and the Amstrad get one,
+// the Next gets the other — so what has to be pinned is not "which one" but
+// that each of ours reads the reference's matching mode and refuses the other.
 //
-// This asks rather than trusts the call site, because of what the answer costs
-// if it ever changes: every picture on every tape and disk written here is a
-// stream our coder wrote, so the mode is not a detail of the comparison, it is
-// the ground the pictures stand on.
-func TestTheClassicModeIsTheOneOurDecoderReads(t *testing.T) {
+// It asks rather than trusts the call sites because of what the answer costs:
+// every picture on every tape, disk and card written here is a stream our
+// coder wrote, so the mode is not a detail of the comparison, it is the ground
+// the pictures stand on.
+func TestEachDecoderReadsItsOwnModeAndNotTheOther(t *testing.T) {
 	reference, _ := setUp(t)
 
 	// A block with a run in it. The question is how an offset is coded, so a
 	// block the coder finds no match in would not tell the modes apart.
 	block := []byte("the same bytes over and over, the same bytes over and over")
 
-	back, err := zx0.Decompress(reference(t, classicMode, block))
-	require.NoError(t, err, "the classic mode is unreadable, which leaves no format to write")
-	require.Equal(t, block, back)
+	for _, tc := range []struct {
+		name string
+		mode string
+		read func([]byte) ([]byte, error)
+		deaf string
+	}{
+		{"the inverted mode", invertedMode, zx0.Decompress, classicMode},
+		{"the classic mode", classicMode, zx0.DecompressClassic, invertedMode},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			back, err := tc.read(reference(t, tc.mode, block))
+			require.NoError(t, err, "unreadable, which leaves no format to write")
+			require.Equal(t, block, back)
 
-	// And the other mode is not, which is what makes the first a choice and
-	// not a coincidence.
-	back, err = zx0.Decompress(reference(t, otherMode, block))
+			// And the other mode is not, which is what makes the first a
+			// choice and not a coincidence.
+			back, err = tc.read(reference(t, tc.deaf, block))
 
-	require.False(t, err == nil && bytes.Equal(block, back),
-		"both modes read back, so this tells the two formats nothing apart")
+			require.False(t, err == nil && bytes.Equal(block, back),
+				"both modes read back, so this tells the two formats nothing apart")
+		})
+	}
 }
 
 // TestSaukasOwnStreamsReadBack is the check the rest of the ZX0 work rests on.
@@ -92,7 +109,7 @@ func TestSaukasOwnStreamsReadBack(t *testing.T) {
 
 	for _, b := range blocks {
 		t.Run(b.name, func(t *testing.T) {
-			back, err := zx0.Decompress(reference(t, classicMode, b.body))
+			back, err := zx0.Decompress(reference(t, invertedMode, b.body))
 			require.NoError(t, err, "our decoder would not read the reference's stream")
 			require.Equal(t, b.body, back, "the reference's stream came back wrong")
 		})
@@ -114,13 +131,43 @@ func TestOurStreamsReadBack(t *testing.T) {
 	}
 }
 
+// TestOurStreamsAreTheReferenceStreams is the direction the other tests do not
+// cover, and the one that matters to anything outside this package.
+//
+// The two above are a round trip and a read-of-his: they prove our decoder and
+// our coder agree with each other, and that ours reads his. None of that says
+// what a *third* decoder makes of what we write — and ours is a transcription
+// of one particular decoder, so a shared misreading would pass both and still
+// put a picture of noise on a real machine. There is no reference decompressor
+// here to read our streams with, so the next best thing is to require that
+// they are not ours at all: byte for byte, what Saukas' coder writes.
+//
+// That is a real requirement and not a happy accident. Our match finder was
+// greedy once and his has always been a shortest path, so his streams were
+// smaller; the parse was rewritten to match. If this ever fails, the question
+// is not "is the stream still valid" — it is "which of the two formats are we
+// writing", and the answer decides whether every picture on every card, tape
+// and disk this writes comes out.
+func TestOurStreamsAreTheReferenceStreams(t *testing.T) {
+	reference, blocks := setUp(t)
+
+	for _, b := range blocks {
+		t.Run(b.name, func(t *testing.T) {
+			require.Equal(t, reference(t, invertedMode, b.body), zx0.Compress(b.body),
+				"the inverted mode")
+			require.Equal(t, reference(t, classicMode, b.body), zx0.CompressClassic(b.body),
+				"the classic mode")
+		})
+	}
+}
+
 // TestWhatOurCoderCostsAgainstSaukas reports and does not judge.
 //
-// Our match finder is greedy and his runs a shortest path over the same
-// format, so his streams are smaller and ours are not wrong. The number is
-// here to be read: it is what decides whether writing the shortest path is
-// worth it, and on a 48K tape — where what fits is counted in pictures — a few
-// per cent is a picture or two.
+// It was written when our match finder was greedy and his was a shortest path,
+// so his streams were smaller and the number said how much that cost. The
+// parse was rewritten and the number is zero now, which the test above turns
+// into a requirement — this one stays as the measurement that would show a
+// drift coming before the equality breaks.
 func TestWhatOurCoderCostsAgainstSaukas(t *testing.T) {
 	reference, blocks := setUp(t)
 
@@ -129,7 +176,7 @@ func TestWhatOurCoderCostsAgainstSaukas(t *testing.T) {
 	worst, worstAt := 0, ""
 
 	for _, b := range blocks {
-		them := len(reference(t, classicMode, b.body))
+		them := len(reference(t, invertedMode, b.body))
 		us := len(zx0.Compress(b.body))
 
 		raw += len(b.body)
