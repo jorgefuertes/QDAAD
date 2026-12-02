@@ -41,6 +41,7 @@ const (
 	formatTZX  = "tzx"
 	formatCDT  = "cdt"
 	formatDSK  = "dsk"
+	formatST   = "st"
 	formatQRun = "qrun"
 )
 
@@ -57,7 +58,7 @@ func main() {
 				Value:   formatDir,
 				Usage: "What to write: " + formatDir + " for everything the machine " +
 					"needs as files, " + formatTAP + ", " + formatTZX + " or " +
-					formatCDT + " for a tape, " + formatDSK + " for a disk, or " + formatQRun +
+					formatCDT + " for a tape, " + formatDSK + " or " + formatST + " for a disk, or " + formatQRun +
 					" for a container our own interpreter reads without guessing " +
 					"at anything.",
 			},
@@ -125,6 +126,16 @@ func main() {
 					"so what this buys is loading speed — about a fifth of the size " +
 					"on La Aventura Original's drawings — against a stream format " +
 					"the interpreter cannot check, which is why it is asked for.",
+			},
+			&cli.BoolFlag{
+				Name: "classic",
+				Usage: "Put the illustrations in the archive DAAD's own interpreters " +
+					"read rather than the one ADP does. Only the Atari ST has two, " +
+					"and they are not interchangeable: DSTEI3.PRG plays the classic " +
+					"one and stops on the other, and ADP on an Atari walks off into " +
+					"low memory on the classic one — on ours and on the one inside " +
+					"The Secret of Barron Wood's own disk alike. A release carries " +
+					"ADP, so this is for building for the Atari's own interpreter.",
 			},
 			&cli.StringFlag{
 				Name:    "loading",
@@ -217,7 +228,7 @@ func run(_ context.Context, cmd *cli.Command) error {
 
 	release, err := assemble(format, parts[0], name,
 		cmd.Int("lines"), cmd.Int("generic"), cmd.Int("ram"), loadingPalette,
-		cmd.Bool("boot"), cmd.Bool("compress"))
+		cmd.Bool("boot"), cmd.Bool("compress"), cmd.Bool("classic"))
 	if err != nil {
 		return err
 	}
@@ -278,7 +289,7 @@ func report(
 // one knowing about it.
 func assemble(
 	format string, b build.Build, name string, lines, generic, memory int, loadingPalette []byte,
-	boot, compress bool,
+	boot, compress, classic bool,
 ) (*pack.Release, error) {
 	// A flag the machine does not read is worth an error and not a shrug. This
 	// one asks for something visible — smaller pictures, under different names
@@ -291,6 +302,15 @@ func assemble(
 				"them any other way, or cannot compress them at all", b.Machine)
 	}
 
+	// And the same for the other archive, which is the Atari's and only the
+	// Atari's: it is the one machine here with two interpreters that read
+	// different files.
+	if classic && b.Machine != arch.ST {
+		return nil, fmt.Errorf(
+			"--classic is the Atari ST's and this build is for a %s: no other "+
+				"machine here has two archive formats to pick between", b.Machine)
+	}
+
 	opts := pack.Options{
 		Language: b.Language, Name: name,
 		Charset: b.Charset, Images: b.Images, Palettes: b.Palettes, Loading: b.Loading,
@@ -298,6 +318,7 @@ func assemble(
 		LoadingPalette: loadingPalette,
 		Boot:           boot,
 		Compress:       compress,
+		Classic:        classic,
 		Note:           notes(),
 		Progress:       progress(),
 	}
@@ -348,6 +369,12 @@ func assemble(
 		// launched from IS its asset directory. See pack.NextDAADRelease.
 		case arch.NEXT:
 			return pack.NextDAADRelease(b.Database, opts)
+		// The Atari makes it four. A directory is all the ST has for now — its
+		// floppy is a FAT12 image and nothing here writes one yet — and it is
+		// not a stopgap: Hatari runs a directory as it stands with --harddrive.
+		// See pack.STRelease.
+		case arch.ST:
+			return pack.STRelease(b.Database, opts)
 		default:
 			return nil, notPackaged(b.Machine)
 		}
@@ -411,6 +438,21 @@ func assemble(
 
 		return tape.AsTZX()
 
+	// The Atari's floppy: a 720K FAT12 image, which is an MS-DOS disk because
+	// that is what an ST read.
+	case formatST:
+		if b.Machine != arch.ST {
+			return nil, fmt.Errorf(
+				"a .ST is an Atari floppy, and this build is for a %s", b.Machine)
+		}
+
+		release, err := pack.STRelease(b.Database, opts)
+		if err != nil {
+			return nil, err
+		}
+
+		return release.AsFloppy(name + ".st")
+
 	case formatDSK:
 		var (
 			body []byte
@@ -443,6 +485,9 @@ func assemble(
 		// folders rather than disk images of other machines.
 		case arch.NEXT:
 			return nil, noContainer(b.Machine)
+		// The Atari's floppy is neither a .dsk nor written yet.
+		case arch.ST:
+			return nil, noFloppyYet(b.Machine, ".ST")
 		default:
 			return nil, notPackaged(b.Machine)
 		}
@@ -543,8 +588,8 @@ func notPackaged(machine arch.Machine) error {
 	}
 
 	return fmt.Errorf(
-		"only the Spectrum, the CPC, the PCW, the PC and the Next are packaged so far, "+
-			"not the %s", machine)
+		"only the Spectrum, the CPC, the PCW, the PC, the Next and the Atari ST are "+
+			"packaged so far, not the %s", machine)
 }
 
 // noContainer is the answer for a machine whose release is loose files, asked
@@ -556,6 +601,20 @@ func noContainer(machine arch.Machine) error {
 	return fmt.Errorf(
 		"a %s release is a folder you copy to a card and launch the interpreter from "+
 			"inside, not a container: --format %s", machine, formatDir)
+}
+
+// noFloppyYet is the answer for a machine that is packaged and whose disk is
+// not written yet.
+//
+// The third sentence of the three, and the one that says the least about the
+// build and the most about this program: the release is right, the machine's
+// own floppy is a format nothing here produces, and the directory it would have
+// been put into is a release you can play.
+func noFloppyYet(machine arch.Machine, extension string) error {
+	return fmt.Errorf(
+		"a %s floppy is a %s image and there is no writer for one here yet: "+
+			"--format %s gives you the release, which an emulator will run as a folder",
+		machine, extension, formatDir)
 }
 
 // write puts the release where it was asked for, as a directory or as the one
