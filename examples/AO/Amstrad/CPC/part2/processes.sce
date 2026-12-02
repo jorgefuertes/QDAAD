@@ -1674,7 +1674,7 @@
 > _        _        WINDOW 7
                     CLS
                     WINDOW 4
-                    WINSIZE 24 127
+                    WINSIZE 24 40
                     PRINTAT 0 6
 
 > _        _        MESSAGE 135
