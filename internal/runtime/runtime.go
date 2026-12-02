@@ -170,7 +170,18 @@ var runtimes = map[Target]Runtime{
 			language.LanguageEnglish: "st/DSTEI3.PRG",
 			language.LanguageSpanish: "st/DSTSI3.PRG",
 		},
-		adp: "st/adp.prg",
+		// The PC's proportional font, which is what ADP is given on this
+		// machine: ATARIST_EXPERIMENTAL.BAT:144-146 copies ASSETS\CHARSET\PC.FNT
+		// as PART1.FNT and only falls back to a six-pixel charset when it is not
+		// there. Named as the PC's rather than copied under another name, as the
+		// PCW's AD8x6.CHR is: there is one of these files, not one per machine.
+		// And AD8x6.CHR for the other one, which reads a font only as a .CH0
+		// and stops without — "Falta el set de caracteres". It is the
+		// Spectrum's own file and named as such rather than copied under
+		// another name, the way the PCW takes it: there is one of these, not
+		// one per machine.
+		companions: []string{"pc/PC.FNT", "zx/AD8x6.CHR"},
+		adp:        "st/adp.prg",
 	},
 	Amiga: {
 		interpreter: map[language.Language]string{
