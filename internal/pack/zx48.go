@@ -164,6 +164,20 @@ type Options struct {
 	// disk — and means handing out Amstrad's CP/M with the adventure, which is
 	// why it is asked for rather than assumed.
 	Boot bool
+	// Classic asks for a release built around DAAD's own interpreter rather
+	// than ADP. Only the Atari ST has both, and nearly everything differs:
+	// the interpreter, which has one binary per language where ADP has one;
+	// the character set, which DSTEI3.PRG reads only as a .CH0 and stops
+	// without — "Falta el set de caracteres"; the archive of illustrations,
+	// which is the classic one and not DAT5; and the cover, which that
+	// interpreter opens itself, so there is no loader in front of it.
+	//
+	// It is asked for rather than worked out because nothing in a build says
+	// which interpreter the release will be played with, and the two will not
+	// read each other's files. Getting it wrong is not a picture that does not
+	// appear: it is a program that stops at a red bar or walks off into low
+	// memory.
+	Classic bool
 	// Note is told anything the person packaging should know. See Notes.
 	Note Notes
 	// Progress is told what is being worked on while it is. See Progress.

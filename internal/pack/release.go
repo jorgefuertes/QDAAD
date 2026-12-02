@@ -311,3 +311,30 @@ func (r *Release) sortedNames() []string {
 
 	return out
 }
+
+// AsFloppy writes a release onto a 720K floppy, which is what an Atari reads.
+//
+// It is a conversion and not a second way of building, the way AsTZX is: the
+// files are the ones already gathered, and what this adds is the filesystem
+// around them. Sorted by name, because a directory with no order in it is a
+// directory whose order is whatever the packager happened to do.
+//
+// The date is fixed rather than taken from the clock. Two builds of one
+// adventure an hour apart would otherwise differ in eight bytes a file, which
+// is the kind of difference that makes a comparison useless.
+func (r *Release) AsFloppy(name string) (*Release, error) {
+	files := make([]media.File, 0, len(r.files))
+	for _, f := range r.files {
+		files = append(files, media.File{Name: f.Name, Data: f.Body})
+	}
+
+	body, err := media.FAT12Disk(media.Floppy720K, media.SortedFiles(files), media.Epoch)
+	if err != nil {
+		return nil, err
+	}
+
+	return NewRelease(File{
+		Name: name, Body: body,
+		Note: "720K floppy: put it in drive A and run the program on it",
+	}), nil
+}

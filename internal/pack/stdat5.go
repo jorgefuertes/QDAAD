@@ -1,0 +1,219 @@
+package pack
+
+import (
+	"encoding/binary"
+	"fmt"
+	"sort"
+
+	"github.com/jorgefuertes/QDAAD/internal/zx0"
+)
+
+// The archive ADP reads, which is not the one the Atari's own interpreter does.
+//
+// There are two, and finding that out cost an afternoon with an emulator. The
+// classic archive — signature 0x0300, the one stimages.go writes and the one
+// DAAD READY's ATARIST.BAT builds — is what DSTEI3.PRG plays, illustrations and
+// all. Hand the same file to ADP on an Atari and it stops with "Panic: Illegal
+// Instruction" at a program counter of 0x108, which is low memory and not
+// anywhere a program is: it jumped through a pointer it never set. It does that
+// with an archive built here and with the one inside The Secret of Barron
+// Wood's own Atari disk, and it starts only when the archive holds nothing.
+//
+// What it wants is DAT5, and ADP's source says why the other one cannot work.
+// Its reader knows the classic signature perfectly well (dmg.cpp:1682) and its
+// own dmg tool reads ours without complaint — "Version2, big endian", every
+// picture decoded and ok — but the Atari build only ever converts
+// ImageMode_PlanarST and ImageMode_PlanarFalcon (src-atarist/video.cpp:154), and
+// the classic path never reaches either. Measured, not deduced: converting the
+// Barron Wood archive to DAT5 with ADP's own tool and changing nothing else
+// makes the same binary draw the same title screen and play.
+//
+// So this is DAT5, big-endian like everything else on this machine:
+//
+//	the header, sixteen bytes
+//	  6  "DAT" and 0x00 0x00 0x05
+//	  2  the screen's width
+//	  2  its height
+//	  2  the first entry the table holds
+//	  2  the last
+//	  1  the colour mode: 6 is four planes in the Atari's own word order
+//	  1  flags
+//
+//	then one 32-byte entry per index from the first to the last
+//	  4  where the data is
+//	  4  how much of it there is, palette and pixels together
+//	  1  0 for a picture, 1 for a sound
+//	  1  how many bits a pixel
+//	  2  flags: 8 compressed, 0x10 floating, 0x20 buffered
+//	  2  X
+//	  2  Y
+//	  2  width
+//	  2  height
+//	  1  the first palette entry the data carries
+//	  1  the last
+//
+//	then, at each offset, the palette as three bytes a colour and the pixels
+//	behind it, compressed with ZX0
+//
+// Two things in there are easier than the classic archive rather than harder.
+// The palette is plain 24-bit RGB with none of the nibble-turning the ST's own
+// words need, and the pixels are the machine's native screen layout — sixteen
+// pixels to four plane words — which is what stPlanar already writes, with no
+// regrouping at all.
+const (
+	stDAT5Header   = 16
+	stDAT5Entry    = 32
+	stDAT5Planar4  = 6 // DMG_DAT5_COLORMODE_PLANAR4ST
+	stDAT5Depth    = 4
+	stDAT5Image    = 0
+	stDAT5ZX0      = 0x0008
+	stDAT5Floating = 0x0010
+	stDAT5Buffered = 0x0020
+	// stDAT5CGABlue picks the blue of the two four-colour palettes a CGA has,
+	// and it means nothing at all on an Atari: this archive holds four planes
+	// of a sixteen-colour screen and no CGA ever looks at it.
+	//
+	// It is written because the reference writes it. ADP reads bit 0 of a
+	// classic archive's flags as the choice between the two CGA palettes
+	// (dmg.cpp:1585) — which is the bit img2daad uses for something else
+	// entirely, the float flag — so a fixed picture comes out blue, and
+	// converting one of those to DAT5 with ADP's own tool sets this. Leaving it
+	// off is the one byte that stopped the table matching.
+	stDAT5CGABlue = 0x0040
+)
+
+// stDAT5Archive builds the PART1.DAT that ADP reads.
+//
+// lines is how tall each drawing is cut to, as in stArchive, and the pictures
+// come in as the same whole-screen PCX: everything up to the planes is shared,
+// and what differs is the container and the coding.
+func stDAT5Archive(pictures map[int][]byte, lines int, report Progress) ([]byte, error) {
+	if lines == 0 {
+		lines = imageLines
+	}
+
+	if lines < 1 || lines > stCanvasHeight {
+		return nil, fmt.Errorf("a picture is between 1 and %d lines tall, not %d",
+			stCanvasHeight, lines)
+	}
+
+	numbers := make([]int, 0, len(pictures))
+	for n := range pictures {
+		numbers = append(numbers, n)
+	}
+
+	sort.Ints(numbers)
+
+	for _, n := range numbers {
+		if n < 0 || n >= stArchiveSlots {
+			return nil, fmt.Errorf(
+				"picture %d: an archive holds %d of them, numbered from zero", n, stArchiveSlots)
+		}
+	}
+
+	// The table runs from the first picture to the last and not from zero: an
+	// adventure whose drawings start at location 3 writes no entries for 0, 1
+	// and 2, which is the whole of why this container is smaller than the
+	// classic one for the same pictures.
+	//
+	// With no pictures at all the table still has to hold one entry, because a
+	// last below the first is what ADP reads as a broken file
+	// (dmg.cpp:891-895). An empty entry is a slot with no offset, which is what
+	// it would have written for a gap anyway.
+	first, last := 0, 0
+	if len(numbers) > 0 {
+		first, last = numbers[0], numbers[len(numbers)-1]
+	}
+
+	built, err := compressPictures(numbers, report, func(n int) ([]byte, error) {
+		one, err := stDAT5Picture(pictures[n], lines)
+		if err != nil {
+			return nil, fmt.Errorf("picture %d: %w", n, err)
+		}
+
+		return one, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	table := (last - first + 1) * stDAT5Entry
+	out := make([]byte, stDAT5Header+table)
+
+	copy(out, []byte{'D', 'A', 'T', 0x00, 0x00, 0x05})
+	binary.BigEndian.PutUint16(out[0x06:], stCanvasWidth)
+	binary.BigEndian.PutUint16(out[0x08:], stCanvasHeight)
+	binary.BigEndian.PutUint16(out[0x0A:], uint16(first))
+	binary.BigEndian.PutUint16(out[0x0C:], uint16(last))
+	out[0x0E] = stDAT5Planar4
+
+	for i, n := range numbers {
+		entry := out[stDAT5Header+(n-first)*stDAT5Entry:][:stDAT5Entry]
+
+		copy(entry, built[i][:stDAT5Entry])
+		binary.BigEndian.PutUint32(entry[0x00:], uint32(len(out)))
+		binary.BigEndian.PutUint32(entry[0x04:], uint32(len(built[i])-stDAT5Entry))
+
+		out = append(out, built[i][stDAT5Entry:]...)
+	}
+
+	return out, nil
+}
+
+// stDAT5Picture turns one PCX into its entry and the data that goes behind it.
+//
+// The offset and the length in the entry are left at zero: only the archive
+// knows where the picture will land, and the length is what is behind it.
+func stDAT5Picture(file []byte, lines int) ([]byte, error) {
+	palette, screen, err := stCanvas(file)
+	if err != nil {
+		return nil, err
+	}
+
+	// The picture's own rows out of the screen, in the Atari's word order. No
+	// regrouping: this is the layout the machine draws from, which is what the
+	// classic archive's clip exists to undo.
+	pixels := stPlanar(screen)[:lines*stBytesPerLine]
+
+	packed := zx0.Compress(pixels)
+
+	flags := uint16(stDAT5CGABlue)
+	if len(packed) < len(pixels) {
+		flags |= stDAT5ZX0
+		pixels = packed
+	}
+
+	out := make([]byte, stDAT5Entry, stDAT5Entry+stColours*3+len(pixels))
+
+	out[0x08] = stDAT5Image
+	out[0x09] = stDAT5Depth
+
+	// Fixed and not floating, for the reason every other target here pins its
+	// drawings to the top: by the time a PICTURE runs, the window is the one
+	// the adventure last printed in.
+	binary.BigEndian.PutUint16(out[0x0A:], flags)
+	binary.BigEndian.PutUint16(out[0x10:], stCanvasWidth)
+	binary.BigEndian.PutUint16(out[0x12:], uint16(lines))
+
+	out[0x14] = 0
+	out[0x15] = stColours - 1
+
+	// The palette as ADP holds it: three bytes a colour, and each component the
+	// four bits the machine has, doubled into a byte. That doubling is the
+	// inverse of what Pal2RGB does on the way in (ddb_pal.cpp:84-107), so a
+	// picture written here and read back by ADP's own tool comes out in the
+	// colours it went in with.
+	for _, c := range palette {
+		out = append(out,
+			stSpread(byte(c>>8)&0x0F),
+			stSpread(byte(c>>4)&0x0F),
+			stSpread(byte(c)&0x0F))
+	}
+
+	return append(out, pixels...), nil
+}
+
+// stSpread turns a four-bit component into the byte ADP stores for it, by
+// doubling the nibble: 0 stays 0 and 15 becomes 255, with nothing drifting in
+// between.
+func stSpread(nibble byte) byte { return nibble<<4 | nibble }
