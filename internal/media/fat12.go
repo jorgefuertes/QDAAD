@@ -69,6 +69,19 @@ func NewFAT12(data []byte) (*FAT12, error) {
 	fats := int(data[bpbNumberOfFATs])
 	sectorsPerFAT := word(bpbSectorsPerFAT)
 
+	// A boot sector is always reserved, whatever the field says. Taking a zero
+	// literally would put the first allocation table on top of the boot sector
+	// and the root directory half a kilobyte early, where it reads as empty: no
+	// files and no error, which is the worst of the two ways to be wrong.
+	//
+	// The disks of 1989 write 1 here. What writes 0 is flopgen, the tool DAAD
+	// READY builds its .ST images with, and the measurement is The Secret of
+	// Barron Wood's Atari disk: the field says 0 and its directory is at 5632,
+	// which is where one reserved sector puts it.
+	if reserved == 0 {
+		reserved = 1
+	}
+
 	if f.bytesPerSector == 0 || f.sectorsPerCluster == 0 || fats == 0 || sectorsPerFAT == 0 {
 		return nil, fmt.Errorf("the boot sector does not describe a FAT filesystem")
 	}

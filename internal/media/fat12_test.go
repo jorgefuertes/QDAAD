@@ -64,6 +64,40 @@ func TestAtariFiles(t *testing.T) {
 	require.Len(t, files, len(want), "the disk holds exactly these files")
 }
 
+// A boot sector that says no sectors are reserved is still a boot sector, and
+// the filesystem still begins after it.
+//
+// The disks of 1989 write 1 in that field. What writes 0 is flopgen, the tool
+// DAAD READY builds its .ST images with, and taking the zero literally puts the
+// root directory half a kilobyte early — where it reads as empty, with no files
+// and no error.
+func TestAnAtariImageWithNoReservedSectorCountStillReads(t *testing.T) {
+	const barron = "../../work/aventuras/The_Secret_Of_Barron_Wood/Barron_AtariST.st"
+
+	raw, err := os.ReadFile(barron)
+	if err != nil {
+		t.Skipf("the image is not in the tree: %v", err)
+	}
+
+	require.Equal(t, byte(0), raw[14], "flopgen writes no reserved-sector count")
+	require.Equal(t, byte(0), raw[15])
+
+	files, err := media.NewFAT12(raw)
+	require.NoError(t, err)
+
+	held, err := files.Files()
+	require.NoError(t, err)
+
+	names := make([]string, 0, len(held))
+	for _, f := range held {
+		names = append(names, f.Name)
+	}
+
+	require.ElementsMatch(t,
+		[]string{"PART1.CH0", "PART1.DAT", "PART1.DDB", "TEST.PRG"},
+		names)
+}
+
 // A file has to come out whole: with two sectors to a cluster, reading the
 // chain wrong gives something that still looks plausible for the first
 // kilobyte and then falls apart.
