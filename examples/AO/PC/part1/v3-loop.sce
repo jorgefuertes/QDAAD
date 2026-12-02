@@ -48,7 +48,7 @@
 ; "ZERO 40" se cumple siempre y la genérica tapa la imagen de cada localidad.
 > _       _     WINDOW  1
                 WINAT   0 0
-                WINSIZE 25 40
+                WINSIZE 25 53
                 CLS
                 CLEAR   40
 
@@ -93,7 +93,7 @@
                 DISPLAY 0
                 SET     40
                 WINAT   14 0
-                WINSIZE 11 40
+                WINSIZE 11 53
 
 ; Y si esta localidad no tiene dibujo propio, la ventana baja igual, porque la
 ; aventura va a pintar arriba su imagen genérica —el "ZERO 40" de la tabla 3— y
@@ -107,7 +107,7 @@
 > _       _     NOTAT   0
                 ZERO    40
                 WINAT   14 0
-                WINSIZE 11 40
+                WINSIZE 11 53
 
 > _       _     NOTZERO 28
                 SYSMESS 0
@@ -183,7 +183,7 @@
 
 > _       _     WINDOW  1
                 WINAT   0 0
-                WINSIZE 25 40
+                WINSIZE 25 53
                 CLS
                 SET     255
 
