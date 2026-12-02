@@ -1,4 +1,4 @@
-.PHONY: version dist build test qtest doc compiler decompiler packager decomp-all decomp-ao recompile-all compile-all compare-drf compare-drb compare-daadmaker compare-scrmaker compare-zx0 example-ao example-ao-48 example-ao-128 example-ao-p3 example-ao-p3x example-ao-cpc example-ao-pcw example-ao-pc
+.PHONY: version dist build test qtest doc compiler decompiler packager decomp-all decomp-ao recompile-all compile-all compare-drf compare-drb compare-daadmaker compare-scrmaker compare-img2daad compare-dmg compare-dsk compare-stloader compare-zx0 example-ao example-ao-48 example-ao-128 example-ao-p3 example-ao-p3x example-ao-cpc example-ao-pcw example-ao-pc
 
 # The release this is, which is the tag git last saw and not a number written
 # anywhere in the source. A tree with no tags at all still builds, and says so:
@@ -206,6 +206,30 @@ compare-daadmaker:
 # Holds our PC pictures against SCRMAKER's, over the same PCX files.
 compare-scrmaker:
 	@script/compare-scrmaker.sh
+
+# Holds the PART1.DAT of an Atari ST release against img2daad's, over the same
+# pictures: the palette, the planes and the run coding, byte for byte.
+# Needs php with gd, and python3; says so and stops if either is missing.
+compare-img2daad:
+	@script/compare-img2daad.sh
+
+# Holds the DAT5 archive of an Atari ST release against ADP's own dmg tool:
+# the container, the palette and what every ZX0 stream decodes to.
+# Needs ADP in work/, a C++ compiler, SDL2 and libpng; says so and skips.
+compare-dmg:
+	@script/compare-dmg.sh
+
+# Holds the 720K floppy of an Atari ST release against ADP's own dsk: the boot
+# sector, the tables, the directory and the data, all but the date on each file.
+# Needs ADP in work/, a C++ compiler, SDL2 and libpng; says so and skips.
+compare-dsk:
+	@script/compare-dsk.sh
+
+# Reassembles the Atari ST loader and holds it against the bytes embedded in
+# internal/pack. The loader shows the cover and then runs the interpreter.
+# Needs m68k-elf-binutils; says so and skips if it is missing.
+compare-stloader:
+	@script/stloader/build.sh
 
 compare-zx0:
 	@script/compare-zx0.sh
