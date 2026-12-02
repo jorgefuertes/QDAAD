@@ -48,6 +48,37 @@ func TestThePlus3HeaderOfAProgramCarriesItsStartLine(t *testing.T) {
 	require.Equal(t, FirstLine, int(out[18])|int(out[19])<<8, "the autostart line")
 }
 
+// The sixteen-bit machines carry their font in the same header, and differ in
+// the one field nothing reads: the second parameter, which SPECFORM leaves at
+// zero where a saved CODE block has 32768.
+//
+// These are the bytes of the real PART1.CH0 of The Secret of Barron Wood's
+// Atari disk, which is the measurement the function exists for. The same
+// comparison against the whole file is in pack.TestTheRealAtariDiskAgrees.
+func TestACharsetHeaderIsSpecformsAndNotTheROMs(t *testing.T) {
+	charset := make([]byte, 2048)
+
+	out, err := Plus3Charset(16384, charset)
+	require.NoError(t, err)
+
+	require.Equal(t,
+		[]byte{
+			'P', 'L', 'U', 'S', '3', 'D', 'O', 'S',
+			0x1A, 0x01, 0x00,
+			0x80, 0x08, 0x00, 0x00, // 2176, the header and the glyphs
+			0x03,       // CODE
+			0x00, 0x08, // 2048 bytes of glyphs
+			0x00, 0x40, // loading at 16384
+			0x00, 0x00, // and the parameter SPECFORM leaves alone
+		},
+		out[:22])
+
+	// Where Plus3Code, for the +3 itself, writes the ROM's own 32768.
+	code, err := Plus3Code(16384, charset)
+	require.NoError(t, err)
+	require.Equal(t, []byte{0x00, 0x80}, code[20:22])
+}
+
 // And the checksum, which +3DOS checks before it will read the file at all.
 func TestThePlus3HeaderChecksums(t *testing.T) {
 	out, err := Plus3Code(0x8400, []byte("x"))

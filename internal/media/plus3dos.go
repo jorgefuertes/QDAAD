@@ -38,15 +38,37 @@ const (
 // Plus3Code wraps a block of machine code so that LOAD "name"CODE puts it at
 // the address given.
 func Plus3Code(at int, body []byte) ([]byte, error) {
-	if at < 0 || at > 0xFFFF {
-		return nil, fmt.Errorf("0x%X is not an address a Spectrum can load to", at)
-	}
-
 	// The second parameter is unused for CODE and the convention is 32768,
 	// which is what the ROM writes when it saves one.
 	const unused = 32768
 
-	return plus3Header(plus3Code, len(body), at, unused, body)
+	return codeHeader(at, unused, body)
+}
+
+// Plus3Charset wraps a character set in the same header, as the sixteen-bit
+// machines carry theirs: an Atari ST or an Amiga release holds its font as a
+// +3DOS file, which nothing on either machine would ask for and both of their
+// interpreters skip.
+//
+// It is here rather than beside them because of the one field it does not share
+// with Plus3Code: the second parameter, zero instead of 32768. Nothing reads it
+// — it is unused for CODE, and neither of those machines has a Spectrum ROM to
+// read it with — but SPECFORM, the tool DAAD READY passes the font through,
+// writes zero, and the PART1.CH0 of a real release says so. The one on Barron
+// Wood's Atari disk has 00 00 where a saved CODE block would have 00 80.
+//
+// So the two stay apart rather than one of them moving: the +3 has been writing
+// 32768 since it had a release at all.
+func Plus3Charset(at int, charset []byte) ([]byte, error) {
+	return codeHeader(at, 0, charset)
+}
+
+func codeHeader(at, param2 int, body []byte) ([]byte, error) {
+	if at < 0 || at > 0xFFFF {
+		return nil, fmt.Errorf("0x%X is not an address a Spectrum can load to", at)
+	}
+
+	return plus3Header(plus3Code, len(body), at, param2, body)
 }
 
 // Plus3Program wraps a tokenised BASIC program so that LOAD "name" runs it from
