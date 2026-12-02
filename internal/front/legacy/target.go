@@ -109,6 +109,15 @@ func validSubtarget(m arch.Machine, sub string) error {
 		sub, m, strings.Join(allowed, ", "))
 }
 
+// Cols is the width of a machine's text screen in characters.
+//
+// It is exported for the one thing outside the compiler that has to agree with
+// it: the example trees lay their text out by hand — windows sized in columns,
+// text centred with spaces written into the messages, a PRINTAT naming the
+// middle of the screen — and nothing in a database says whether those numbers
+// were measured for the machine it is for. See TestTheExampleTreesAreMeasured.
+func Cols(m arch.Machine, sub string) int { return cols(m, sub) }
+
 // cols is the width of the text screen in characters, and rows its height.
 //
 // Both are taken from drf.pas:60-137 rather than worked out, because there is
