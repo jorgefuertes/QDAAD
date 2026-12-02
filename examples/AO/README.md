@@ -30,6 +30,9 @@ Amstrad/PCW/             README.md, part1/, part2/   two disks, with the PC
                                                      monochrome bitmaps
 PC/                      README.md, part1/, part2/   two directories, with the
                                                      PC edition's own drawings
+Atari/ST/                README.md, part1/, part2/   two directories, with the
+                                                     Atari edition's own
+                                                     drawings
 ```
 
 The PC tree is the one whose pictures are not borrowed from another machine:
@@ -44,10 +47,100 @@ files of `48/` and `+3/` are byte for byte the same and what differs is
 from the `+3/` sources — the same twenty-eight drawings the disk carries, on a
 tape, in the banks above `0xC000`, where the 48K tape fits four.
 
+The Atari ST tree is nearly as thin, and for the same reason: an ST declares 53
+columns by 25 rows, which is the PC's own screen, so its `.sce` are included
+from `PC/` rather than copied. What it holds is the drawings — and those are the
+other thing it has in common with the PC tree, because they are the Atari
+edition's own. `script/stpcx` reads the decompiler's output for the 1989 Atari
+archive and puts every drawing back where its index says it was.
+
+It is also the one machine here with **two** archives of illustrations, which
+are not interchangeable. `qpack` writes DAT5, the one ADP reads, because ADP is
+the interpreter a release carries; `--classic-archive` writes the one the
+Atari's own `DSTEI3.PRG` reads. Hand either interpreter the other's file and it
+does not miss a picture, it stops. Both are held against their own reference:
+`make compare-img2daad` and `make compare-dmg`.
+
+It plays, drawings and all, and it is the first version 3 database an Atari has
+had — with one thing worth knowing first: the adventure opens on an `ANYKEY`, so
+a release starts with a cursor in the middle of an empty screen and waits. See
+`Atari/ST/README.md` for how to press the key from a script.
+
+## What to look at on a new machine
+
+Four things came out wrong on every conversion until the Atari ST, and none of
+them failed a test: all four are the adventure looking wrong rather than the
+build breaking. They are fixed in the trees that are 53 columns wide — the PC's,
+and the Atari's, which includes it — and the list stays here because the next
+machine has to be looked at for them.
+
+**1. The prompt was not centred.** The `ANYKEY` of the start screen puts its
+cursor with a `PRINTAT`, and the column was 20, which is the middle of forty.
+The PC and Atari editions of 1989 say 26, which is the middle of fifty-three,
+and that is what the tree says now.
+
+**2. The opening text was not centred, and it wrapped badly.** Its lines are
+centred with spaces written into the message, and they were already measured for
+fifty-three — "¡LA GRAN CAVERNA!" is seventeen characters behind eighteen
+spaces, and (53−17)/2 is eighteen. What was forty was the window it printed in.
+
+**3. The location text did not use the width of the screen.** Same cause, a
+third of the screen left as margin. The windows the main loop sets are
+fifty-three columns now.
+
+So the three were one measurement in two places: `WINSIZE 25 40` and
+`WINSIZE 11 40` in `v3-loop.sce`, and a third `WINSIZE 25 40` in
+`processes.sce`, which is the one the opening text prints in and the one that
+hid behind the other two.
+
+**4. There was no death screen; the generic drawing came up instead.** What the
+player got when the game was over was picture 27, the AD logo between the trees,
+which is the stand-in for a location with no drawing of its own. The skull was
+in the archive all along — the decompiler files it under location 200 — and what
+was missing was the entry that asks for it. The edition of 1989 has one:
+
+```
+> _  _  AT 29
+        WINDOW 0
+        CLS
+        PICTURE 200
+        WINDOW 1
+```
+
+which under version 3 needs a `DISPLAY 0` after the `PICTURE`, and an entry of
+its own: a `PICTURE` that finds nothing is a condition that fails, and it would
+take the turn report with it.
+
+And the generic drawing flashed before the skull, because the entry that puts
+it up fires wherever a location has no picture of its own — which a death
+location has not. The second part already guarded its own with a `NOTAT 91`;
+the first guarded nothing. Both guard now.
+
+**What stops it happening again.** `TestTheExampleTreesAreMeasured`, in
+`internal/qtest`, which reads every tree and asks the compiler how wide its
+machine is. Two things, and they are the two that are always true: no window
+asks for more columns than the machine has, and no line centred by hand is
+wider than the widest window or centred for a screen bigger than this one.
+
+It is not a picture of the screen and cannot be. What it does is make the thing
+that kept recurring impossible to commit, and it found three more the first time
+it ran: the Amstrad's loop asking for the Spectrum's 42 columns on a screen of
+40, and a `WINSIZE 24 127` in three second parts — the old idiom of asking for
+more than the screen holds and letting the interpreter clamp. All harmless, all
+untrue of the machine, and all now the machine's own number.
+
+What it deliberately does not ask is that a line be centred on the *screen*. The
+Spectrum's own text of 1989 is centred for about thirty of its forty-two
+columns, and that is how the adventure looked.
+
+**And what still has to be looked at by eye.** A new machine goes in the table
+in that test, which is the moment to think about it; then run it and look at the
+start screen, the opening text, a location description and a death.
+
 Each tree has a `Makefile` of its own — `dist`, `test` and `clean`, run from
 the tree's own directory, writing into a `dist/` and a `tmp/` beside the
 sources — and a README with the commands it stands for. From the root,
-`make example-ao` builds every release at once into `tmp/`.
+
 
 The Amstrad tree is the +3 Extended one with its pictures swapped: same text,
 and everything drawn taken out of the Amstrad edition of 1989 instead of the
