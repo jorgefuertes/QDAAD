@@ -532,6 +532,142 @@ own source, converts the same PCX files, and compares the bytes. Get the shift
 wrong and the picture still draws, in the wrong colours, with no error
 anywhere.
 
+An **Atari ST release** is loose files again, and the same reasoning gets there
+from the other direction: a 68000 machine with a FAT12 floppy and TOS on top of
+it has a filesystem, so the release is the names the interpreter opens.
+
+```text
+PRUEBA.PRG  the interpreter
+PART1.DDB   the adventure, big-endian and aligned to a word
+PART1.FNT   the character set, with a width for each glyph
+PART1.CH0   or the plain eight-bit one, in a +3DOS header
+PART1.DAT   the illustrations, empty where there are none
+PART1.XMB   the texts read off disk
+```
+
+The interpreter is **ADP**, the newer player, and not the Atari's own
+`DSTEI3.PRG`. One binary for both languages — it reads its system messages out
+of the database the way NEXTDAAD does — and it is what DAAD READY's
+`ATARIST_EXPERIMENTAL.BAT` builds. The classic interpreter is embedded too and
+has no release here: it decides its font in the other order and always as a
+`.CH0`, so it is a second path rather than a flag on this one.
+
+Two of those files are worth a sentence each. The font goes in under a **+3DOS
+header** — the Spectrum's, 128 bytes of it, saying the thing loads at 16384,
+which nothing on a 68000 would ever do with it — because SPECFORM is what DAAD
+READY passes the font through and the interpreters on this machine are written
+to skip what it leaves. And `PART1.DAT` is **not optional**: a release without
+one does not start. ADP paints *File not found* on a red bar and the Atari's own
+interpreter puts up an empty GEM alert and freezes, which is the CPC's
+`BLANK.GRA` and the PCW's `BLANK.DAT` again — except that this one is built
+rather than carried, ten bytes of big-endian header and a table of 256 empty
+slots.
+
+And there is a floppy: `--format st` writes a **720K FAT12 image**, which is
+what an Atari read — the machine took MS-DOS disks whole, which is why there is
+a BIOS parameter block in it and no Atari anywhere. The geometry of a 720K disk
+is not forced and several shapes all mount; this writes the one ADP's own `dsk`
+does, because that is the tool DAAD READY's Atari target makes its images with,
+and `make compare-dsk` holds the two against each other byte for byte but for
+the date on each file. The date is fixed rather than taken from the clock, so
+that two builds of one adventure are the same bytes.
+
+A release has a loader in front of it when the source declares a cover. ADP
+never opens a `.SCR` — its Atari build asks for `.dat`, `.FNT` and `.ch0` beside
+the database and nothing more — so the cover goes inside a program of 142 bytes
+of 68000 that sets the screen, puts the picture where `Physbase` says it is,
+waits for a key and `Pexec`s the interpreter in its place. The source is
+`script/stloader/loader.s`, the bytes are embedded the way the Spectrum's and
+the Amstrad's loaders are, and `make compare-stloader` reassembles the one and
+holds it against the other.
+
+```sh
+hatari --memsize 1 --machine st --fast-boot 1 \
+    --disk-a dist/AO1.st --auto 'A:\AO1.PRG'
+```
+
+The drawings go in as PCX, a whole 320×200 screen each, and the archive is
+built rather than borrowed. Almost nothing about it is a choice:
+
+- the palette is **collected off the screen** in a fixed order — down the first
+  column, then the next, in the order the colours turn up — and then sorted, the
+  black to entry 0 and the whitest to entry 15, because the interpreter's
+  default ink is 1 and what that paints depends on where the white sits;
+- each colour is cut to **four bits a component**, rounding up on bit 3;
+- every nibble of the palette is then **rotated one place right**, which is the
+  one thing in this format nothing on paper suggests: a Degas palette looks like
+  it should hold `xxxxRRRR GGGGBBBB` and holds the low bit of each component
+  leading instead, which is how a program written for a three-bit ST goes on
+  working on a four-bit STE;
+- the pixels are **planar**, four bit planes, regrouped eight pixels at a time;
+- and they are **compressed per colour**: a nibble is a colour, a colour whose
+  bit is set in a sixteen-bit mask carries a second nibble saying how many more
+  pixels of it there are, and whether a colour is worth that is decided one
+  colour at a time — two nibbles a run against one nibble a pixel. A picture the
+  scheme makes bigger goes in whole, and the top bit of its width says so.
+
+Every one of those is a place to be wrong in a way that still produces a
+picture — in the wrong colours, or shifted, or striped — so `make
+compare-img2daad` runs the reference converter over the same drawings and
+compares the archive byte for byte. It is the fifth of the comparisons and the
+one this target rests on: `img2daad.php` is in the checkout with its source, and
+its own first line says what it writes is what both of this machine's
+interpreters read.
+
+`script/stpcx` is what puts the drawings there, and this is the one target whose
+pictures are not borrowed from another machine: the Atari ST edition of 1989 is
+in `work/aventuras`, the decompiler reads its archive, and what comes out goes
+back into an archive of the same format for the same machine. Where each one
+goes comes from the decompiler's index — `fixed 40,0` under a 240×96 drawing is
+the middle of the screen — rather than from a centring rule, because two of them
+are not centred.
+
+That archive is not, however, the one a release carries, and finding that out
+cost an afternoon with an emulator. **ADP cannot read it on an Atari.** It
+panics with *Illegal Instruction* at a program counter of 0x108 — low memory,
+nowhere a program is — on an archive built here and on the one inside The Secret
+of Barron Wood's own Atari disk alike, and starts only when the archive holds
+nothing.
+
+ADP's source says why, and it is in the checkout: `jlcebrian/ADP`, MIT, in
+`work/ADP`. Its reader knows the classic signature perfectly well
+(`dmg.cpp:1682`) and its own `dmg` tool decodes ours without complaint —
+*Version2, big endian*, every picture `ok` — but the Atari build only ever
+converts the machine's native word order (`src-atarist/video.cpp:154`) and the
+classic path never reaches it. Converting the Barron Wood archive with ADP's own
+tool and changing nothing else makes the same binary draw the same title screen.
+
+So a release carries **DAT5**, the other archive, and `--classic-archive` asks
+for the first. DAT5 is in some ways the easier of the two: the palette is plain
+24-bit RGB with none of the nibble-turning, the pixels are the machine's own
+screen layout with no regrouping at all, the table runs from the first picture
+to the last instead of always holding 256 slots — and the pixels go in
+compressed with **ZX0**, which this project already writes and already checks
+against Einar Saukas' own coder.
+
+`make compare-dmg` is what holds it, and it holds a different thing from the
+others. The streams are not compared as bytes, for the reason `compare-zx0`
+gives: both sides run a shortest path over the same data and two paths of equal
+cost are both right — ours came out three bytes under theirs on the first
+drawing of the example. So the archive is handed to ADP's own tool twice, once
+to decode every entry and once to extract every picture, and the extracted
+images are compared against what its own converter produces from the same
+pixels. The header and the table *are* compared as bytes.
+
+A release of La Aventura Original plays on an Atari, drawings and all, and it is
+the first version 3 database that machine has had: the edition of 1989 is
+version 1 and the one DAAD READY built in 2026 is version 2, although its own
+`ATARIST.BAT` passes `-v3` to the front end.
+
+One thing about it is worth knowing before you decide something is broken. The
+adventure opens with `PRINTAT 11 20` and then `ANYKEY`, so the first thing on
+screen is a cursor in the middle of it and nothing else, until somebody presses
+a key. Driven from a script, with no window and no keyboard, that looks exactly
+like a release that does not work — and it is what sent an afternoon here
+through the archive, the database, the font, the window arithmetic, both
+interpreters and the memory size before anybody pressed space. Hatari will press
+it for you through `--cmd-fifo`; see examples/AO/Atari/ST/README.md.
+
 ## qrun, the interpreter
 
 ```sh
