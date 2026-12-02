@@ -68,6 +68,13 @@
 ; The death screen, and see 11.4 of docs/DAAD_v2_v3_Research/07-daad-v3.md:
 ; without the END the player stays here for ever.
 > _        _        AT 92
+                    WINDOW 0
+                    CLS
+                    PICTURE 200
+                    DISPLAY 0
+                    WINDOW 1
+
+> _        _        AT 92
                     PROCESS 25
                     END
 
@@ -125,6 +132,7 @@
                     NOTAT 91
                     ZERO 0
                     LISTOBJ
+                    NOTAT 92
                     ZERO 40
                     WINDOW 0
                     PICTURE 95
@@ -136,6 +144,7 @@
                     NOTZERO 0
                     PRESENT 0
                     LISTOBJ
+                    NOTAT 92
                     ZERO 40
                     WINDOW 0
                     PICTURE 95

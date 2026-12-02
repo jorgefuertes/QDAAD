@@ -258,6 +258,7 @@
                     ZERO 0
                     ABSENT 0
                     LISTOBJ
+                    NOTAT 29
                     ZERO 40
                     WINDOW 0
                     PICTURE 27
@@ -266,6 +267,7 @@
 
 > _        _        PRESENT 0
                     LISTOBJ
+                    NOTAT 29
                     ZERO 40
                     WINDOW 0
                     PICTURE 27
@@ -275,6 +277,13 @@
 ; The death screen. In 1989 the turn report came out of the interpreter and
 ; the table ended here, which under v3 leaves the player in 29 for ever:
 ; see 11.4 of docs/DAAD_v2_v3_Research/07-daad-v3.md.
+> _        _        AT 29
+                    WINDOW 0
+                    CLS
+                    PICTURE 200
+                    DISPLAY 0
+                    WINDOW 1
+
 > _        _        AT 29
                     CLS
                     PROCESS 21
