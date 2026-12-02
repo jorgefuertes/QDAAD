@@ -20,9 +20,9 @@
                     GOTO 2
 
 > _        _        AT 0
-                    PRINTAT 11 20
+                    PRINTAT 11 26
                     LT 29 128
-                    PRINTAT 11 37
+                    PRINTAT 11 39
 
 > _        _        AT 0
                     MES 18
@@ -72,7 +72,7 @@
 
 > _        _        AT 1
                     WINAT 0 0
-                    WINSIZE 25 40
+                    WINSIZE 25 53
                     CLS
                     MES 99
                     ANYKEY
