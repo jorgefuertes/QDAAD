@@ -1,4 +1,4 @@
-.PHONY: version dist build test qtest doc compiler decompiler packager decomp-all decomp-ao recompile-all compile-all compare-drf compare-drb compare-daadmaker compare-scrmaker compare-img2daad compare-dmg compare-dsk compare-stloader compare-zx0 example-ao example-ao-48 example-ao-128 example-ao-p3 example-ao-p3x example-ao-cpc example-ao-pcw example-ao-pc
+.PHONY: version dist build test qtest doc compiler decompiler packager decomp-all decomp-ao recompile-all compile-all compare-drf compare-drb compare-daadmaker compare-scrmaker compare-img2daad compare-dmg compare-dsk compare-stloader compare-zx0
 
 # The release this is, which is the tag git last saw and not a number written
 # anywhere in the source. A tree with no tags at all still builds, and says so:
@@ -219,6 +219,9 @@ compare-img2daad:
 compare-dmg:
 	@script/compare-dmg.sh
 
+compare-zx0:
+	@script/compare-zx0.sh
+
 # Holds the 720K floppy of an Atari ST release against ADP's own dsk: the boot
 # sector, the tables, the directory and the data, all but the date on each file.
 # Needs ADP in work/, a C++ compiler, SDL2 and libpng; says so and skips.
@@ -231,9 +234,6 @@ compare-dsk:
 compare-stloader:
 	@script/stloader/build.sh
 
-compare-zx0:
-	@script/compare-zx0.sh
-
 AO_PC := work/aventuras/La_Aventura_Original/PC
 AO_OUT := work/decomp/ao/pc
 decomp-ao:
@@ -241,109 +241,10 @@ decomp-ao:
 	@go run cmd/qundaad/qundaad.go decompile --input $(AO_PC)/PART1.DDB --output $(AO_OUT)/part1
 	@go run cmd/qundaad/qundaad.go decompile --input $(AO_PC)/PART2.DDB --output $(AO_OUT)/part2
 
-# The ported La Aventura Original, built for each of its three trees and both
-# of its parts. The sources are in the repository and need nothing from work/,
-# so these run on a fresh checkout. See examples/AO/README.md for what is
-# hand-corrected in them, and the README beside each tree for the commands
-# without make in the way.
-AO_EX := examples/AO/ZXSpectrum
-example-ao-48:
-	@for part in 1 2; do \
-		go run cmd/qdaad/qdaad.go compile -i $(AO_EX)/48/part$$part/game.sce \
-			-o tmp/ao-48-part$$part -f build -m zx -s 48k -v 3 --part $$part; \
-		go run cmd/qpack/qpack.go -f tap -o tmp/AO$$part --name AO$$part tmp/ao-48-part$$part; \
-		go run cmd/qpack/qpack.go -f tzx -o tmp/AO$$part --name AO$$part tmp/ao-48-part$$part; \
-	done
-
-# The 128K tape, which is the +3's content without the disk.
-#
-# It builds from the +3 sources on purpose and has no tree of its own: the .sce
-# files of 48/ and +3/ are byte for byte the same and what differs is gfx/scr,
-# four drawings against twenty-eight. So the +3 tree is already "every drawing
-# of the Spectrum edition", and pointing the 128K build at it is the whole
-# demonstration — the same twenty-eight on a tape, in the banks above 0xC000,
-# where the 48K tape fits four.
-example-ao-128:
-	@for part in 1 2; do \
-		go run cmd/qdaad/qdaad.go compile -i "$(AO_EX)/+3/part$$part/game.sce" \
-			-o tmp/ao-128-part$$part -f build -m zx -s 128k -v 3 --part $$part; \
-		go run cmd/qpack/qpack.go -f tap -o tmp/AO128-$$part --name AO$$part tmp/ao-128-part$$part; \
-	done
-
-example-ao-p3:
-	@for part in 1 2; do \
-		go run cmd/qdaad/qdaad.go compile -i "$(AO_EX)/+3/part$$part/game.sce" \
-			-o tmp/ao-p3-part$$part -f build -m zx -s plus3 -v 3 --part $$part; \
-		go run cmd/qpack/qpack.go -f dsk -o tmp/AOP3-$$part --name AO$$part tmp/ao-p3-part$$part; \
-	done
-
-# The same disks with the texts of the 16-bit editions in them.
-example-ao-p3x:
-	@for part in 1 2; do \
-		go run cmd/qdaad/qdaad.go compile -i "$(AO_EX)/+3_Extended/part$$part/game.sce" \
-			-o tmp/ao-p3x-part$$part -f build -m zx -s plus3 -v 3 --part $$part; \
-		go run cmd/qpack/qpack.go -f dsk -o tmp/AOP3X-$$part --name AO$$part tmp/ao-p3x-part$$part; \
-	done
-
-# The Amstrad, which is the same adventure with the Amstrad edition's own
-# drawings decompiled into it: a tape with the handful that travel in memory,
-# and a 6128 disk with every one of them in the spare banks. See
-# examples/AO/Amstrad/CPC/README.md.
-example-ao-cpc:
-	@for part in 1 2; do \
-		go run cmd/qdaad/qdaad.go compile -i examples/AO/Amstrad/CPC/part$$part/game.sce \
-			-o tmp/ao-cpc-part$$part -f build -m cpc -v 3 --part $$part; \
-		case $$part in 1) generic=27;; 2) generic=95;; esac; \
-		go run cmd/qpack/qpack.go -f cdt --generic $$generic \
-			--loading examples/AO/Amstrad/CPC/part$$part/gfx/loading.scr \
-			-o tmp/AOCPC-$$part --name AO$$part \
-			tmp/ao-cpc-part$$part; \
-		go run cmd/qpack/qpack.go -f dsk --ram 128 --generic $$generic \
-			--loading examples/AO/Amstrad/CPC/part$$part/gfx/loading.scr \
-			-o tmp/AOCPC-$$part --name AO$$part tmp/ao-cpc-part$$part; \
-	done
-
-# The other Amstrad, which is the same adventure with the PC edition's drawings
-# converted to its monochrome bitmaps: one disk per part, neither of them
-# bootable, which is how the PCW editions of 1989 shipped. The player starts
-# CP/M from their own system disk, puts one of these in and types DAAD.
-# See examples/AO/Amstrad/PCW/README.md.
-example-ao-pcw:
-	@for part in 1 2; do \
-		go run cmd/qdaad/qdaad.go compile -i examples/AO/Amstrad/PCW/part$$part/game.sce \
-			-o tmp/ao-pcw-part$$part -f build -m pcw -v 3 --part $$part; \
-		go run cmd/qpack/qpack.go -f dsk -o tmp/AOPCW-$$part --name AO$$part \
-			tmp/ao-pcw-part$$part; \
-	done
-
-# The PC, which is the one release with no container: a directory of the files
-# the interpreter opens. Its drawings are the PC edition's own, converted by
-# script/pcpcx, and the windows are measured for 53 columns — see
-# examples/AO/PC/README.md.
-example-ao-pc:
-	@for part in 1 2; do \
-		go run cmd/qdaad/qdaad.go compile -i examples/AO/PC/part$$part/game.sce \
-			-o tmp/ao-pc-part$$part -f build -m pc -s vga256 -v 3 --part $$part; \
-		go run cmd/qpack/qpack.go -f dir -o tmp/AOPC-$$part --name AO$$part \
-			tmp/ao-pc-part$$part; \
-	done
-
-# The Spectrum Next, under NEXTDAAD rather than under DAAD READY's own Next:
-# one folder per part, which is what that interpreter reads — it opens its
-# assets by relative name, so the folder it was launched from is its asset
-# directory. The drawings are the Amiga edition's, sixteen colours apiece on a
-# machine that draws 256, converted by script/amigapcx; the windows are
-# measured for 80 columns by 32 rows. See
-# examples/AO/ZXSpectrum/Next/README.md.
-example-ao-next:
-	@for part in 1 2; do \
-		go run cmd/qdaad/qdaad.go compile -i "$(AO_EX)/Next/part$$part/game.sce" \
-			-o tmp/ao-next-part$$part -f build -m next -v 3 --part $$part; \
-		go run cmd/qpack/qpack.go -f dir -o tmp/AONEXT-$$part --name AO$$part \
-			tmp/ao-next-part$$part; \
-	done
-
-example-ao: example-ao-48 example-ao-128 example-ao-p3 example-ao-p3x example-ao-cpc example-ao-pcw example-ao-pc example-ao-next
+# The ported La Aventura Original is not built from here. Each tree has a
+# Makefile of its own — dist, test and clean, run from the tree's own
+# directory — and a README with the commands it stands for. See
+# examples/AO/README.md.
 
 # Plays the walkthroughs in examples/AO/test, which is the first part of La
 # Aventura Original won and the second part entered, in the test language qrun
@@ -352,6 +253,7 @@ example-ao: example-ao-48 example-ao-128 example-ao-p3 example-ao-p3x example-ao
 #
 # The suite plays these too — internal/qtest, TestTheExampleScriptsPlay — so
 # this target is for watching it happen, and for running one script on its own.
+AO_EX := examples/AO/ZXSpectrum
 qtest:
 	@mkdir -p tmp
 	@for part in 1 2; do \
