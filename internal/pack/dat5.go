@@ -8,7 +8,7 @@ import (
 	"github.com/jorgefuertes/QDAAD/internal/zx0"
 )
 
-// The archive ADP reads, which is not the one the Atari's own interpreter does.
+// The archive ADP reads, which is not the one the classic interpreters do.
 //
 // There are two, and finding that out cost an afternoon with an emulator. The
 // classic archive — signature 0x0300, the one stimages.go writes and the one
@@ -63,7 +63,6 @@ import (
 const (
 	stDAT5Header   = 16
 	stDAT5Entry    = 32
-	stDAT5Planar4  = 6 // DMG_DAT5_COLORMODE_PLANAR4ST
 	stDAT5Depth    = 4
 	stDAT5Image    = 0
 	stDAT5ZX0      = 0x0008
@@ -82,12 +81,44 @@ const (
 	stDAT5CGABlue = 0x0040
 )
 
+// dat5Format is what tells one sixteen-bit machine's archive from another's.
+//
+// Everything else is shared — the header, the table, the palette, ZX0 — and
+// these two are the whole of the difference. The colour mode is the number ADP
+// writes at offset 0x0E and switches its decoder on; the planes are how the
+// pixels are laid out, which is the same four bitplanes arranged two ways.
+type dat5Format struct {
+	mode   byte
+	planar func(screen []byte, lines int) []byte
+}
+
+// The Atari's, which interleaves its planes by the word, and the Amiga's,
+// which keeps one complete bitmap per plane. Measured rather than deduced:
+// a picture whose first sixteen pixels are 0 to 15, written by ADP's own dmg
+// with -mode planar4 and no compression, comes back 55 55 / 33 33 / 0f 0f /
+// 00 ff at forty bytes a row and 96 rows a plane.
+var (
+	dat5PlanarST = dat5Format{
+		mode: 6, // DMG_DAT5_COLORMODE_PLANAR4ST
+		planar: func(screen []byte, lines int) []byte {
+			return stPlanar(screen)[:lines*stBytesPerLine]
+		},
+	}
+
+	dat5Planar = dat5Format{
+		mode:   3, // DMG_DAT5_COLORMODE_PLANAR4
+		planar: amigaPlanar,
+	}
+)
+
 // stDAT5Archive builds the PART1.DAT that ADP reads.
 //
 // lines is how tall each drawing is cut to, as in stArchive, and the pictures
 // come in as the same whole-screen PCX: everything up to the planes is shared,
 // and what differs is the container and the coding.
-func stDAT5Archive(pictures map[int][]byte, lines int, report Progress) ([]byte, error) {
+func dat5Archive(
+	format dat5Format, pictures map[int][]byte, lines int, report Progress,
+) ([]byte, error) {
 	if lines == 0 {
 		lines = imageLines
 	}
@@ -126,7 +157,7 @@ func stDAT5Archive(pictures map[int][]byte, lines int, report Progress) ([]byte,
 	}
 
 	built, err := compressPictures(numbers, report, func(n int) ([]byte, error) {
-		one, err := stDAT5Picture(pictures[n], lines)
+		one, err := dat5Picture(format, pictures[n], lines)
 		if err != nil {
 			return nil, fmt.Errorf("picture %d: %w", n, err)
 		}
@@ -145,7 +176,7 @@ func stDAT5Archive(pictures map[int][]byte, lines int, report Progress) ([]byte,
 	binary.BigEndian.PutUint16(out[0x08:], stCanvasHeight)
 	binary.BigEndian.PutUint16(out[0x0A:], uint16(first))
 	binary.BigEndian.PutUint16(out[0x0C:], uint16(last))
-	out[0x0E] = stDAT5Planar4
+	out[0x0E] = format.mode
 
 	for i, n := range numbers {
 		entry := out[stDAT5Header+(n-first)*stDAT5Entry:][:stDAT5Entry]
@@ -164,16 +195,16 @@ func stDAT5Archive(pictures map[int][]byte, lines int, report Progress) ([]byte,
 //
 // The offset and the length in the entry are left at zero: only the archive
 // knows where the picture will land, and the length is what is behind it.
-func stDAT5Picture(file []byte, lines int) ([]byte, error) {
+func dat5Picture(format dat5Format, file []byte, lines int) ([]byte, error) {
 	palette, screen, err := stCanvas(file)
 	if err != nil {
 		return nil, err
 	}
 
-	// The picture's own rows out of the screen, in the Atari's word order. No
-	// regrouping: this is the layout the machine draws from, which is what the
-	// classic archive's clip exists to undo.
-	pixels := stPlanar(screen)[:lines*stBytesPerLine]
+	// The picture's own rows out of the screen, in the machine's own plane
+	// order. No regrouping either way: this is the layout each one draws from,
+	// which is what the classic archive's clip exists to undo.
+	pixels := format.planar(screen, lines)
 
 	packed := zx0.Compress(pixels)
 
@@ -217,3 +248,14 @@ func stDAT5Picture(file []byte, lines int) ([]byte, error) {
 // doubling the nibble: 0 stays 0 and 15 becomes 255, with nothing drifting in
 // between.
 func stSpread(nibble byte) byte { return nibble<<4 | nibble }
+
+// stDAT5Archive is the Atari's.
+func stDAT5Archive(pictures map[int][]byte, lines int, report Progress) ([]byte, error) {
+	return dat5Archive(dat5PlanarST, pictures, lines, report)
+}
+
+// amigaDAT5Archive is the Amiga's, which differs in the two fields of
+// dat5Format and in nothing else.
+func amigaDAT5Archive(pictures map[int][]byte, lines int, report Progress) ([]byte, error) {
+	return dat5Archive(dat5Planar, pictures, lines, report)
+}

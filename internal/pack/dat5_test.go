@@ -30,7 +30,7 @@ func TestTheDAT5HeaderSaysWhatIsInIt(t *testing.T) {
 	require.Equal(t, stCanvasHeight, int(binary.BigEndian.Uint16(archive[0x08:])))
 	require.Equal(t, 7, int(binary.BigEndian.Uint16(archive[0x0A:])), "the first picture")
 	require.Equal(t, 44, int(binary.BigEndian.Uint16(archive[0x0C:])), "and the last")
-	require.Equal(t, byte(stDAT5Planar4), archive[0x0E], "four planes in the Atari's word order")
+	require.Equal(t, byte(dat5PlanarST.mode), archive[0x0E], "four planes in the Atari's word order")
 	require.Equal(t, byte(0), archive[0x0F])
 }
 
