@@ -614,7 +614,7 @@ one this target rests on: `img2daad.php` is in the checkout with its source, and
 its own first line says what it writes is what both of this machine's
 interpreters read.
 
-`script/stpcx` is what puts the drawings there, and this is the one target whose
+`script/scrpcx` is what puts the drawings there, and this is the one target whose
 pictures are not borrowed from another machine: the Atari ST edition of 1989 is
 in `work/aventuras`, the decompiler reads its archive, and what comes out goes
 back into an archive of the same format for the same machine. Where each one
@@ -667,6 +667,52 @@ like a release that does not work — and it is what sent an afternoon here
 through the archive, the database, the font, the window arithmetic, both
 interpreters and the memory size before anybody pressed space. Hatari will press
 it for you through `--cmd-fifo`; see examples/AO/Atari/ST/README.md.
+
+### The Amiga, which is the Atari with the planes the other way
+
+The second 68000 machine took a day, and most of it went on the disk. Everything
+above it was already written: the same big-endian database, the same ADP, the
+same DAT5 archive with the same palette and the same ZX0, the same character set
+in a +3DOS header. Three names differ — the interpreter has no extension at all,
+because what makes a file a program on an Amiga is a bit in its header; the
+character set is `PART1.CHR` where the Atari says `.CH0` — and one thing in the
+bytes does:
+
+```text
+the Atari  four plane words at a time, interleaved: P0 P0 P1 P1 P2 P2 P3 P3
+the Amiga  one complete bitmap per plane, the four laid end to end
+```
+
+Which is which was measured rather than deduced: a picture whose first sixteen
+pixels are the numbers 0 to 15, put through ADP's own `dmg` with
+`-mode planar4`, comes back `55 55 / 33 33 / 0f 0f / 00 ff` at forty bytes a row
+and ninety-six rows between one plane and the next. `make compare-dmg` runs both
+machines now, fourteen comparisons, and the cover goes in raw — not IFF — which
+is what ADP's own comment recommends and what its `scrfile.cpp` can render. Its
+palette is **not** nibble-turned, where the Atari's DEGAS file is: the Amiga
+reader takes `((c >> 8) & 0x0F) * 0x11` as red, with nothing rotated.
+
+The medium is the day's work. An `.adf` is 880K of AmigaDOS OFS, and OFS is not
+a file system that stays out of the way: every data block carries a 24-byte
+header before its 488 bytes of payload, a file's blocks are listed in a header
+block that chains into extension blocks when there are more than 72 of them, a
+directory is a 72-slot hash table whose collisions chain through the entries
+themselves, and three different checksums cover the boot block, the ordinary
+blocks and nothing else. It is written in `internal/media/adfwrite.go` and read
+back by ADP's own `dsk`, which lists the five files and the `s` directory.
+
+The disk **boots by itself**, which the Atari's does not and cannot: an AmigaDOS
+volume runs a script when it comes up, so the release carries the one line that
+names the interpreter. That is what DAAD READY writes too —
+`echo %GAME% > RELEASE\AMIGA\s\startup-sequence` — and it is the whole of the
+difference between a disk somebody has to type at and a disk that plays.
+
+A release of La Aventura Original plays on an Amiga with its cover, its
+drawings and its parser. The drawings are the Atari tree's, and that is not a
+loan: the two editions of 1989 carry the same artwork to the byte, which the
+decompiler shows by producing identical files from the two archives. The covers
+are not — same picture, quantised for four bits a component instead of three,
+one colour in common out of sixteen.
 
 ## qrun, the interpreter
 

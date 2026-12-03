@@ -30,9 +30,14 @@ Amstrad/PCW/             README.md, part1/, part2/   two disks, with the PC
                                                      monochrome bitmaps
 PC/                      README.md, part1/, part2/   two directories, with the
                                                      PC edition's own drawings
-Atari/ST/                README.md, part1/, part2/   two directories, with the
+Atari/ST/                README.md, part1/, part2/   two directories and two
+                                                     720K floppies, with the
                                                      Atari edition's own
                                                      drawings
+Amiga/                   README.md, part1/, part2/   two directories and two
+                                                     880K floppies that boot by
+                                                     themselves, with the same
+                                                     drawings and its own cover
 ```
 
 The PC tree is the one whose pictures are not borrowed from another machine:
@@ -51,7 +56,7 @@ The Atari ST tree is nearly as thin, and for the same reason: an ST declares 53
 columns by 25 rows, which is the PC's own screen, so its `.sce` are included
 from `PC/` rather than copied. What it holds is the drawings — and those are the
 other thing it has in common with the PC tree, because they are the Atari
-edition's own. `script/stpcx` reads the decompiler's output for the 1989 Atari
+edition's own. `script/scrpcx` reads the decompiler's output for the 1989 Atari
 archive and puts every drawing back where its index says it was.
 
 It is also the one machine here with **two** archives of illustrations, which
@@ -65,6 +70,16 @@ It plays, drawings and all, and it is the first version 3 database an Atari has
 had — with one thing worth knowing first: the adventure opens on an `ANYKEY`, so
 a release starts with a cursor in the middle of an empty screen and waits. See
 `Atari/ST/README.md` for how to press the key from a script.
+
+The Amiga tree is thinner still, because it borrows from the Atari's what the
+Atari's borrows from the PC's. The two editions of 1989 carry **the same
+drawings to the byte** — the decompiler reads both archives and the pictures
+that come out are identical files — so `Amiga/` holds no `gfx/scr` of its own
+and points at `Atari/ST/`. What it does hold is its own cover, which is the one
+thing the two machines do not share: the same picture quantised for four bits a
+component instead of three, one colour in common out of sixteen. The release is
+an `.adf` that boots by itself, because an AmigaDOS disk runs a script and the
+release carries it.
 
 ## What to look at on a new machine
 
