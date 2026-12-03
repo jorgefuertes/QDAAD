@@ -56,3 +56,32 @@ func TestTheTwoMachinesArrangeTheSamePixelsDifferently(t *testing.T) {
 	require.Len(t, amiga, len(atari))
 	require.NotEqual(t, atari, amiga)
 }
+
+// The cover is a DEGAS screen in shape and neither of its halves in content:
+// the palette is not turned round and the planes are the Amiga's.
+func TestTheAmigaCoverIsRawAndNotTurnedRound(t *testing.T) {
+	picture := stFixture(t, stCanvasWidth, stCanvasHeight, 16,
+		func(x, y int) int { return x / 20 })
+
+	cover, err := amigaCover(picture)
+	require.NoError(t, err)
+
+	require.Len(t, cover, 2+stDegasPalette+stDegasScreen)
+	require.Equal(t, []byte{0x00, 0x00}, cover[0:2], "the resolution word, skipped")
+
+	palette, screen, err := stCanvas(picture)
+	require.NoError(t, err)
+
+	// Plain 0x0RGB, where the Atari's DEGAS file rotates every nibble.
+	for i, c := range palette {
+		require.Equal(t, byte(c>>8), cover[2+i*2], "entry %d, high", i)
+		require.Equal(t, byte(c), cover[3+i*2], "entry %d, low", i)
+	}
+
+	degas, err := stDegas(picture)
+	require.NoError(t, err)
+	require.NotEqual(t, degas[2:34], cover[2:34], "the Atari turns its nibbles round")
+
+	// And the whole screen, plane by plane, where the archive carries a window.
+	require.Equal(t, amigaPlanar(screen, stCanvasHeight), cover[34:])
+}

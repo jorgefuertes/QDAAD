@@ -31,12 +31,9 @@ import (
 // player and the one DAAD READY's experimental target builds. The Amiga's own
 // DAAMIGAEI3 is embedded too and has no release here yet.
 //
-// What is not here is the cover. ADP opens no screen file on this machine
-// either — its Amiga build asks for .dat, .fnt, .ch0 and .chr beside the
-// database and nothing more (src-amiga/video.cpp:885-1501) — so a cover needs a
-// program in front of it as it does on the Atari, and an Amiga one is Exec and
-// graphics.library where the Atari's was three XBIOS calls. And the cover
-// itself is an IFF ILBM and not a DEGAS screen.
+// The cover goes in as PART1.SCR and the interpreter puts it up by itself.
+// What differs from the Atari's is inside the file — see amigaCover — and not
+// what has to happen around it.
 const (
 	amigaDatabase  = "PART1.DDB"
 	amigaFont      = "PART1.FNT"
@@ -85,11 +82,16 @@ func AmigaRelease(database []byte, opts Options) (*Release, error) {
 
 	release.Add(amigaPictures, stArchiveNote(len(opts.Images)), archive)
 
+	// The cover, which the interpreter puts up before anything else: it finds
+	// it by counting the .scr files in the directory rather than by building a
+	// name from the database's (ddb_play.cpp:2344).
 	if len(opts.Loading) > 0 {
-		opts.Note.say(NoticeLeftOut,
-			"the cover is not on this build: an Amiga one is an IFF screen and "+
-				"ADP opens no %s, so it needs a loader that is not written yet",
-			amigaLoading)
+		cover, err := amigaCover(opts.Loading)
+		if err != nil {
+			return nil, fmt.Errorf("the cover: %w", err)
+		}
+
+		release.Add(amigaLoading, "shown before the adventure starts", cover)
 	}
 
 	if len(opts.XMessages) > 0 {

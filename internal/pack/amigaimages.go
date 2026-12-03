@@ -46,3 +46,36 @@ func amigaPlanar(screen []byte, lines int) []byte {
 
 	return out
 }
+
+// The cover, which an Amiga reads raw rather than as the IFF everybody writes.
+//
+// ADP takes either — its reader looks for an ILBM header first — and says in a
+// comment of its own which it would rather have: "the raw format is the one the
+// host player and test tooling also render (scrfile.cpp has no ILBM support),
+// so it is the portable choice for 16-color screens"
+// (src-amiga/video.cpp:1080-1083). So this writes the raw one, and what it is,
+// is a DEGAS screen in shape and neither of its halves in content:
+//
+//	2      a resolution word, which is skipped
+//	32     the palette, sixteen words of 0x0RGB
+//	32000  the screen, one complete bitmap per plane
+//
+// The palette is not turned round. An Atari's is — a DEGAS file holds the low
+// bit of each component leading, so that a program written for a three-bit ST
+// goes on working on a four-bit STE — and the Amiga reader takes the nibbles as
+// they lie: ((c >> 8) & 0x0F) * 0x11 is red, with nothing rotated
+// (src-amiga/scr.cpp:303-309). Two machines, two files, one shape.
+func amigaCover(file []byte) ([]byte, error) {
+	palette, screen, err := stCanvas(file)
+	if err != nil {
+		return nil, err
+	}
+
+	out := make([]byte, 2, 2+stDegasPalette+stDegasScreen)
+
+	for _, c := range palette {
+		out = append(out, byte(c>>8), byte(c))
+	}
+
+	return append(out, amigaPlanar(screen, stCanvasHeight)...), nil
+}
