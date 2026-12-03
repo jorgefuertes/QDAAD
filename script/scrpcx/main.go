@@ -1,15 +1,24 @@
-// stpcx turns the Atari edition's illustrations into an Atari ST tree's.
+// scrpcx turns a decompiled edition's illustrations into a sixteen-bit tree's.
 //
-//	go run ./script/stpcx work/decomp/ao/atarist/part1/gfx examples/AO/Atari/ST/part1/gfx/scr
+//	go run ./script/scrpcx work/decomp/ao/atarist/part1/gfx examples/AO/Atari/ST/part1/gfx/scr
+//	go run ./script/scrpcx work/decomp/ao/amiga/part1/gfx   examples/AO/Amiga/part1/gfx/scr
 //
-// This is the one target in the project whose drawings are not borrowed. The
-// Atari ST edition of 1989 is in work/aventuras, the decompiler reads its
-// archive, and what comes out goes back into an archive of the same format for
-// the same machine — so the pictures a release carries are the pictures that
-// machine showed.
+// A third argument writes the edition's cover there as well, out of the
+// decompiler's scr.png. It is worth doing per machine rather than once: the two
+// editions' drawings are the same file to the byte, and their covers are the
+// same artwork with sixteen different colours — one entry in common — because
+// one was quantised for an Amiga's four bits a component and the other for an
+// ST's three.
+//
+// These are the two targets in the project whose drawings are not borrowed. The
+// Atari ST and Amiga editions of 1989 are in work/aventuras, the decompiler
+// reads their archives, and what comes out goes back into an archive for the
+// same machine — so the pictures a release carries are the pictures that machine
+// showed. One program for both because the two archives hold the same thing: a
+// window onto a 320x200 screen of sixteen colours.
 //
 // What it reads is the decompiler's own output rather than the archive:
-// work/decomp/ao/atarist/*/gfx holds every drawing as a PNG and an index.txt
+// work/decomp/ao/<machine>/*/gfx holds every drawing as a PNG and an index.txt
 // saying where each one was drawn and which locations it is for.
 //
 // # The canvas is the whole screen
@@ -21,7 +30,7 @@
 // internal/pack/stimages.go.
 //
 // Where it was is in the index: "fixed 40,0" under a 240x96 drawing is the
-// middle of the screen, which is where the Atari showed it. Those coordinates
+// middle of the screen, which is where the machine showed it. Those coordinates
 // are used rather than a centring rule, because two of the drawings are not
 // centred — the skull the game puts up when you die sits at 112,0, which is
 // the middle for an 80-wide picture, and nothing says the next edition will
@@ -50,8 +59,8 @@ import (
 	"strings"
 )
 
-// The screen an ST picture is a window onto. Not a choice and not negotiable:
-// the archive's palette is read off a screen of exactly this size.
+// The screen a sixteen-bit picture is a window onto. Not a choice and not
+// negotiable: the archive's palette is read off a screen of exactly this size.
 const (
 	canvasWidth  = 320
 	canvasHeight = 200
@@ -68,18 +77,24 @@ const pictureLines = 96
 // the engine rather than anything drawn.
 const leastColours = 2
 
-// stColours is what an ST screen draws at once. A picture with more cannot go
-// into an archive at all, and the packager says so; saying it here names the
+// screenColours is what four bitplanes draw at once. A picture with more cannot
+// go into an archive at all, and the packager says so; saying it here names the
 // file instead of the location.
-const stColours = 16
+const screenColours = 16
 
 func main() {
-	if len(os.Args) != 3 {
-		fmt.Fprintln(os.Stderr, "usage: stpcx <decompiled gfx directory> <directory>")
+	if len(os.Args) != 3 && len(os.Args) != 4 {
+		fmt.Fprintln(os.Stderr,
+			"usage: scrpcx <decompiled gfx directory> <directory> [cover.pcx]")
 		os.Exit(2)
 	}
 
-	if err := run(os.Args[1], os.Args[2]); err != nil {
+	cover := ""
+	if len(os.Args) == 4 {
+		cover = os.Args[3]
+	}
+
+	if err := run(os.Args[1], os.Args[2], cover); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
@@ -93,7 +108,7 @@ type entry struct {
 	locations []int
 }
 
-func run(from, into string) error {
+func run(from, into, cover string) error {
 	index, err := readIndex(filepath.Join(from, "index.txt"))
 	if err != nil {
 		return err
@@ -101,6 +116,12 @@ func run(from, into string) error {
 
 	if err := os.MkdirAll(into, 0o755); err != nil {
 		return err
+	}
+
+	if cover != "" {
+		if err := writeCover(filepath.Join(from, "png", "scr.png"), cover); err != nil {
+			return err
+		}
 	}
 
 	var (
@@ -123,7 +144,7 @@ func run(from, into string) error {
 			skipped = append(skipped, fmt.Sprintf("%03d (%d colour)", e.number, len(palette)/3))
 
 			continue
-		case len(palette)/3 > stColours:
+		case len(palette)/3 > screenColours:
 			skipped = append(skipped, fmt.Sprintf("%03d (%d colours)", e.number, len(palette)/3))
 
 			continue
@@ -173,13 +194,42 @@ func run(from, into string) error {
 	fmt.Printf("%d KiB of PCX, before the packager puts them in a PART1.DAT\n", bytesOut/1024)
 
 	if len(skipped) > 0 {
-		fmt.Printf("left out, not a drawing an ST can hold: %s\n", strings.Join(skipped, ", "))
+		fmt.Printf("left out, not a drawing four bitplanes can hold: %s\n", strings.Join(skipped, ", "))
 	}
 
 	if len(tooBig) > 0 {
 		fmt.Printf("left out, off a %dx%d screen: %s\n",
 			canvasWidth, canvasHeight, strings.Join(tooBig, ", "))
 	}
+
+	return nil
+}
+
+// writeCover turns the edition's presentation screen into a PCX.
+//
+// It needs no placing: a cover is already the whole 320x200 screen, which is
+// what a drawing has to be made into.
+func writeCover(from, into string) error {
+	pixels, palette, width, height, err := readPNG(from)
+	if err != nil {
+		return err
+	}
+
+	if width != canvasWidth || height != canvasHeight {
+		return fmt.Errorf("%s is %dx%d and a cover is %dx%d",
+			from, width, height, canvasWidth, canvasHeight)
+	}
+
+	if err := os.MkdirAll(filepath.Dir(into), 0o755); err != nil {
+		return err
+	}
+
+	body := pcx(pixels, canvasWidth, canvasHeight, palette)
+	if err := os.WriteFile(into, body, 0o644); err != nil {
+		return err
+	}
+
+	fmt.Printf("the cover into %s, %d KiB of PCX\n", into, len(body)/1024)
 
 	return nil
 }
@@ -203,17 +253,29 @@ func readIndex(name string) ([]entry, error) {
 		head  = regexp.MustCompile(`^; +(\d+) +\d+ +\d+ +\S+ +\[([^\]]*)\]`)
 		where = regexp.MustCompile(`^; +(?:fixed|floating) +(\d+),(\d+)`)
 		out   []entry
+		open  *entry
 	)
 
-	for _, line := range strings.Split(string(body), "\n") {
-		if m := where.FindStringSubmatch(line); m != nil && len(out) > 0 {
-			at := &out[len(out)-1]
+	// A drawing is finished by the next one's heading, and only then does it go
+	// into the list. Collecting it on sight instead would hand its coordinates
+	// to whatever came before it whenever the drawing itself is left out: the
+	// Amiga's buffer is the last entry of part one, filed at 120,184 under
+	// location 255, and picture 26 was taking that and falling off the screen.
+	flush := func() {
+		if open != nil && len(open.locations) > 0 {
+			out = append(out, *open)
+		}
 
-			if at.x, err = strconv.Atoi(m[1]); err != nil {
+		open = nil
+	}
+
+	for line := range strings.SplitSeq(string(body), "\n") {
+		if m := where.FindStringSubmatch(line); m != nil && open != nil {
+			if open.x, err = strconv.Atoi(m[1]); err != nil {
 				return nil, err
 			}
 
-			if at.y, err = strconv.Atoi(m[2]); err != nil {
+			if open.y, err = strconv.Atoi(m[2]); err != nil {
 				return nil, err
 			}
 
@@ -225,14 +287,16 @@ func readIndex(name string) ([]entry, error) {
 			continue
 		}
 
+		flush()
+
 		number, err := strconv.Atoi(m[1])
 		if err != nil {
 			return nil, err
 		}
 
-		e := entry{number: number}
+		open = &entry{number: number}
 
-		for _, at := range strings.Fields(m[2]) {
+		for at := range strings.FieldsSeq(m[2]) {
 			loc, err := strconv.Atoi(at)
 			if err != nil {
 				return nil, err
@@ -247,13 +311,11 @@ func readIndex(name string) ([]entry, error) {
 				continue
 			}
 
-			e.locations = append(e.locations, loc)
-		}
-
-		if len(e.locations) > 0 {
-			out = append(out, e)
+			open.locations = append(open.locations, loc)
 		}
 	}
+
+	flush()
 
 	return out, nil
 }
@@ -325,7 +387,7 @@ func readPNG(name string) (pixels []byte, palette []byte, width, height int, err
 		}
 	}
 
-	if order[darkest] != (rgb{}) && len(order) < stColours {
+	if order[darkest] != (rgb{}) && len(order) < screenColours {
 		order = append([]rgb{{0, 0, 0}}, order...)
 		darkest = 0
 
