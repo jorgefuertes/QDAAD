@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
-# Holds the DAT5 archive of an Atari ST release against ADP's own, over the same
-# pictures.
+# Holds the DAT5 archive of a sixteen-bit release against ADP's own, over the
+# same pictures, for both machines that have one.
 #
 # The sixth of the comparisons, and the second for this machine. compare-img2daad
 # checks the classic archive — the one the Atari's own interpreter reads — byte
@@ -48,9 +48,19 @@ readonly CANVAS_WIDTH=320
 readonly CANVAS_HEIGHT=200
 readonly PICTURE_LINES=96
 
-# The mode the kit builds for a plain ST: four planes in the machine's own word
-# order. planar8st is the Falcon's and needs 256-colour sources.
-readonly DAT5_MODE=planar4st
+# The two machines, and the mode each one's kit builds. Four planes in the
+# Atari's own word order, and four complete bitplanes for the Amiga: the same
+# pixels arranged the two ways their chips read them, which is the whole of the
+# difference between the two archives. planar8st is the Falcon's and planar5
+# upwards the AGA's, and both want more colours than a source here has.
+readonly MACHINES="st amiga"
+
+mode_for() {
+	case "$1" in
+	st) echo planar4st ;;
+	amiga) echo planar4 ;;
+	esac
+}
 
 red() { printf '\033[31m%s\033[0m\n' "$*"; }
 green() { printf '\033[32m%s\033[0m\n' "$*"; }
@@ -89,9 +99,9 @@ go build -o "${QDAAD}" ./cmd/qdaad || exit 1
 go build -o "${QPACK}" ./cmd/qpack || exit 1
 
 # dmg is built once and left in work/ADP/out, where its own Makefile puts it.
-readonly DMG="${ADP}/out/dmg"
+readonly DSK_DMG="${ADP}/out/dmg"
 
-if [[ ! -x ${DMG} ]]; then
+if [[ ! -x ${DSK_DMG} ]]; then
 	echo "building ADP's dmg..."
 
 	if ! (cd "${ADP}" && make -f "${ADP_MAKEFILE}" out/dmg) >"${BUILD_DIR}/adp.log" 2>&1; then
@@ -180,123 +190,150 @@ mkdir -p "${work}"
 
 prepare_source "${work}"
 
+same=0
+differ=0
+
+# compare_one builds the release for one machine, converts our own classic
+# archive to that machine's DAT5 with dmg, and holds the two against each other.
+compare_one() {
+	local machine="$1" mode
+	mode="$(mode_for "${machine}")"
+
+	local out="${work}/${machine}"
+	mkdir -p "${out}"
+
+	if ! "${QDAAD}" compile -m "${machine}" -l spanish -v 3 \
+		-i "${work}/game.dsf" -o "${out}/build" >"${out}/compile.log" 2>&1; then
+		red "FAIL: we would not compile the template for a ${machine}"
+		sed -e 's/^/       /' "${out}/compile.log"
+		exit 1
+	fi
+
+	if ! "${QPACK}" -f dir --name TEST --lines "${PICTURE_LINES}" \
+		-o "${out}/release" "${out}/build" >"${out}/pack.log" 2>&1; then
+		red "FAIL: we would not pack it for a ${machine}"
+		sed -e 's/^/       /' "${out}/pack.log"
+		exit 1
+	fi
+
+	local ours="${out}/release/PART1.DAT"
+
+	if [[ ! -f ${ours} ]]; then
+		red "FAIL: the ${machine} release has no PART1.DAT"
+		exit 1
+	fi
+
+	# Theirs, from our own pixels rather than from the PCX: dmg has a palette
+	# reduction of its own and a different one would be a difference this
+	# comparison cannot speak about. So the classic archive goes in — the one
+	# compare-img2daad already holds byte for byte — and dmg converts it.
+	#
+	# One classic archive for both machines, and it is the Atari's, because
+	# only the Atari has one: the format predates the Amiga's DAT5 target and
+	# --classic is its flag alone. What it carries is the same sixteen-colour
+	# screen either way, which is all dmg reads out of it before writing the
+	# planes the mode asks for.
+	local theirs="${out}/reference.DAT"
+
+	cp "${work}/classic/PART1.DAT" "${theirs}"
+
+	if ! "${DSK_DMG}" update "${theirs}" -format dat5 -mode "${mode}" \
+		>"${out}/dmg.log" 2>&1; then
+		red "FAIL: dmg would not convert the ${machine} archive"
+		sed -e 's/^/       /' "${out}/dmg.log"
+		exit 1
+	fi
+
+	# First, that ADP's own code will read every entry of ours.
+	if ! "${DSK_DMG}" test "${ours}" >"${out}/test.log" 2>&1 ||
+		grep -qiE "error|fail|corrupt" "${out}/test.log"; then
+		red "DIFF ${machine}: dmg will not decode our archive"
+		sed -e 's/^/       /' "${out}/test.log" | tail -10
+		differ=$((differ + 1))
+	else
+		green "SAME ${machine}: every entry decodes ($(grep -c 'ok\.' "${out}/test.log") of them)"
+		same=$((same + 1))
+	fi
+
+	# And then that what the entries decode to is what theirs decode to.
+	mkdir -p "${out}/ours" "${out}/theirs"
+
+	(cd "${out}/ours" && "${OLDPWD}/${DSK_DMG}" extract "${OLDPWD}/${ours}") >/dev/null 2>&1
+	(cd "${out}/theirs" && "${OLDPWD}/${DSK_DMG}" extract "${OLDPWD}/${theirs}") >/dev/null 2>&1
+
+	if [[ -z $(ls -A "${out}/ours" 2>/dev/null) ]]; then
+		red "DIFF ${machine}: nothing came out of our archive"
+		differ=$((differ + 1))
+		return
+	fi
+
+	for picture in "${out}/theirs"/*; do
+		local name
+		name="$(basename "${picture}")"
+
+		if cmp -s "${picture}" "${out}/ours/${name}"; then
+			green "SAME ${machine}: ${name}"
+			same=$((same + 1))
+		else
+			red "DIFF ${machine}: ${name} decodes to something else"
+			differ=$((differ + 1))
+		fi
+	done
+
+	# The header and the table are not a shortest path and are compared as
+	# bytes, all but the offsets and the lengths, which move with the streams.
+	if python3 - "${ours}" "${theirs}" <<-'PY'
+		import sys
+
+		ours = open(sys.argv[1], 'rb').read()
+		theirs = open(sys.argv[2], 'rb').read()
+
+		if ours[:16] != theirs[:16]:
+		    print(f"       header differs: {ours[:16].hex(' ')} against {theirs[:16].hex(' ')}")
+		    sys.exit(1)
+
+		first = int.from_bytes(ours[0x0A:0x0C], 'big')
+		last = int.from_bytes(ours[0x0C:0x0E], 'big')
+
+		for n in range(last - first + 1):
+		    at = 16 + n * 32
+		    a, b = bytearray(ours[at:at + 32]), bytearray(theirs[at:at + 32])
+		    a[0:8] = b[0:8] = bytes(8)        # where it is and how long: the stream's own
+		    if a != b:
+		        print(f"       entry {first + n} differs: {bytes(a).hex(' ')}")
+		        print(f"                        against {bytes(b).hex(' ')}")
+		        sys.exit(1)
+	PY
+	then
+		green "SAME ${machine}: the header and every entry of the table"
+		same=$((same + 1))
+	else
+		red "DIFF ${machine}: the header or the table"
+		differ=$((differ + 1))
+	fi
+}
+
+# The classic archive, once, from the Atari: it is the source both references
+# are converted from.
 if ! "${QDAAD}" compile -m st -l spanish -v 3 \
-	-i "${work}/game.dsf" -o "${work}/build" >"${work}/compile.log" 2>&1; then
+	-i "${work}/game.dsf" -o "${work}/classic-build" >"${work}/classic-compile.log" 2>&1; then
 	red "FAIL: we would not compile the template for an Atari ST"
-	sed -e 's/^/       /' "${work}/compile.log"
+	sed -e 's/^/       /' "${work}/classic-compile.log"
 	exit 1
 fi
-
-if ! "${QPACK}" -f dir --name TEST --lines "${PICTURE_LINES}" \
-	-o "${work}/release" "${work}/build" >"${work}/pack.log" 2>&1; then
-	red "FAIL: we would not pack it"
-	sed -e 's/^/       /' "${work}/pack.log"
-	exit 1
-fi
-
-readonly OURS="${work}/release/PART1.DAT"
-
-if [[ ! -f ${OURS} ]]; then
-	red "FAIL: our release has no PART1.DAT"
-	exit 1
-fi
-
-# Theirs, built from our own pixels rather than from the PCX: dmg has a palette
-# reduction of its own and a different one would be a difference this comparison
-# cannot speak about. So the classic archive — which compare-img2daad already
-# holds byte for byte — goes in, and dmg converts it to DAT5.
-theirs="${work}/reference.DAT"
 
 if ! "${QPACK}" -f dir --name REF --lines "${PICTURE_LINES}" --classic \
-	-o "${work}/classic" "${work}/build" >"${work}/classic.log" 2>&1; then
+	-o "${work}/classic" "${work}/classic-build" >"${work}/classic.log" 2>&1; then
 	red "FAIL: we would not pack the classic archive"
 	sed -e 's/^/       /' "${work}/classic.log"
 	exit 1
 fi
 
-cp "${work}/classic/PART1.DAT" "${theirs}"
-
-if ! "${DMG}" update "${theirs}" -format dat5 -mode "${DAT5_MODE}" \
-	>"${work}/dmg.log" 2>&1; then
-	red "FAIL: dmg would not convert the classic archive"
-	sed -e 's/^/       /' "${work}/dmg.log"
-	exit 1
-fi
-
-same=0
-differ=0
-
-# First, that ADP's own code will read every entry of ours.
-if ! "${DMG}" test "${OURS}" >"${work}/test.log" 2>&1; then
-	red "DIFF: dmg will not decode our archive"
-	sed -e 's/^/       /' "${work}/test.log" | tail -10
-	differ=$((differ + 1))
-else
-	if grep -qiE "error|fail|corrupt" "${work}/test.log"; then
-		red "DIFF: dmg decoded our archive with complaints"
-		sed -e 's/^/       /' "${work}/test.log" | tail -10
-		differ=$((differ + 1))
-	else
-		green "SAME every entry decodes ($(grep -c 'ok\.' "${work}/test.log") of them)"
-		same=$((same + 1))
-	fi
-fi
-
-# And then that what the entries decode to is what theirs decode to.
-mkdir -p "${work}/ours" "${work}/theirs"
-
-(cd "${work}/ours" && "${OLDPWD}/${DMG}" extract "${OLDPWD}/${OURS}") >/dev/null 2>&1
-(cd "${work}/theirs" && "${OLDPWD}/${DMG}" extract "${OLDPWD}/${theirs}") >/dev/null 2>&1
-
-if [[ -z $(ls -A "${work}/ours" 2>/dev/null) ]]; then
-	red "DIFF: nothing came out of our archive"
-	differ=$((differ + 1))
-else
-	for picture in "${work}/theirs"/*; do
-		name="$(basename "${picture}")"
-
-		if cmp -s "${picture}" "${work}/ours/${name}"; then
-			green "SAME ${name}"
-			same=$((same + 1))
-		else
-			red "DIFF ${name}: the picture decodes to something else"
-			differ=$((differ + 1))
-		fi
-	done
-fi
-
-# The header and the table are not a shortest path and are compared as bytes,
-# all but the offsets and the lengths, which move with the streams.
-python3 - "${OURS}" "${theirs}" <<-'PY'
-	import sys
-
-	ours = open(sys.argv[1], 'rb').read()
-	theirs = open(sys.argv[2], 'rb').read()
-
-	if ours[:16] != theirs[:16]:
-	    print(f"       header differs: {ours[:16].hex(' ')} against {theirs[:16].hex(' ')}")
-	    sys.exit(1)
-
-	first = int.from_bytes(ours[0x0A:0x0C], 'big')
-	last = int.from_bytes(ours[0x0C:0x0E], 'big')
-
-	for n in range(last - first + 1):
-	    at = 16 + n * 32
-	    a, b = bytearray(ours[at:at + 32]), bytearray(theirs[at:at + 32])
-	    a[0:8] = b[0:8] = bytes(8)        # where it is and how long: the stream's own
-	    if a != b:
-	        print(f"       entry {first + n} differs: {bytes(a).hex(' ')}")
-	        print(f"                        against {bytes(b).hex(' ')}")
-	        sys.exit(1)
-PY
-
-if [[ $? -eq 0 ]]; then
-	green "SAME the header and every entry of the table"
-	same=$((same + 1))
-else
-	red "DIFF the header or the table"
-	differ=$((differ + 1))
-fi
+for machine in ${MACHINES}; do
+	echo
+	echo "${machine}:"
+	compare_one "${machine}"
+done
 
 echo
 echo "${same} agree, ${differ} differ"
