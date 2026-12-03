@@ -98,8 +98,10 @@ its own comparison. It was unnecessary: ADP finds the cover by counting the
 database's (`ddb_play.cpp:2344`), and running it without the loader shows the
 same screen. The loader is gone.
 
-Part two has no cover, and neither did the disk: the second disk of 1989 carried
-none and the decompiler finds none.
+**Both parts carry it**, which the edition did not: one disk held the two, and
+the loader asked which you wanted after putting the cover up. Here they are two
+disks, so there are two boots and the cover goes on both. There was never a
+`PART2.SCR` — `ORIGINAL.ST` holds one cover and it is `PART1.SCR`.
 
 ## The title screen waits for a key
 

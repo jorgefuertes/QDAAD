@@ -10,10 +10,15 @@
 ; ST edition of 1989 is in work/aventuras, the decompiler reads its archive,
 ; and script/scrpcx puts each drawing back where its index says it was on a
 ; 320x200 screen. See ../README.md.
+;
+; The cover is part one's, because the edition had exactly one: both parts were
+; on the same disk and the loader asked which you wanted after showing it. Two
+; disks are two boots, so it goes on both.
 ; --------------------------------------------------------------------------
 
 ; qdaad: charset=../../../PC/part2/gfx/chr/udg.chr
 ; qdaad: images=gfx/scr
+; qdaad: loading=../part1/gfx/loading.pcx
 
 /CTL
 _

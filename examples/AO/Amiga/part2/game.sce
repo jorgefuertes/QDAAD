@@ -12,10 +12,15 @@
 ; kept once, in the tree that got them first. What is here is the cover, which
 ; is the one thing the two machines do not share: the same drawing quantised for
 ; four bits a component instead of three, with one colour in common.
+;
+; The cover is part one's, because the edition had exactly one: both parts were
+; on the same disk and the loader asked which you wanted after showing it. Two
+; disks are two boots, so it goes on both.
 ; --------------------------------------------------------------------------
 
 ; qdaad: charset=../../PC/part2/gfx/chr/udg.chr
 ; qdaad: images=../../Atari/ST/part2/gfx/scr
+; qdaad: loading=../part1/gfx/loading.pcx
 
 /CTL
 _

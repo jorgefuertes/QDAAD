@@ -53,7 +53,10 @@ colour in common out of sixteen and 81% of their pixels different. It is in
 and the release carries it as `PART1.SCR` — 32034 bytes, a resolution word, the
 palette and four full bitplanes.
 
-Part two has no cover, and neither did the disk.
+**Both parts carry it**, which the edition did not: one disk held the two, and
+the loader asked which you wanted after putting the cover up. Here they are two
+disks, so there are two boots and the cover goes on both. There was never a
+`part2.scr` — the disk of 1989 holds one, and it is `part1.scr`.
 
 ## The release
 
