@@ -8,7 +8,7 @@
 ;
 ; And those are the one thing in this project that is not borrowed. The Atari
 ; ST edition of 1989 is in work/aventuras, the decompiler reads its archive,
-; and script/stpcx puts each drawing back where its index says it was on a
+; and script/scrpcx puts each drawing back where its index says it was on a
 ; 320x200 screen. See ../README.md.
 ; --------------------------------------------------------------------------
 

@@ -52,7 +52,7 @@ drift. It is the same reasoning that gives the 128K tape no tree of its own.
 
 ## The drawings
 
-`script/stpcx` reads the decompiler's output for the Atari edition —
+`script/scrpcx` reads the decompiler's output for the Atari edition —
 `work/decomp/ao/atarist/*/gfx`, a PNG per drawing and an index — and writes each
 one onto a whole 320×200 screen as PCX. Where it goes comes from the index
 rather than from a centring rule: `fixed 40,0` under a 240×96 drawing is the
