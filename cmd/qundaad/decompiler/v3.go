@@ -608,36 +608,36 @@ func writeV3Loop(plan *v3Conversion, machine arch.Machine) (string, error) {
 
 	var sb strings.Builder
 
-	sb.WriteString(`; El bucle del juego, que una base de datos de formato 1 no trae.
+	sb.WriteString(`; The game loop, which a format 1 database does not carry.
 ;
-; En DAAD 1 el bucle estaba en el código del intérprete: describir, pedir la
-; orden, parsearla, ejecutar la tabla de respuestas, mover al jugador. El
-; intérprete v3 no tiene bucle propio —apila el proceso 0 y ejecuta lo que
-; encuentre—, así que hay que escribirlo, y esto es el de la plantilla oficial
-; con los gráficos quitados.
+; Under DAAD 1 the loop was in the interpreter's own code: describe, ask for the
+; command, parse it, run the response table, move the player. The v3 interpreter
+; has no loop of its own — it pushes process 0 and runs whatever it finds — so
+; one has to be written, and this is the official template's with the graphics
+; taken out.
 ;
-; ATENCIÓN: esto no es una traducción de nada. Lo demás que emite la conversión
-; dice en términos de v3 lo que el binario ya decía; esto dice algo que el
-; binario nunca dijo. Las líneas marcadas con CONJETURA son valores que la
-; plantilla sabe de su propio juego y que de esta aventura no se saben.
+; CAREFUL: this is a translation of nothing. Everything else the conversion
+; emits says in v3 terms what the binary already said; this says something the
+; binary never said. The lines marked GUESS are values the template knows about
+; its own game and that are not known about this adventure.
 ;
-; Dónde ha ido cada tabla de la aventura:
+; Where each of the adventure's tables has gone:
 ;
 `)
 
 	for _, old := range []int{0, 1, 2} {
-		fmt.Fprintf(&sb, ";   tabla %d  ->  %d   %s\n", old, movedTable(old), tableRole(old))
+		fmt.Fprintf(&sb, ";   table %d  ->  %d   %s\n", old, movedTable(old), tableRole(old))
 	}
 
-	fmt.Fprintf(&sb, ";   tabla 3 en adelante  ->  %d en adelante\n;\n", movedTable(3))
+	fmt.Fprintf(&sb, ";   table 3 onwards  ->  %d onwards\n;\n", movedTable(3))
 
 	if len(plan.sysmess) > 0 {
-		sb.WriteString("; Y qué mensajes de sistema se han movido, porque el intérprete v3 los\n")
-		sb.WriteString("; imprime por su cuenta como separadores:\n;\n")
+		sb.WriteString("; And which system messages have moved, because the v3 interpreter\n")
+		sb.WriteString("; prints them by itself as separators:\n;\n")
 
 		for _, from := range reservedSysmess {
 			if to, moved := plan.sysmess[from]; moved {
-				fmt.Fprintf(&sb, ";   mensaje %d  ->  %d\n", from, to)
+				fmt.Fprintf(&sb, ";   message %d  ->  %d\n", from, to)
 			}
 		}
 
@@ -651,7 +651,7 @@ func writeV3Loop(plan *v3Conversion, machine arch.Machine) (string, error) {
 
 // windowToken stands where the loop sizes its text window, so that the two
 // places it does so cannot drift apart.
-const windowToken = "@VENTANA@"
+const windowToken = "@WINDOW@"
 
 // windowSize is the WINSIZE operands for a machine's whole screen.
 //
@@ -669,23 +669,23 @@ const windowToken = "@VENTANA@"
 func windowSize(machine arch.Machine) string {
 	rows, cols, known := machine.TextSize()
 	if !known {
-		return "25 127   ; más de lo que cabe, para que el intérprete lo recorte"
+		return "25 127   ; more than fits, for the interpreter to clamp"
 	}
 
-	return fmt.Sprintf("%d %d   ; la pantalla entera de un %s", rows, cols, machine)
+	return fmt.Sprintf("%d %d   ; the whole screen of a %s", rows, cols, machine)
 }
 
 // tableRole names what version 1 kept in each of its first three tables.
 func tableRole(n int) string {
 	switch n {
 	case 0:
-		return "la tabla de respuestas"
+		return "the response table"
 	case 1:
-		return "tras describir la localidad"
+		return "after the location is described"
 	case 2:
-		return "cada turno"
+		return "once a turn"
 	default:
-		return "subproceso"
+		return "subprocess"
 	}
 }
 
@@ -723,14 +723,14 @@ const v3LoopBody = `
 /PRO 0
 
 > _       _     AT      0
-                PROCESS 6               ; inicialización
+                PROCESS 6               ; initialisation
 
 > _       _     WINDOW  1
                 WINAT   0 0
-                WINSIZE @VENTANA@
+                WINSIZE @WINDOW@
 
-; CONJETURA: que el flag 0 marca la oscuridad y el objeto 0 es la lámpara. Es
-; lo que hace la plantilla oficial; esta aventura puede llevarlo en otro sitio.
+; GUESS: that flag 0 marks darkness and object 0 is the lamp. It is what the
+; official template does; this adventure may keep it somewhere else.
 > _       _     CLEAR   28
                 NOTZERO 0
                 ABSENT  0
@@ -750,22 +750,23 @@ const v3LoopBody = `
 
 > _       _     PROCESS 4
 
-; La ventana vuelve a ser la nuestra antes de preguntar, porque las tablas de
-; la aventura cambian de ventana y no todas la devuelven. La Aventura Original
-; deja puesta la 5 —"WINDOW 5 / WINAT 0 5 / WINSIZE 25 36"— y el prompt salía
-; en ella: en la columna 5 y en la fila 0, encima de la primera línea de la
-; descripción, que se perdía entera.
+; The window goes back to ours before asking, because the adventure's tables
+; change window and not all of them give it back. La Aventura Original leaves 5
+; set — "WINDOW 5 / WINAT 0 5 / WINSIZE 25 36" — and the prompt came out in it:
+; at column 5 and row 0, on top of the first line of the description, which was
+; lost entirely.
 ;
-; Sin WINAT ni WINSIZE a propósito. Cada ventana lleva su propio cursor, así
-; que seleccionarla basta para seguir donde la descripción lo dejó; fijarla
-; otra vez lo devolvería a 0,0, que es exactamente el defecto que esto arregla.
+; With no WINAT and no WINSIZE, deliberately. Every window carries its own
+; cursor, so selecting it is enough to carry on where the description left off;
+; placing it again would take it back to 0,0, which is exactly the defect this
+; fixes.
 > _       _     WINDOW  1
 
-; Una frase sin verbo deja fVerb a un valor que las entradas comodín de una
-; tabla de respuestas de DAAD 1 toman por una dirección, porque comprueban
-; "LT 33 14". El 255 es lo que el intérprete de 1989 dejaba ahí, y hace falta a
-; los dos lados del PARSE: antes porque si el parser no lo toca queda lo del
-; turno anterior, y después porque cuando no hay verbo lo pone a cero.
+; A phrase with no verb leaves fVerb at a value that the wildcard entries of a
+; DAAD 1 response table take for a direction, because they check "LT 33 14".
+; 255 is what the 1989 interpreter left there, and it is needed on both sides of
+; the PARSE: before, because if the parser does not touch it what is left is
+; last turn's, and after, because when there is no verb it sets it to zero.
 > _       _     LET     33 255
 
 > _       _     PARSE   0
@@ -800,17 +801,17 @@ const v3LoopBody = `
 
 /PRO 2
 
-; Si lo que acabó la espera fue el reloj y no el jugador, lo que toca decir es
-; que el tiempo pasa, no que no se entiende la orden.
+; If what ended the wait was the clock and not the player, what has to be said
+; is that time passes, not that the command was not understood.
 ;
-; El 87 no es un número de bandera: HASAT se direcciona descendiendo desde la
-; 59 —"flag = 59 - (valor div 8), bit = valor mod 8"—, así que el 87 es la
-; bandera 49 y su bit 7, que es el que el intérprete pone al vencer el plazo.
-; Aquí ponía 49, que por esa misma cuenta es la bandera 53 y su bit 1, o sea el
-; banco alternativo de atributos: nunca cierto al vencer el reloj. Y entonces
-; caía a la entrada de abajo y La Aventura Original contestaba "Lo siento, no
-; entiendo" en vez de su "El tiempo pasa... ¡Y no vuelve!", que es el mensaje
-; de sistema 35 y lo tiene escrito. Ver 05-flujo-ejecucion.md §5.
+; 87 is not a flag number: HASAT is addressed counting down from 59 — "flag =
+; 59 - (value div 8), bit = value mod 8" — so 87 is flag 49 and its bit 7, which
+; is the one the interpreter sets when the time runs out. This used to say 49,
+; which by that same arithmetic is flag 53 and its bit 1, the alternate
+; attribute bank: never true when the clock runs out. So it fell through to the
+; entry below and La Aventura Original answered "Lo siento, no entiendo" instead
+; of its "El tiempo pasa... ¡Y no vuelve!", which is system message 35 and which
+; it has written down. See 05-flujo-ejecucion.md §5.
 > _       _     HASAT   87
                 SYSMESS 35
                 DONE
@@ -819,44 +820,44 @@ const v3LoopBody = `
 
 /PRO 6
 
-; La ventana gráfica se queda sin superficie, porque aquí no hay ilustraciones:
-; la versión 3 no dibuja vectoriales, que es lo único que trae una aventura de
-; Spectrum de 1989. Sin esto, la ventana 0 conserva el tamaño que le da el
-; intérprete y encima de la nuestra, así que un "WINDOW 0 / CLS" de la aventura
-; —La Aventura Original lo hace al entrar en la depresión de 7 metros— borra la
-; primera línea de la descripción que acabamos de escribir.
+; The graphics window is left with no surface, because there are no
+; illustrations here: version 3 does not draw vector pictures, which is the only
+; thing a 1989 Spectrum adventure carries. Without this, window 0 keeps the size
+; the interpreter gives it, on top of ours, so a "WINDOW 0 / CLS" from the
+; adventure — La Aventura Original does it on entering the 7-metre depression —
+; wipes the first line of the description just written.
 ;
-; La plantilla oficial no lo padece porque pone su texto en "WINAT 14 0", debajo
-; del hueco de la imagen. Nosotros no podemos permitírnoslo: serían 14 filas de
-; 24 perdidas para una imagen que no va a existir.
+; The official template does not suffer it because it puts its text at
+; "WINAT 14 0", below the gap for the picture. We cannot afford that: it would
+; be 14 rows out of 24 lost to a picture that is never going to exist.
 > _       _     WINDOW  0
                 WINAT   0 0
                 WINSIZE 0 0
 
 > _       _     WINDOW  1
                 WINAT   0 0
-                WINSIZE @VENTANA@
+                WINSIZE @WINDOW@
                 CLS
                 SET     255
 
-$limpia
+$clear
 > _       _     MINUS   255 1
                 NOTEQ   255 29
                 CLEAR   @255
 
 > _       _     NOTZERO 255
-                SKIP    $limpia
+                SKIP    $clear
 
-; CONJETURA: la fuerza y cuánto se puede llevar. Son los valores por defecto de
-; la plantilla, no los de esta aventura.
+; GUESS: the strength and how much can be carried. They are the template's
+; default values, not this adventure's.
 ;
-; Sin el "LET 1 0" que la plantilla pone aquí. El flag 1 es cuántos objetos
-; lleva el jugador y lo mantiene el intérprete, así que ponerlo a cero sólo
-; acierta si la aventura empieza con las manos vacías. La plantilla sí, pero
-; la segunda parte de La Aventura Original te entrega la lámpara, una llave y
-; la comida con que acabó la primera, y entonces el primer INVENTARIO de la
-; partida contesta "no llevas nada" con cuatro cosas en la mano. El RESET de
-; la línea de arriba ya deja la cuenta como toca.
+; Without the "LET 1 0" the template puts here. Flag 1 is how many objects the
+; player is carrying and the interpreter maintains it, so setting it to zero is
+; only right if the adventure starts empty-handed. The template does, but part
+; two of La Aventura Original hands you the lamp, a key and the food part one
+; ended with, and then the game's first INVENTORY answers "you are carrying
+; nothing" with four things in hand. The RESET on the line above already leaves
+; the count as it should be.
 > _       _     RESET
                 LET     52 10
                 LET     37 4

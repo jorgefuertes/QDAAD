@@ -1,51 +1,52 @@
-; El bucle del juego, que una base de datos de formato 1 no trae.
+; The game loop, which a format 1 database does not carry.
 ;
-; En DAAD 1 el bucle estaba en el código del intérprete: describir, pedir la
-; orden, parsearla, ejecutar la tabla de respuestas, mover al jugador. El
-; intérprete v3 no tiene bucle propio —apila el proceso 0 y ejecuta lo que
-; encuentre—, así que hay que escribirlo, y esto es el de la plantilla oficial
-; con los gráficos quitados.
+; Under DAAD 1 the loop was in the interpreter's own code: describe, ask for the
+; command, parse it, run the response table, move the player. The v3 interpreter
+; has no loop of its own — it pushes process 0 and runs whatever it finds — so
+; one has to be written, and this is the official template's with the graphics
+; taken out.
 ;
-; ATENCIÓN: esto no es una traducción de nada. Lo demás que emite la conversión
-; dice en términos de v3 lo que el binario ya decía; esto dice algo que el
-; binario nunca dijo. Las líneas marcadas con CONJETURA son valores que la
-; plantilla sabe de su propio juego y que de esta aventura no se saben.
+; CAREFUL: this is a translation of nothing. Everything else the conversion
+; emits says in v3 terms what the binary already said; this says something the
+; binary never said. The lines marked GUESS are values the template knows about
+; its own game and that are not known about this adventure.
 ;
-; Dónde ha ido cada tabla de la aventura:
+; Where each of the adventure's tables has gone:
 ;
-;   tabla 0  ->  5   la tabla de respuestas
-;   tabla 1  ->  3   tras describir la localidad
-;   tabla 2  ->  4   cada turno
-;   tabla 3 en adelante  ->  7 en adelante
+;   table 0  ->  5   the response table
+;   table 1  ->  3   after the location is described
+;   table 2  ->  4   once a turn
+;   table 3 onwards  ->  7 en adelante
 ;
-; Y qué mensajes de sistema se han movido, porque el intérprete v3 los
-; imprime por su cuenta como separadores:
+; And which system messages have moved, because the v3 interpreter
+; prints them by itself as separators:
 ;
-;   mensaje 3  ->  34
-;   mensaje 4  ->  14
+;   message 3  ->  34
+;   message 4  ->  14
 ;
 
 /PRO 0
 
 > _       _     AT      0
-                PROCESS 6               ; inicialización
+                PROCESS 6               ; initialisation
 
-; La pantalla se limpia al principio del turno, y con ella el dibujo del turno
-; anterior. Sin esto la imagen de la localidad que acabas de dejar se queda
-; puesta y el texto de la nueva se escribe encima.
+; The screen is cleared at the start of the turn, and with it last turn's
+; drawing. Without this the picture of the location you have just left stays
+; put and the new one's text is written over it.
 ;
-; Al principio, y no más abajo, que es donde estaba. Debajo se imprimen la
-; oscuridad y la descripción, así que un CLS después de ellas las borra: al
-; quedarte a oscuras en la parte 2 no salía nada de nada —ni imagen, que es
-; correcto, ni el "No se vé nada."—, sólo el cursor del input. La plantilla
-; oficial tampoco limpia después de escribir.
+; At the start, and no lower down, which is where it was. Below here the
+; darkness and the description are printed, so a CLS after them wipes them: on
+; being left in the dark in part 2 nothing at all came out — no picture, which
+; is right, and no "No se vé nada." either — only the input cursor. The
+; official template does not clear after writing either.
 ;
-; Y de paso el flag 40, que es como el intérprete del Spectrum de 1989 le decía
-; a la aventura si esta localidad tenía dibujo. Lo ponía él y por eso ninguna
-; de las dos aventuras lo escribe nunca: sólo lo leen. La Aventura Original
-; pinta con "ZERO 40" su imagen genérica —el dibujo 27, el logotipo de AD entre
-; los árboles— y El Jabato limpia con él la ventana gráfica. Sin reponerlo, el
-; "ZERO 40" se cumple siempre y la genérica tapa la imagen de cada localidad.
+; And flag 40 along with it, which is how the 1989 Spectrum interpreter told
+; the adventure whether this location had a drawing. It set the flag itself,
+; which is why neither adventure ever writes it: they only read it. La Aventura
+; Original paints its generic picture on "ZERO 40" — drawing 27, the AD logo
+; between the trees — and El Jabato clears the graphics window with it. Without
+; putting it back, "ZERO 40" is always true and the generic picture covers every
+; location's drawing.
 > _       _     WINDOW  1
                 WINAT   4 8
                 WINSIZE 24 64
@@ -53,41 +54,40 @@
                 DISPLAY 1
                 CLEAR   40
 
-; Y la imagen de donde estés, si la hay. PICTURE no dibuja: busca la imagen y
-; la deja preparada, y además es una condición —así que una localidad sin
-; dibujo se lleva por delante el resto de la entrada, que es justo lo que se
-; quiere—. Quien la pinta es DISPLAY 0. Ver _internal_picture y
-; _internal_display, daad_condacts.c:2609 y 2631.
+; And the picture of wherever you are, if there is one. PICTURE does not draw:
+; it finds the picture and gets it ready, and it is also a condition — so a
+; location with no drawing takes the rest of the entry with it, which is exactly
+; what is wanted. What paints it is DISPLAY 0. See _internal_picture and
+; _internal_display, daad_condacts.c:2609 and 2631.
 ;
-; La indirección es lo que hace que valga para las cuarenta y una: @38 es la
-; bandera de la localidad, así que cada sitio pide la suya.
+; The indirection is what makes it serve all forty-one: @38 is the location
+; flag, so every place asks for its own.
 ;
-; El texto baja a la fila 18, que es la que sigue al dibujo: un .NXI cae
-; siempre en las filas 4 a 27 y las columnas 8 a 71, y los dibujos del Amiga
-; miden 96 píxeles, que son doce filas de las de ocho. Así que 4 más 12 son 18,
-; y de ahí a la 27 quedan las diez de la ventana. Tres de la aventura miden 144
-; y se solapan; apenas se nota, porque son pantallas de presentación que
-; escriben en su propia ventana 5.
+; The text drops to row 18, which is the one after the drawing: an .NXI always
+; lands on rows 4 to 27 and columns 8 to 71, and the Amiga drawings are 96
+; pixels, which is twelve rows of eight. So 4 plus 12 is 18, and from there to
+; 27 leaves the window's ten. Three of the adventure's are 144 and overlap; it
+; hardly shows, because they are title screens that write in their own window 5.
 ;
-; Aquí la fila no la elige el fuente ni la declara el dibujo, al contrario que
-; en 1989 (09-graficos.md §9.6): el intérprete pone un .NXI en ese rectángulo y
-; en ningún otro, pegado arriba, y lo que el dibujo no llene se queda en el
-; color del borde.
-; La oscuridad va aquí arriba porque el ZERO 28 de abajo la necesita: a oscuras
-; no se ve la habitación. Sin él se dibujaba y la tabla 3 la borraba acto
-; seguido con su "WINDOW 0 / CLS", que es un parpadeo de balde —DISPLAY
-; descomprime y pinta, y eso se ve—.
+; Here the row is chosen neither by the source nor declared by the drawing,
+; unlike 1989 (09-graficos.md §9.6): the interpreter puts an .NXI in that
+; rectangle and nowhere else, flush to the top, and whatever the drawing does
+; not fill stays the border colour.
+; The darkness goes up here because the ZERO 28 below needs it: in the dark the
+; room is not seen. Without it the picture was drawn and table 3 wiped it right
+; afterwards with its "WINDOW 0 / CLS", which is a flicker for nothing — DISPLAY
+; decompresses and paints, and that shows.
 ;
-; Flag 0 encendido y el objeto 0 —la lámpara— ausente. La plantilla oficial lo
-; da por supuesto; aquí está medido, porque lo dice la propia aventura en su
-; tabla 3, en las tres entradas con ATGT 2 de processes.sce:
+; Flag 0 set and object 0 — the lamp — absent. The official template takes it
+; for granted; here it is measured, because the adventure itself says so in its
+; table 3, in the three entries with ATGT 2 in processes.sce:
 ;
-;   ZERO 0                 hay luz: LISTOBJ y la imagen
-;   NOTZERO 0 + PRESENT 0  oscuro con lámpara: lo mismo
-;   NOTZERO 0 + ABSENT 0   oscuro de verdad: WINDOW 0, CLS y nada más
+;   ZERO 0                 there is light: LISTOBJ and the picture
+;   NOTZERO 0 + PRESENT 0  dark with the lamp: the same
+;   NOTZERO 0 + ABSENT 0   properly dark: WINDOW 0, CLS and nothing more
 ;
-; Esa tercera es la que deja la ventana gráfica en negro, y es también la que
-; prueba que el flag y el objeto son los que la plantilla supone.
+; That third one is what leaves the graphics window black, and it is also what
+; proves the flag and the object are the ones the template assumes.
 > _       _     CLEAR   28
                 NOTZERO 0
                 ABSENT  0
@@ -101,15 +101,16 @@
                 WINAT   18 8
                 WINSIZE 10 64
 
-; Y si esta localidad no tiene dibujo propio, la ventana baja igual, porque la
-; aventura va a pintar arriba su imagen genérica —el "ZERO 40" de la tabla 3— y
-; si no, el texto le cae encima. Va en una entrada aparte y no en la de arriba:
-; el DISPLAY tiene que correr con la ventana todavía a pantalla completa.
+; And if this location has no drawing of its own the window drops all the same,
+; because the adventure is going to paint its generic picture up there — table
+; 3's "ZERO 40" — and otherwise the text lands on top of it. It goes in an entry
+; of its own and not in the one above: the DISPLAY has to run with the window
+; still at full screen.
 ;
-; El NOTAT 0 de las dos está por la pantalla de arranque. La localidad 0 no es
-; un sitio: es donde la aventura pregunta antes de empezar, y lo hace con un
-; "PRINTAT 15 29" sobre la pantalla entera. Con la ventana ya encogida a las
-; filas 18-27 esa fila 15 no existe y el "?" acababa donde podía.
+; The NOTAT 0 in both is for the opening screen. Location 0 is not a place: it
+; is where the adventure asks before starting, and it does so with a PRINTAT on
+; row 15 over the whole screen. With the window already shrunk to rows 18-27
+; that row 15 does not exist and the "?" ended up wherever it could.
 > _       _     NOTAT   0
                 ZERO    40
                 WINAT   18 8
@@ -129,11 +130,11 @@
 
 > _       _     PROCESS 4
 
-; Una frase sin verbo deja fVerb a un valor que las entradas comodín de una
-; tabla de respuestas de DAAD 1 toman por una dirección, porque comprueban
-; "LT 33 14". El 255 es lo que el intérprete de 1989 dejaba ahí, y hace falta a
-; los dos lados del PARSE: antes porque si el parser no lo toca queda lo del
-; turno anterior, y después porque cuando no hay verbo lo pone a cero.
+; A phrase with no verb leaves fVerb at a value that the wildcard entries of a
+; DAAD 1 response table take for a direction, because they check "LT 33 14".
+; 255 is what the 1989 interpreter left there, and it is needed on both sides of
+; the PARSE: before, because if the parser does not touch it what is left is
+; last turn's, and after, because when there is no verb it sets it to zero.
 > _       _     LET     33 255
 
 > _       _     PARSE   0
@@ -168,17 +169,17 @@
 
 /PRO 2
 
-; Si lo que acabó la espera fue el reloj y no el jugador, lo que toca decir es
-; que el tiempo pasa, no que no se entiende la orden.
+; If what ended the wait was the clock and not the player, what has to be said
+; is that time passes, not that the command was not understood.
 ;
-; El 87 no es un número de bandera: HASAT se direcciona descendiendo desde la
-; 59 —"flag = 59 - (valor div 8), bit = valor mod 8"—, así que el 87 es la
-; bandera 49 y su bit 7, que es el que el intérprete pone al vencer el plazo.
-; Aquí ponía 49, que por esa misma cuenta es la bandera 53 y su bit 1, o sea el
-; banco alternativo de atributos: nunca cierto al vencer el reloj. Y entonces
-; caía a la entrada de abajo y La Aventura Original contestaba "Lo siento, no
-; entiendo" en vez de su "El tiempo pasa... ¡Y no vuelve!", que es el mensaje
-; de sistema 35 y lo tiene escrito. Ver 05-flujo-ejecucion.md §5.
+; 87 is not a flag number: HASAT is addressed counting down from 59 — "flag =
+; 59 - (value div 8), bit = value mod 8" — so 87 is flag 49 and its bit 7, which
+; is the one the interpreter sets when the time runs out. This used to say 49,
+; which by that same arithmetic is flag 53 and its bit 1, the alternate
+; attribute bank: never true when the clock runs out. So it fell through to the
+; entry below and La Aventura Original answered "Lo siento, no entiendo" instead
+; of its "El tiempo pasa... ¡Y no vuelve!", which is system message 35 and which
+; it has written down. See 05-flujo-ejecucion.md §5.
 > _       _     HASAT   87
                 SYSMESS 35
                 DONE
@@ -193,24 +194,24 @@
                 CLS
                 SET     255
 
-$limpia
+$clear
 > _       _     MINUS   255 1
                 NOTEQ   255 29
                 CLEAR   @255
 
 > _       _     NOTZERO 255
-                SKIP    $limpia
+                SKIP    $clear
 
-; CONJETURA: la fuerza y cuánto se puede llevar. Son los valores por defecto de
-; la plantilla, no los de esta aventura.
+; GUESS: the strength and how much can be carried. They are the template's
+; default values, not this adventure's.
 ;
-; Sin el "LET 1 0" que la plantilla pone aquí. El flag 1 es cuántos objetos
-; lleva el jugador y lo mantiene el intérprete, así que ponerlo a cero sólo
-; acierta si la aventura empieza con las manos vacías. La plantilla sí, pero
-; la segunda parte de La Aventura Original te entrega la lámpara, una llave y
-; la comida con que acabó la primera, y entonces el primer INVENTARIO de la
-; partida contesta "no llevas nada" con cuatro cosas en la mano. El RESET de
-; la línea de arriba ya deja la cuenta como toca.
+; Without the "LET 1 0" the template puts here. Flag 1 is how many objects the
+; player is carrying and the interpreter maintains it, so setting it to zero is
+; only right if the adventure starts empty-handed. The template does, but part
+; two of La Aventura Original hands you the lamp, a key and the food part one
+; ended with, and then the game's first INVENTORY answers "you are carrying
+; nothing" with four things in hand. The RESET on the line above already leaves
+; the count as it should be.
 > _       _     RESET
                 LET     52 10
                 LET     37 4

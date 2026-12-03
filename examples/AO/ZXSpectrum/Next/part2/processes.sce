@@ -69,13 +69,13 @@
 
 ; The death screen, and see 11.4 of docs/DAAD_v2_v3_Research/07-daad-v3.md:
 ; without the END the player stays here for ever.
-; La calavera. Va en una entrada aparte porque PICTURE es una condición: si
-; el dibujo no estuviera, el informe de la partida se iría con él y el jugador
-; se quedaría mirando una pantalla en blanco.
+; The skull. It goes in an entry of its own because PICTURE is a condition: if
+; the drawing were not there, the end-of-game report would go with it and the
+; player would be left looking at a blank screen.
 ;
-; Es el único dibujo de este árbol escrito bajo un número al que no se llega
-; andando: el índice del Amiga lo archiva en la localidad 200, que no es un
-; sitio, y aquí lo pide la muerte a mano.
+; It is the only drawing in this tree written under a number you cannot walk to:
+; the Amiga index files it under location 200, which is not a place, and here
+; the death asks for it by hand.
 > _        _        AT 92
                     WINDOW 0
                     PICTURE 200

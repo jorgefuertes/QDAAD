@@ -40,15 +40,15 @@
                     WINAT 4 22
                     WINSIZE 24 36
 
-; El dibujo de la portada va en una entrada aparte, y esa es la diferencia
-; entera con el fuente del +3. PICTURE es una condición en la versión 3, así
-; que un dibujo que no está abandona el resto de su entrada — y el resto de
-; ésta eran los nueve mensajes de los créditos. Aquí el 44 no está: la edición
-; del Amiga, que es de donde salen estos dibujos, no lo tiene. Su archivo son
-; 27 ilustraciones y ninguna de portada.
+; The cover drawing goes in an entry of its own, and that is the whole
+; difference from the +3 source. PICTURE is a condition under version 3, so a
+; drawing that is not there abandons the rest of its entry — and the rest of
+; this one was the nine credit messages. Here 44 is not there: the Amiga
+; edition, which is where these drawings come from, does not have it. Its
+; archive is 27 illustrations and no cover among them.
 ;
-; Partida en dos, el PICTURE se cae solo y los créditos salen igual, sin
-; dibujo detrás. Juntos no salía ninguno de los dos, y en silencio.
+; Split in two, the PICTURE falls on its own and the credits come out all the
+; same, with no drawing behind them. Together neither came out, and silently.
 > _        _        AT 1
                     WINDOW 0
                     PICTURE 44
@@ -268,18 +268,18 @@
                     PRINTAT 19 0
                     END
 
-; La calavera, y va delante de las dos entradas de la genérica de abajo: una
-; tabla corre de arriba abajo, así que puesta detrás se pintaba el dibujo 27
-; y la calavera encima, que se ve. En una entrada aparte porque PICTURE es
-; una condición: si el dibujo no estuviera, el informe de la partida se iría
-; con él y el jugador se quedaría mirando una pantalla en blanco.
+; The skull, and it goes in front of the two generic-picture entries below: a
+; table runs top to bottom, so put behind them drawing 27 was painted and the
+; skull on top of it, which shows. In an entry of its own because PICTURE is a
+; condition: if the drawing were not there, the end-of-game report would go with
+; it and the player would be left looking at a blank screen.
 ;
-; Es el único dibujo de este árbol escrito bajo un número al que no se llega
-; andando: el índice del Amiga lo archiva en la localidad 200, que no es un
-; sitio, y aquí lo pide la muerte a mano.
+; It is the only drawing in this tree written under a number you cannot walk to:
+; the Amiga index files it under location 200, which is not a place, and here
+; the death asks for it by hand.
 ;
-; En 1989 el informe de la partida salía del intérprete y la tabla terminaba
-; aquí, lo que bajo la v3 deja al jugador en la 29 para siempre: ver 11.4 de
+; In 1989 the end-of-game report came from the interpreter and the table ended
+; here, which under v3 leaves the player in 29 for ever: see 11.4 of
 ; docs/DAAD_v2_v3_Research/07-daad-v3.md.
 > _        _        AT 29
                     WINDOW 0
