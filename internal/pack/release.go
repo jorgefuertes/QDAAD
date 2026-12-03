@@ -312,6 +312,28 @@ func (r *Release) sortedNames() []string {
 	return out
 }
 
+// AsADF writes a release onto an 880K Amiga floppy.
+//
+// The label is what the disk is called, which on an Amiga is not decoration:
+// AmigaDOS puts it on the Workbench under the icon and a player who swaps disks
+// reads it. DAAD READY calls its own after the adventure.
+func (r *Release) AsADF(name, label string) (*Release, error) {
+	files := make([]media.File, 0, len(r.files))
+	for _, f := range r.files {
+		files = append(files, media.File{Name: f.Name, Data: f.Body})
+	}
+
+	body, err := media.ADFDisk(files, label, media.Epoch)
+	if err != nil {
+		return nil, err
+	}
+
+	return NewRelease(File{
+		Name: name, Body: body,
+		Note: "880K floppy: it boots and runs the adventure by itself",
+	}), nil
+}
+
 // AsFloppy writes a release onto a 720K floppy, which is what an Atari reads.
 //
 // It is a conversion and not a second way of building, the way AsTZX is: the

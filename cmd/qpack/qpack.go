@@ -42,6 +42,7 @@ const (
 	formatCDT  = "cdt"
 	formatDSK  = "dsk"
 	formatST   = "st"
+	formatADF  = "adf"
 	formatQRun = "qrun"
 )
 
@@ -58,7 +59,7 @@ func main() {
 				Value:   formatDir,
 				Usage: "What to write: " + formatDir + " for everything the machine " +
 					"needs as files, " + formatTAP + ", " + formatTZX + " or " +
-					formatCDT + " for a tape, " + formatDSK + " or " + formatST + " for a disk, or " + formatQRun +
+					formatCDT + " for a tape, " + formatDSK + ", " + formatST + " or " + formatADF + " for a disk, or " + formatQRun +
 					" for a container our own interpreter reads without guessing " +
 					"at anything.",
 			},
@@ -375,6 +376,10 @@ func assemble(
 		// See pack.STRelease.
 		case arch.ST:
 			return pack.STRelease(b.Database, opts)
+		// And the Amiga, which is the Atari's release with its planes the other
+		// way round and three names changed. See pack.AmigaRelease.
+		case arch.AMIGA:
+			return pack.AmigaRelease(b.Database, opts)
 		default:
 			return nil, notPackaged(b.Machine)
 		}
@@ -437,6 +442,21 @@ func assemble(
 		}
 
 		return tape.AsTZX()
+
+	// The Amiga's floppy, which boots and runs the adventure by itself: an
+	// AmigaDOS disk carries a script saying what to start.
+	case formatADF:
+		if b.Machine != arch.AMIGA {
+			return nil, fmt.Errorf(
+				"an .adf is an Amiga floppy, and this build is for a %s", b.Machine)
+		}
+
+		release, err := pack.AmigaRelease(b.Database, opts)
+		if err != nil {
+			return nil, err
+		}
+
+		return release.AsADF(name+".adf", name)
 
 	// The Atari's floppy: a 720K FAT12 image, which is an MS-DOS disk because
 	// that is what an ST read.
@@ -588,8 +608,8 @@ func notPackaged(machine arch.Machine) error {
 	}
 
 	return fmt.Errorf(
-		"only the Spectrum, the CPC, the PCW, the PC, the Next and the Atari ST are "+
-			"packaged so far, not the %s", machine)
+		"only the Spectrum, the CPC, the PCW, the PC, the Next, the Atari ST and "+
+			"the Amiga are packaged so far, not the %s", machine)
 }
 
 // noContainer is the answer for a machine whose release is loose files, asked
