@@ -572,14 +572,14 @@ and `make compare-dsk` holds the two against each other byte for byte but for
 the date on each file. The date is fixed rather than taken from the clock, so
 that two builds of one adventure are the same bytes.
 
-A release has a loader in front of it when the source declares a cover. ADP
-never opens a `.SCR` — its Atari build asks for `.dat`, `.FNT` and `.ch0` beside
-the database and nothing more — so the cover goes inside a program of 142 bytes
-of 68000 that sets the screen, puts the picture where `Physbase` says it is,
-waits for a key and `Pexec`s the interpreter in its place. The source is
-`script/stloader/loader.s`, the bytes are embedded the way the Spectrum's and
-the Amstrad's loaders are, and `make compare-stloader` reassembles the one and
-holds it against the other.
+The cover goes in as `PART1.SCR`, a DEGAS Elite screen, and the interpreter puts
+it up by itself. It is worth saying how that was got wrong: ADP's Atari video
+driver opens `.dat`, `.FNT` and `.ch0` beside the database and nothing else, so
+reading it says there is no cover support, and a loader was written — 142 bytes
+of 68000 that set the screen, put the picture where `Physbase` said and chained
+to the interpreter. ADP finds the cover somewhere else entirely, by counting the
+`.scr` files in the directory (`ddb_play.cpp:2344`). Running it without the
+loader shows the same screen, and the loader is gone.
 
 ```sh
 hatari --memsize 1 --machine st --fast-boot 1 \

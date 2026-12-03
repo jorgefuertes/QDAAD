@@ -82,26 +82,24 @@ Both are held against their own reference, byte for byte where that means
 anything: `make compare-img2daad` for the classic one against `img2daad.php`,
 and `make compare-dmg` for DAT5 against ADP's own `dmg`.
 
-## The cover, and the loader that shows it
+## The cover
 
 `gfx/loading.pcx` is the Amiga edition's presentation screen — J. A. Darder's,
-320×200 in sixteen colours — and it goes into the release twice.
+320×200 in sixteen colours — and it goes in as `PART1.SCR`, a DEGAS Elite
+screen, which is what the disk of 1989 carried and what both interpreters open
+before anything else.
 
-Once as `PART1.SCR`, a DEGAS Elite screen, which is what the Atari's own
-interpreter opens before anything else and what the disk of 1989 carried. And
-once inside `AO1.PRG`, because **ADP never opens a `.SCR`**: its Atari build
-asks for `.dat`, `.FNT` and `.ch0` beside the database and nothing more
-(`src-atarist/video.cpp:767-870`).
-
-So with a cover, `AO1.PRG` is not the interpreter: it is a loader of 142 bytes
-of 68000 and the picture behind them, which sets the 320×200 screen, puts the
-palette and the pixels where Physbase says the screen is, waits for a key and
-`Pexec`s `ADP.PRG` in its place. The source is `script/stloader/loader.s` and
-`make compare-stloader` reassembles it and holds the result against the bytes
-embedded in the packager.
+That last part cost a loader. Reading ADP's Atari video driver says it opens
+only `.dat`, `.FNT` and `.ch0` beside the database
+(`src-atarist/video.cpp:767-870`), so a program was written to put the picture
+up and chain to the interpreter — 142 bytes of 68000, with its own source and
+its own comparison. It was unnecessary: ADP finds the cover by counting the
+`.scr` files in the directory rather than by building a name from the
+database's (`ddb_play.cpp:2344`), and running it without the loader shows the
+same screen. The loader is gone.
 
 Part two has no cover, and neither did the disk: the second disk of 1989 carried
-none and the decompiler finds none. Its `AO2.PRG` is the interpreter itself.
+none and the decompiler finds none.
 
 ## The title screen waits for a key
 

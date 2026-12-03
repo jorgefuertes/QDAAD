@@ -1,4 +1,4 @@
-.PHONY: version dist build test qtest doc compiler decompiler packager decomp-all decomp-ao recompile-all compile-all compare-drf compare-drb compare-daadmaker compare-scrmaker compare-img2daad compare-dmg compare-dsk compare-stloader compare-zx0
+.PHONY: version dist build test qtest doc compiler decompiler packager decomp-all decomp-ao recompile-all compile-all compare-drf compare-drb compare-daadmaker compare-scrmaker compare-img2daad compare-dmg compare-dsk compare-zx0
 
 # The release this is, which is the tag git last saw and not a number written
 # anywhere in the source. A tree with no tags at all still builds, and says so:
@@ -227,12 +227,6 @@ compare-zx0:
 # Needs ADP in work/, a C++ compiler, SDL2 and libpng; says so and skips.
 compare-dsk:
 	@script/compare-dsk.sh
-
-# Reassembles the Atari ST loader and holds it against the bytes embedded in
-# internal/pack. The loader shows the cover and then runs the interpreter.
-# Needs m68k-elf-binutils; says so and skips if it is missing.
-compare-stloader:
-	@script/stloader/build.sh
 
 AO_PC := work/aventuras/La_Aventura_Original/PC
 AO_OUT := work/decomp/ao/pc

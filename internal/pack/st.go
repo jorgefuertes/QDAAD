@@ -29,13 +29,6 @@ import (
 //	PART1.DAT   the archive of illustrations — see stDAT5Archive
 //	PART1.XMB   the texts the processes read off disk
 //	PART1.SCR   the cover, when there is one: a DEGAS screen
-//	ADP.PRG     the interpreter, when a loader is what is launched
-//
-// What <NAME>.PRG is depends on the cover. Without one it is the interpreter,
-// because there is nothing to do first. With one it is the loader — see
-// stLoader — which puts the picture up, waits for a key and runs the
-// interpreter in its place, and that is why the interpreter then needs a name
-// of its own.
 //
 // What is not here is the floppy. A .ST is a 720K FAT12 image and there is no
 // writer for one yet — only the reader in media.FAT12 — so a release is the
@@ -79,39 +72,22 @@ func STRelease(database []byte, opts Options) (*Release, error) {
 		return nil, err
 	}
 
-	// The cover decides what is named after the adventure.
-	//
-	// Without one there is nothing to do before the adventure starts, so the
-	// interpreter is the thing to launch and takes the name. With one, the
-	// loader takes it — it is what the player runs — and the interpreter goes
-	// out as ADP.PRG, which is the name the loader Pexecs.
 	var cover []byte
 
-	launch, note := interpreter, "the interpreter: run this"
-
-	// And no loader for the classic release, which needs none: that
-	// interpreter opens the cover itself, before anything else.
-	if len(opts.Loading) > 0 && !opts.Classic {
-		cover, err = stDegas(opts.Loading)
-		if err != nil {
+	if len(opts.Loading) > 0 {
+		if cover, err = stDegas(opts.Loading); err != nil {
 			return nil, fmt.Errorf("the loading screen: %w", err)
 		}
-
-		if launch, err = stLoader(cover); err != nil {
-			return nil, fmt.Errorf("the loading screen: %w", err)
-		}
-
-		note = "run this: it shows the cover and then starts the adventure"
 	}
 
 	release := NewRelease(
-		File{Name: shortName(opts.Name) + stExecutable, Body: launch, Note: note},
+		File{
+			Name: shortName(opts.Name) + stExecutable,
+			Body: interpreter,
+			Note: "the interpreter: run this",
+		},
 		File{Name: stDatabase, Body: database, Note: "the adventure"},
 	)
-
-	if cover != nil {
-		release.Add(stInterpreter, "the interpreter, which the loader runs", interpreter)
-	}
 
 	font, fontName, err := stFontFile(opts.Charset, companions, opts.Classic)
 	if err != nil {
@@ -137,14 +113,14 @@ func STRelease(database []byte, opts Options) (*Release, error) {
 
 	release.Add(stPictures, stArchiveNote(len(opts.Images)), archive)
 
-	// And the cover as a file of its own, which is a second copy of what the
-	// loader already carries.
+	// The cover, which both interpreters put up before anything else.
 	//
-	// It is there for the Atari's own interpreter, which opens a PART1.SCR
-	// before anything else — the edition of 1989 carries one of 32066 bytes and
-	// that is what it is for. A classic release has no loader and this is the
-	// only cover it gets; an ADP one carries it as well, 32 KB nobody opens,
-	// so that the two directories hold the same names.
+	// ADP finds it by enumerating the directory rather than by building a name
+	// from the database's — CheckIntroScreenFiles counts the .scr files and
+	// takes the first (ddb_play.cpp:2344) — which is why reading its video
+	// driver says it opens no such thing and running it says otherwise. The
+	// Atari's own interpreter opens one too; the edition of 1989 carries a
+	// PART1.SCR of 32066 bytes and that is what it is for.
 	if cover != nil {
 		release.Add(stLoading, "the cover, for the Atari's own interpreter", cover)
 	}
@@ -162,7 +138,7 @@ func STRelease(database []byte, opts Options) (*Release, error) {
 	// source that swapped a proportional font for a charset would otherwise
 	// leave the old one behind, and the interpreter tries PART1.FNT first.
 	release.Owns(
-		"*"+stExecutable, stInterpreter, stDatabase, stFont, stCharset,
+		"*"+stExecutable, stDatabase, stFont, stCharset,
 		stXMessages, stPictures, stLoading,
 	)
 
