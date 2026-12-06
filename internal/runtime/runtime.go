@@ -12,6 +12,11 @@
 // DAAD was placed in the public domain by Andrés Samudio, who founded Aventuras
 // AD. The interpreters are distributed as binaries: their sources were never
 // released.
+//
+// Three of these are not a machine's interpreter but ADP, a separate project by
+// José Luis Cebrián at https://github.com/jlcebrian/ADP, built for Windows,
+// macOS and Linux. DAAD READY ships those binaries too, and they are what the
+// desktop releases are built around.
 package runtime
 
 import (
@@ -25,18 +30,23 @@ import (
 	"github.com/jorgefuertes/QDAAD/internal/definitions/language"
 )
 
-// The classic machines are listed one by one rather than embedding the whole
-// tree, so that the desktop players can be left out by a build tag and actually
-// save their bytes. An //go:embed of the directory would carry them regardless.
+// The targets are listed one by one rather than embedding the whole tree, so
+// that a folder added to assets/ and named nowhere is a build error here
+// instead of dead weight in the binary.
+//
+// The three desktop players are 3,6 MB of the lot and were behind a build tag
+// for a while, which meant the releases that need them did not exist in any
+// build anybody made. They are in.
 //
 //go:embed assets/zx assets/zx48 assets/zx128 assets/zxplus3 assets/zxuno
 //go:embed assets/zxesxdos assets/cpc assets/c64 assets/cp4 assets/msx1
 //go:embed assets/msx2 assets/pcw assets/st assets/amiga assets/pc
 //go:embed assets/nextdaad
-var classic embed.FS
+//go:embed assets/windows assets/linux assets/macos
+var assets embed.FS
 
-// sources is where read looks, in order. The desktop build adds its own.
-var sources = []fs.FS{classic}
+// sources is where read looks.
+var sources = []fs.FS{assets}
 
 // Target names one machine to emit for.
 //
@@ -62,6 +72,11 @@ const (
 	Amiga    Target = "amiga"
 	PC       Target = "pc"
 	NextDAAD Target = "nextdaad"
+	// And the three that are not machines at all: ADP built for the computer
+	// the author is sitting at.
+	Windows Target = "windows"
+	Linux   Target = "linux"
+	MacOS   Target = "macos"
 )
 
 // Runtime is everything a target needs to have a game built for it.
@@ -218,6 +233,42 @@ var runtimes = map[Target]Runtime{
 			language.LanguageSpanish: "nextdaad/NEXTDAAD.NEX",
 		},
 	},
+	// The desktop players, which are ADP itself rather than a machine's
+	// interpreter: one binary for both languages, as on the Atari and the
+	// Amiga, because it reads its system messages out of the database.
+	//
+	// What is embedded is **BETA0.3**, the newest DAAD READY carries. The file
+	// names in the kit do not say which is newest and reading them the obvious
+	// way gets it backwards: on macOS the bundle called ADP.app is 0.2d and the
+	// newer one is ADP-EXPERIMENTAL.app, and on Windows player.exe is 0.2d
+	// while adp-player.exe is BETA0.3. These were read out of the binaries, not
+	// off the names. ADP moves at its own pace, so refreshing them is a job
+	// somebody has to do by hand.
+	Windows: {interpreter: both("windows/adp-player.exe")},
+	// Stripped of its debug information before being embedded, which took it
+	// from 1,8 MB to 399 KB. Nothing else about it was touched.
+	Linux: {interpreter: both("linux/player")},
+	// macOS is the one target whose runtime is a tree and not a file: the
+	// binary is no use without the bundle around it.
+	//
+	// And it is **arm64 only**. The universal build in the kit is the older
+	// 0.2d, so an Intel Mac is not served by this and would need that one.
+	MacOS: {
+		interpreter: both("macos/ADP.app/Contents/MacOS/ADP"),
+		companions: []string{
+			"macos/ADP.app/Contents/Info.plist",
+			"macos/ADP.app/Contents/Resources/ADP.icns",
+		},
+	},
+}
+
+// both is for a target whose player carries no system messages of its own and
+// so is the same file in either language.
+func both(path string) map[language.Language]string {
+	return map[language.Language]string{
+		language.LanguageEnglish: path,
+		language.LanguageSpanish: path,
+	}
 }
 
 // Interpreter returns the interpreter for a target and a language.

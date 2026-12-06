@@ -14,15 +14,10 @@ import (
 func TestEveryTargetHasItsInterpreter(t *testing.T) {
 	targets := runtime.Targets()
 
-	// Fifteen classic machines, and three desktop players when the build asked
-	// for them. Both counts are named so that a target lost from the table is
-	// noticed here rather than the day someone builds for it.
-	want := 15
-	if desktopBuild {
-		want = 18
-	}
-
-	require.Len(t, targets, want)
+	// Fifteen machines and three desktop players. The count is named so that a
+	// target lost from the table is noticed here rather than the day someone
+	// builds for it.
+	require.Len(t, targets, 18)
 
 	for _, target := range targets {
 		for _, lang := range []language.Language{
@@ -67,6 +62,36 @@ func TestADP(t *testing.T) {
 
 	_, _, err := runtime.ADP(runtime.ZX48)
 	require.ErrorContains(t, err, "no ADP player")
+}
+
+// macOS is the one target whose runtime is a tree: the names come back with the
+// bundle path on them, because that is where the files have to be written.
+func TestMacOSComesBackAsABundle(t *testing.T) {
+	name, body, err := runtime.Interpreter(runtime.MacOS, language.LanguageEnglish)
+	require.NoError(t, err)
+	require.Equal(t, "ADP.app/Contents/MacOS/ADP", name)
+	require.NotEmpty(t, body)
+
+	companions, err := runtime.Companions(runtime.MacOS)
+	require.NoError(t, err)
+
+	// Without these the bundle is not one, and macOS will not run it.
+	require.Contains(t, companions, "ADP.app/Contents/Info.plist")
+	require.Contains(t, companions, "ADP.app/Contents/Resources/ADP.icns")
+}
+
+// Everywhere else the target folder comes off and a bare name is left, which is
+// the same rule applied to a path one level deep.
+func TestTheOtherDesktopPlayersAreOneFile(t *testing.T) {
+	for target, want := range map[runtime.Target]string{
+		runtime.Windows: "adp-player.exe",
+		runtime.Linux:   "player",
+	} {
+		name, body, err := runtime.Interpreter(target, language.LanguageSpanish)
+		require.NoError(t, err, "%s", target)
+		require.Equal(t, want, name)
+		require.NotEmpty(t, body)
+	}
 }
 
 func TestAnUnknownTargetSaysSo(t *testing.T) {
