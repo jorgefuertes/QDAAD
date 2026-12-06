@@ -51,8 +51,8 @@ The macOS bundle is **arm64 only**. The universal build in the kit is the older
 ## What is in this tree
 
 Two `.sce` and no assets at all, which makes it the thinnest tree here: the
-tables and the text are included from `../PC`, the drawings come from
-`../Atari/ST` and the cover from `../Amiga`.
+tables, the text and the charset are included from `../PC`, the drawings come
+from `../Atari/ST` and the cover from `../Amiga`.
 
 The text is the PC's because a desktop release **is** a PC build: all three of
 DAAD READY's desktop BATs compile `pc vga256`, the same as its PC one, so the
@@ -78,29 +78,25 @@ always been cut. Over this adventure that is 2928 rows against 6000, and the
 rows are what the ZX0 coder costs: a release takes 36 seconds to pack rather
 than four and a half minutes.
 
-## The font, and the title screen
+## The font is the adventure's drawings
 
-No charset is declared here either, and that is the other thing this tree does
-not take from `../PC`. That one passes the Spectrum's `AD8x6.CHR`, six pixels to
-every glyph — and this adventure's title screen was never laid out for a fixed
-width. Its credits go in with `PRINTAT`: "Dirección: Andrés Samudio" at column
-17 of a window 27 columns wide, which leaves ten columns for twenty-five
-characters. Proportional letters fit in 162 pixels and square ones do not, so
-every line broke in the middle and the last fell out of the frame.
+The charset comes from `../PC`, and it is not a font. `udg.chr` redefines 145
+glyphs of the 256, and **118 of the upper bank carry ink**: they are the
+drawings DAAD stamps into running text. `#g` switches to glyphs 128–255 and
+`#t` switches back, so an object described as `"Una botella#f#g&'#t"` prints
+glyphs 166 and 167 — the body and the neck of a bottle.
 
-So the font is the built-in **`PC.FNT`**, the one proportional font DAAD has and
-the one all three of DAAD READY's desktop BATs copy before they look at anything
-else. `qpack` still honours a charset a source declares; this source declares
-none.
+That makes it not interchangeable with the built-in proportional `PC.FNT`,
+however much better that lays the title screen out. ADP reads a `.FNT` before
+a `.CHR`, so a release carrying the proportional one prints 118 letters where
+the drawings should be: the bottle comes out `ßÉi`. Measured, after trying it.
 
-Those credits took some finding, because on this machine and on the Atari and
-the Amiga they were not printing at all. The entry that draws them opened with
-`PICTURE 44` — the frame the PC and the eight-bit editions put behind them — and
-in version 3 `PICTURE` is a condition, so a drawing that is not there abandoned
-the rest of the entry and the ten messages in it. No 68000 edition has that
-frame and the PC's is four colours of CGA, which would sit badly here. The
-`PICTURE` is in an entry of its own now, the same guard the death screen needed,
-and the credits print unframed.
+The cost is the title screen. Its credits are laid out with `PRINTAT` —
+"Dirección: Andrés Samudio" at column 17 of a window 27 columns wide, which
+leaves ten columns for twenty-five characters — and that only works with a
+proportional font. At six pixels a glyph every line breaks in the middle. It
+is the same on the PC, the Atari and the Amiga, it is not fixed here, and what
+it would take is in `docs/plan/plan-title-credits.md`.
 
 ## What a release is made of
 
@@ -112,7 +108,7 @@ one — so there is one name to choose and the rest follow it:
 AO1.EXE   the player (AO1 on Linux, AO1.app/Contents/MacOS/ADP on macOS)
 AO1.DDB   the database, little-endian and word-aligned
 AO1.DAT   the archive of illustrations
-AO1.FNT   the font, proportional: a width for each of 256 glyphs
+AO1.CHR   the charset, 2176 bytes: an AMSDOS header and the 256 glyphs
 AO1.PCX   the cover, copied rather than converted
 ```
 

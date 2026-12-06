@@ -3,11 +3,11 @@
 ;
 ; Part one's reasoning, and the same borrowings: the PC tree's tables and text,
 ; the Atari tree's drawings — which are the Amiga's — and the cover of part
-; one, because there is only ever one. No charset either, for the reason part
-; one gives: this text was laid out for a proportional font. See
-; ../part1/game.sce.
+; one, because there is only ever one. And the charset, which is not a font but
+; the adventure's own drawings: see ../part1/game.sce.
 ; --------------------------------------------------------------------------
 
+; qdaad: charset=../../PC/part2/gfx/chr/udg.chr
 ; qdaad: images=../../Atari/ST/part2/gfx/scr
 ; qdaad: loading=../../Amiga/part1/gfx/loading.pcx
 

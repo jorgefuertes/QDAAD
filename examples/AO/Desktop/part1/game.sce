@@ -16,15 +16,19 @@
 ; And the cover is the Amiga's rather than the Atari's, for the same reason:
 ; the same picture quantised for four bits a component instead of three.
 ;
-; What is not declared here is a charset, and that is the other thing this does
-; not take from the PC tree. That one passes the Spectrum's six-pixel font, and
-; this adventure's title screen was never laid out for a fixed width: it prints
-; "Dirección: Andrés Samudio" at column 17 of a window 27 columns wide, which
-; proportional letters fit in and square ones wrap onto the next line. So the
-; font is the built-in PC.FNT, the one proportional font DAAD has — and the one
-; DAAD READY's three desktop BATs copy before they look at anything else.
+; And the charset is the PC tree's, which is not a font but the adventure's
+; own. udg.chr redefines 145 glyphs: 118 of the upper bank carry ink, and they
+; are the drawings DAAD stamps into the text — "Una botella#f#g&'#t" switches
+; to the upper bank with #g and prints glyphs 166 and 167, which are the body
+; and the neck of a bottle.
+;
+; So it is not interchangeable with the built-in proportional PC.FNT, however
+; much better that would lay the title screen out. ADP reads a .FNT before a
+; .CHR, so handing it the proportional one prints 118 letters where the
+; drawings go. Measured: the bottle came out "ßÉi".
 ; --------------------------------------------------------------------------
 
+; qdaad: charset=../../PC/part1/gfx/chr/udg.chr
 ; qdaad: images=../../Atari/ST/part1/gfx/scr
 ; qdaad: loading=../../Amiga/part1/gfx/loading.pcx
 
