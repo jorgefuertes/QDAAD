@@ -35,15 +35,24 @@ import (
 // What can be written. A directory is the one every machine can have, because
 // it is the recipe rather than a container for it; the rest are containers a
 // particular machine boots from.
+//
+// The last three are not machines. They are the computer this is running on,
+// or another like it: ADP built for Windows, macOS or Linux, with a PC build
+// around it. They are formats rather than targets because the machine is
+// already the PC and what differs is which binary goes in and what folder it
+// sits in — see pack.WindowsRelease.
 const (
-	formatDir  = "dir"
-	formatTAP  = "tap"
-	formatTZX  = "tzx"
-	formatCDT  = "cdt"
-	formatDSK  = "dsk"
-	formatST   = "st"
-	formatADF  = "adf"
-	formatQRun = "qrun"
+	formatDir     = "dir"
+	formatTAP     = "tap"
+	formatTZX     = "tzx"
+	formatCDT     = "cdt"
+	formatDSK     = "dsk"
+	formatST      = "st"
+	formatADF     = "adf"
+	formatQRun    = "qrun"
+	formatWindows = "win"
+	formatMacOS   = "macos"
+	formatLinux   = "linux"
 )
 
 func main() {
@@ -59,7 +68,9 @@ func main() {
 				Value:   formatDir,
 				Usage: "What to write: " + formatDir + " for everything the machine " +
 					"needs as files, " + formatTAP + ", " + formatTZX + " or " +
-					formatCDT + " for a tape, " + formatDSK + ", " + formatST + " or " + formatADF + " for a disk, or " + formatQRun +
+					formatCDT + " for a tape, " + formatDSK + ", " + formatST + " or " + formatADF + " for a disk, " +
+					formatWindows + ", " + formatMacOS + " or " + formatLinux +
+					" for a PC build around ADP, which runs here, or " + formatQRun +
 					" for a container our own interpreter reads without guessing " +
 					"at anything.",
 			},
@@ -473,6 +484,29 @@ func assemble(
 
 		return release.AsFloppy(name + ".st")
 
+	// ADP built for the computer this runs on. The three are one release in
+	// three wrappers, and all three want a PC build: see pack.WindowsRelease.
+	case formatWindows:
+		if err := desktopBuild(b, formatWindows); err != nil {
+			return nil, err
+		}
+
+		return pack.WindowsRelease(b.Database, opts)
+
+	case formatMacOS:
+		if err := desktopBuild(b, formatMacOS); err != nil {
+			return nil, err
+		}
+
+		return pack.MacOSRelease(b.Database, opts)
+
+	case formatLinux:
+		if err := desktopBuild(b, formatLinux); err != nil {
+			return nil, err
+		}
+
+		return pack.LinuxRelease(b.Database, opts)
+
 	case formatDSK:
 		var (
 			body []byte
@@ -519,9 +553,45 @@ func assemble(
 		return pack.NewRelease(pack.File{Name: name + ".dsk", Body: body, Note: note}), nil
 
 	default:
-		return nil, fmt.Errorf("%q is not a format: it is %s, %s, %s, %s, %s or %s",
-			format, formatDir, formatTAP, formatTZX, formatCDT, formatDSK, formatQRun)
+		return nil, fmt.Errorf(
+			"%q is not a format: it is %s, %s, %s, %s, %s, %s, %s, %s, %s, %s or %s",
+			format, formatDir, formatTAP, formatTZX, formatCDT, formatDSK, formatST,
+			formatADF, formatWindows, formatMacOS, formatLinux, formatQRun)
 	}
+}
+
+// isDesktop reports whether a format is one of the ADP releases.
+func isDesktop(format string) bool {
+	switch format {
+	case formatWindows, formatMacOS, formatLinux:
+		return true
+	}
+
+	return false
+}
+
+// desktopBuild says whether a build can go into one of the ADP releases.
+//
+// It has to be a PC one. ADP does read every machine's database — that is what
+// it is for — but a desktop release is the PC's screen, the PC's font and the
+// PC's pictures, which is what DAAD READY builds for all three systems and the
+// only combination the art in a tree is made for. Handing it an Atari build
+// would produce a release that starts and draws the wrong size of everything.
+func desktopBuild(b build.Build, format string) error {
+	if b.Machine != arch.PC {
+		return fmt.Errorf(
+			"a --format %s release is built around a PC database and this build is for a %s"+
+				"\n\tcompile it with -m pc -s vga256", format, b.Machine)
+	}
+
+	switch strings.ToLower(b.Subtarget) {
+	case "", "vga256":
+		return nil
+	}
+
+	return fmt.Errorf(
+		"a --format %s release is the vga256 PC, which is the one DAAD READY builds, and "+
+			"this build is %q", format, b.Subtarget)
 }
 
 // notes draws what the packager says about the release while it builds it.
@@ -645,7 +715,11 @@ func write(format, out, from string, release *pack.Release) (string, error) {
 		out = strings.TrimSuffix(from, string(filepath.Separator)) + "-" + format
 	}
 
-	if format == formatDir {
+	// A folder, for the formats that are one. The three desktop releases are
+	// folders like the directory is — a player, the files it opens, and on
+	// macOS a bundle around them — and not a container to be written as one
+	// file.
+	if format == formatDir || isDesktop(format) {
 		cleared, err := release.WriteDir(out)
 		if err != nil {
 			return "", err

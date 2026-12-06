@@ -45,6 +45,33 @@ func TestAContainerIsRefusedForTheWrongMachine(t *testing.T) {
 	}
 }
 
+// The three desktop formats are not a machine and so cannot be refused for
+// being the wrong one. What they ask for is the PC, because that is the screen,
+// the font and the pictures a desktop release is made of, and the art in a tree
+// is made for one machine at a time.
+func TestADesktopReleaseWantsAPCBuild(t *testing.T) {
+	for _, format := range []string{formatWindows, formatMacOS, formatLinux} {
+		for _, machine := range []arch.Machine{arch.ZX, arch.CPC, arch.ST, arch.AMIGA} {
+			_, err := assemble(format, build.Build{Machine: machine},
+				"AO", 0, 0, 64, nil, false, false, false)
+			require.ErrorContains(t, err, "-m pc -s vga256",
+				"%s took a %s build", format, machine)
+		}
+
+		// And the PC it wants is the vga256 one, which is the only PC DAAD
+		// READY builds for any of the three.
+		_, err := assemble(format,
+			build.Build{Machine: arch.PC, Subtarget: "EGA"},
+			"AO", 0, 0, 64, nil, false, false, false)
+		require.ErrorContains(t, err, "is the vga256 PC", "%s", format)
+
+		_, err = assemble(format,
+			build.Build{Machine: arch.PC, Subtarget: "vga256"},
+			"AO", 0, 0, 64, nil, false, false, false)
+		require.NoError(t, err, "%s", format)
+	}
+}
+
 // And a format nobody has heard of names the ones there are.
 func TestAnUnknownFormatSaysWhatThereIs(t *testing.T) {
 	_, err := assemble("floppy", build.Build{Machine: arch.CPC}, "AO", 0, 0, 64, nil, false, false, false)
