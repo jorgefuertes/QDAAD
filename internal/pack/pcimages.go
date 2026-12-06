@@ -97,18 +97,76 @@ var pcStandardPalette = [pcReservedColours * 3]byte{
 // exactly what SCRMAKER writes, which is what script/compare-scrmaker.sh holds
 // this against.
 func pcPicture(file []byte, lines int) ([]byte, error) {
-	image, err := media.ReadPCX(file)
+	canvas, err := pcScreen(file, lines)
 	if err != nil {
 		return nil, err
 	}
 
+	out := make([]byte, 0, pcHeaderSize+pcPaletteSize+len(canvas.pixels))
+
+	// The signature is the project's own name in hex, which is a joke that has
+	// outlived everyone who had to type it.
+	out = append(out, 0xDA, 0xAD)
+	out = append(out, byte(canvas.width), byte(canvas.width>>8))
+	out = append(out, byte(canvas.height), byte(canvas.height>>8))
+
+	// The palette limits, which say which entries the interpreter may fade and
+	// cycle. The whole range, as every PC build in the kit asks for.
+	out = append(out, 0, 255)
+
+	// Where it goes: centred across by pcScreen, and pinned to the top.
+	//
+	// Pinned rather than floating, for the reason the Spectrum's pictures are:
+	// by the time a PICTURE runs, the window is the one the adventure last
+	// printed in, so letting it float puts the drawing under the text. Floating
+	// is what a Y of 400 would ask for — and that number is worth not
+	// misreading, because SCRMAKER's own comment says 640 while its code says
+	// MAX_PC_HEIGHT, which is 400. The interpreter agrees with the code:
+	// isFloat := fixedY = 400, pic.pas:382.
+	out = append(out, byte(canvas.at), byte(canvas.at>>8), 0, 0)
+
+	// The compression flag, off, and three bytes nobody reads.
+	out = append(out, 0, 0, 0, 0)
+
+	out = append(out, canvas.palette...)
+
+	// The top of the picture, row by row, cut to the height. The rest of the
+	// screen is where the text goes and is not carried.
+	return append(out, canvas.pixels...), nil
+}
+
+// pcCanvas is a drawing ready to be written: the palette the file carries, the
+// pixels cut to the height asked for, and where on the screen it goes.
+type pcCanvas struct {
+	palette []byte
+	pixels  []byte
+	// at is the column the drawing starts at. A drawing need not be as wide as
+	// the screen and these are not — La Aventura Original's PC illustrations
+	// are 256 across a screen of 320 — and one written at zero sits against the
+	// left edge with sixty-four columns of black beside it. Only the coordinate
+	// moves: the pixels are the same either way.
+	at            int
+	width, height int
+}
+
+// pcScreen reads a PCX and gives back what any PC drawing is made of.
+//
+// It is shared with the desktop releases, which carry the same pictures in a
+// DAT5 archive rather than one file apiece: the screen, the palette and the
+// shift are the PC's whatever the container. See desktopDAT5Image.
+func pcScreen(file []byte, lines int) (pcCanvas, error) {
+	image, err := media.ReadPCX(file)
+	if err != nil {
+		return pcCanvas{}, err
+	}
+
 	if image.Width > pcCanvasWidth {
-		return nil, fmt.Errorf("a VGA256 screen is %d pixels wide and this picture is %d",
+		return pcCanvas{}, fmt.Errorf("a VGA256 screen is %d pixels wide and this picture is %d",
 			pcCanvasWidth, image.Width)
 	}
 
 	if image.Height > pcCanvasHeight {
-		return nil, fmt.Errorf("a VGA256 screen is %d lines and this picture is %d",
+		return pcCanvas{}, fmt.Errorf("a VGA256 screen is %d lines and this picture is %d",
 			pcCanvasHeight, image.Height)
 	}
 
@@ -117,58 +175,22 @@ func pcPicture(file []byte, lines int) ([]byte, error) {
 	}
 
 	if lines < 0 || lines > image.Height {
-		return nil, fmt.Errorf("asked for %d lines of a picture that has %d",
+		return pcCanvas{}, fmt.Errorf("asked for %d lines of a picture that has %d",
 			lines, image.Height)
 	}
 
 	pixels, err := pcShift(image.Pixels)
 	if err != nil {
-		return nil, err
+		return pcCanvas{}, err
 	}
 
-	out := make([]byte, 0, pcHeaderSize+pcPaletteSize+image.Width*lines)
-
-	// The signature is the project's own name in hex, which is a joke that has
-	// outlived everyone who had to type it.
-	out = append(out, 0xDA, 0xAD)
-	out = append(out, byte(image.Width), byte(image.Width>>8))
-	out = append(out, byte(lines), byte(lines>>8))
-
-	// The palette limits, which say which entries the interpreter may fade and
-	// cycle. The whole range, as every PC build in the kit asks for.
-	out = append(out, 0, 255)
-
-	// Where it goes: centred across, and pinned to the top.
-	//
-	// Centred because a drawing need not be as wide as the screen and these are
-	// not — La Aventura Original's PC illustrations are 256 across a screen of
-	// 320 — and a picture written at zero sits against the left edge with
-	// sixty-four columns of black beside it. The header is what places it, so
-	// this costs nothing: the pixels are the same and only fixedX moves.
-	//
-	// Pinned to the top rather than floating, for the reason the Spectrum's
-	// pictures are: by the time a PICTURE runs, the window is the one the
-	// adventure last printed in, so letting it float puts the drawing under the
-	// text. Floating is what a Y of 400 would ask for — and that number is
-	// worth not misreading, because SCRMAKER's own comment says 640 while its
-	// code says MAX_PC_HEIGHT, which is 400. The interpreter agrees with the
-	// code: isFloat := fixedY = 400, pic.pas:382.
-	at := (pcCanvasWidth - image.Width) / 2
-
-	out = append(out, byte(at), byte(at>>8), 0, 0)
-
-	// The compression flag, off, and three bytes nobody reads.
-	out = append(out, 0, 0, 0, 0)
-
-	out = append(out, pcPalette(image.Palette)...)
-
-	// The top of the picture, row by row, cut to the height. The rest of the
-	// screen is where the text goes and is not carried.
-	for y := range lines {
-		out = append(out, pixels[y*image.Width:(y+1)*image.Width]...)
-	}
-
-	return out, nil
+	return pcCanvas{
+		palette: pcPalette(image.Palette),
+		pixels:  pixels[:lines*image.Width],
+		at:      (pcCanvasWidth - image.Width) / 2,
+		width:   image.Width,
+		height:  lines,
+	}, nil
 }
 
 // pcShift moves every pixel up by sixteen, to sit above DAAD's own colours.

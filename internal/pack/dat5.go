@@ -81,33 +81,76 @@ const (
 	stDAT5CGABlue = 0x0040
 )
 
-// dat5Format is what tells one sixteen-bit machine's archive from another's.
-//
-// Everything else is shared — the header, the table, the palette, ZX0 — and
-// these two are the whole of the difference. The colour mode is the number ADP
-// writes at offset 0x0E and switches its decoder on; the planes are how the
-// pixels are laid out, which is the same four bitplanes arranged two ways.
-type dat5Format struct {
-	mode   byte
-	planar func(screen []byte, lines int) []byte
+// dat5Image is one picture ready to go in: the palette as ADP holds it, the
+// pixels in the layout the colour mode asks for, and where on the screen the
+// drawing goes.
+type dat5Image struct {
+	// palette is three bytes a colour, and first is the entry the first of
+	// them lands on. A mode that leaves the bottom of the palette to DAAD's
+	// own inks starts above them.
+	palette []byte
+	first   byte
+	// pixels are already in the mode's layout: nothing between here and the
+	// compressor rearranges them.
+	pixels []byte
+	// depth is how many bits a pixel the entry declares, which is the number
+	// of planes where there are planes.
+	depth byte
+	// at is the column the drawing starts at, and width and height its own
+	// size rather than the screen's.
+	at            int
+	width, height int
 }
 
-// The Atari's, which interleaves its planes by the word, and the Amiga's,
-// which keeps one complete bitmap per plane. Measured rather than deduced:
-// a picture whose first sixteen pixels are 0 to 15, written by ADP's own dmg
-// with -mode planar4 and no compression, comes back 55 55 / 33 33 / 0f 0f /
-// 00 ff at forty bytes a row and 96 rows a plane.
+// dat5Format is what tells one archive from another.
+//
+// Everything else is shared — the header, the table, the entries, ZX0 — and
+// this is the whole of the difference. The colour mode is the number ADP writes
+// at offset 0x0E and switches its decoder on; the screen is what it reads the
+// mode off, because a 320x200 archive of eight planes is a VGA and the same
+// archive of four is a VGA16 (dmg.cpp:896-901).
+type dat5Format struct {
+	mode          byte
+	width, height int
+	picture       func(file []byte, lines int) (dat5Image, error)
+}
+
+// The three of them: the Atari, which interleaves its planes by the word; the
+// Amiga, which keeps one complete bitmap per plane; and the desktop, which is
+// the Amiga's layout with eight planes instead of four and the PC's 256
+// colours instead of sixteen.
+//
+// Measured rather than deduced. A picture whose first sixteen pixels are 0 to
+// 15, written by ADP's own dmg with -mode planar4 and no compression, comes
+// back 55 55 / 33 33 / 0f 0f / 00 ff at forty bytes a row and 96 rows a plane;
+// and the same tool with -mode planar8 writes plane 0 whole before plane 1
+// starts, lowest bit first, which is the Amiga's order with four more planes.
 var (
 	dat5PlanarST = dat5Format{
-		mode: 6, // DMG_DAT5_COLORMODE_PLANAR4ST
-		planar: func(screen []byte, lines int) []byte {
-			return stPlanar(screen)[:lines*stBytesPerLine]
+		mode:   6, // DMG_DAT5_COLORMODE_PLANAR4ST
+		width:  stCanvasWidth,
+		height: stCanvasHeight,
+		picture: func(file []byte, lines int) (dat5Image, error) {
+			return stPlanarImage(file, lines, func(screen []byte, lines int) []byte {
+				return stPlanar(screen)[:lines*stBytesPerLine]
+			})
 		},
 	}
 
 	dat5Planar = dat5Format{
 		mode:   3, // DMG_DAT5_COLORMODE_PLANAR4
-		planar: amigaPlanar,
+		width:  stCanvasWidth,
+		height: stCanvasHeight,
+		picture: func(file []byte, lines int) (dat5Image, error) {
+			return stPlanarImage(file, lines, amigaPlanar)
+		},
+	}
+
+	dat5Planar8 = dat5Format{
+		mode:    5, // DMG_DAT5_COLORMODE_PLANAR8
+		width:   pcCanvasWidth,
+		height:  pcCanvasHeight,
+		picture: desktopDAT5Image,
 	}
 )
 
@@ -119,15 +162,6 @@ var (
 func dat5Archive(
 	format dat5Format, pictures map[int][]byte, lines int, report Progress,
 ) ([]byte, error) {
-	if lines == 0 {
-		lines = imageLines
-	}
-
-	if lines < 1 || lines > stCanvasHeight {
-		return nil, fmt.Errorf("a picture is between 1 and %d lines tall, not %d",
-			stCanvasHeight, lines)
-	}
-
 	numbers := make([]int, 0, len(pictures))
 	for n := range pictures {
 		numbers = append(numbers, n)
@@ -172,8 +206,8 @@ func dat5Archive(
 	out := make([]byte, stDAT5Header+table)
 
 	copy(out, []byte{'D', 'A', 'T', 0x00, 0x00, 0x05})
-	binary.BigEndian.PutUint16(out[0x06:], stCanvasWidth)
-	binary.BigEndian.PutUint16(out[0x08:], stCanvasHeight)
+	binary.BigEndian.PutUint16(out[0x06:], uint16(format.width))
+	binary.BigEndian.PutUint16(out[0x08:], uint16(format.height))
 	binary.BigEndian.PutUint16(out[0x0A:], uint16(first))
 	binary.BigEndian.PutUint16(out[0x0C:], uint16(last))
 	out[0x0E] = format.mode
@@ -191,21 +225,17 @@ func dat5Archive(
 	return out, nil
 }
 
-// stDAT5Picture turns one PCX into its entry and the data that goes behind it.
+// dat5Picture turns one PCX into its entry and the data that goes behind it.
 //
 // The offset and the length in the entry are left at zero: only the archive
 // knows where the picture will land, and the length is what is behind it.
 func dat5Picture(format dat5Format, file []byte, lines int) ([]byte, error) {
-	palette, screen, err := stCanvas(file)
+	image, err := format.picture(file, lines)
 	if err != nil {
 		return nil, err
 	}
 
-	// The picture's own rows out of the screen, in the machine's own plane
-	// order. No regrouping either way: this is the layout each one draws from,
-	// which is what the classic archive's clip exists to undo.
-	pixels := format.planar(screen, lines)
-
+	pixels := image.pixels
 	packed := zx0.Compress(pixels)
 
 	flags := uint16(stDAT5CGABlue)
@@ -214,34 +244,70 @@ func dat5Picture(format dat5Format, file []byte, lines int) ([]byte, error) {
 		pixels = packed
 	}
 
-	out := make([]byte, stDAT5Entry, stDAT5Entry+stColours*3+len(pixels))
+	out := make([]byte, stDAT5Entry, stDAT5Entry+len(image.palette)+len(pixels))
 
 	out[0x08] = stDAT5Image
-	out[0x09] = stDAT5Depth
+	out[0x09] = image.depth
 
 	// Fixed and not floating, for the reason every other target here pins its
 	// drawings to the top: by the time a PICTURE runs, the window is the one
 	// the adventure last printed in.
 	binary.BigEndian.PutUint16(out[0x0A:], flags)
-	binary.BigEndian.PutUint16(out[0x10:], stCanvasWidth)
-	binary.BigEndian.PutUint16(out[0x12:], uint16(lines))
+	binary.BigEndian.PutUint16(out[0x0C:], uint16(image.at))
+	binary.BigEndian.PutUint16(out[0x10:], uint16(image.width))
+	binary.BigEndian.PutUint16(out[0x12:], uint16(image.height))
 
-	out[0x14] = 0
-	out[0x15] = stColours - 1
+	out[0x14] = image.first
+	out[0x15] = image.first + byte(len(image.palette)/3-1)
+
+	return append(append(out, image.palette...), pixels...), nil
+}
+
+// stPlanarImage is the picture of the two sixteen-bit machines: a whole screen
+// reduced to the sixteen colours they draw with, laid out in planes.
+//
+// It is where their two archives meet. Both start from the same reduction and
+// what differs is the plane order, which is the argument.
+func stPlanarImage(
+	file []byte, lines int, planar func(screen []byte, lines int) []byte,
+) (dat5Image, error) {
+	if lines == 0 {
+		lines = imageLines
+	}
+
+	if lines < 1 || lines > stCanvasHeight {
+		return dat5Image{}, fmt.Errorf("a picture is between 1 and %d lines tall, not %d",
+			stCanvasHeight, lines)
+	}
+
+	palette, screen, err := stCanvas(file)
+	if err != nil {
+		return dat5Image{}, err
+	}
 
 	// The palette as ADP holds it: three bytes a colour, and each component the
 	// four bits the machine has, doubled into a byte. That doubling is the
 	// inverse of what Pal2RGB does on the way in (ddb_pal.cpp:84-107), so a
 	// picture written here and read back by ADP's own tool comes out in the
 	// colours it went in with.
+	colours := make([]byte, 0, stColours*3)
 	for _, c := range palette {
-		out = append(out,
+		colours = append(colours,
 			stSpread(byte(c>>8)&0x0F),
 			stSpread(byte(c>>4)&0x0F),
 			stSpread(byte(c)&0x0F))
 	}
 
-	return append(out, pixels...), nil
+	// The picture's own rows out of the screen, in the machine's own plane
+	// order. No regrouping either way: this is the layout each one draws from,
+	// which is what the classic archive's clip exists to undo.
+	return dat5Image{
+		palette: colours,
+		pixels:  planar(screen, lines),
+		depth:   stDAT5Depth,
+		width:   stCanvasWidth,
+		height:  lines,
+	}, nil
 }
 
 // stSpread turns a four-bit component into the byte ADP stores for it, by
