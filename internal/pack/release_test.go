@@ -30,6 +30,29 @@ func TestWritingAReleaseToADirectory(t *testing.T) {
 	require.Equal(t, []string{"DISK", "PART1.DDB"}, r.sortedNames())
 }
 
+// A player is written executable and the rest is not, and a rebuild does not
+// lose the bit: WriteFile only applies a mode to a file it creates, so a
+// release written twice over would come out unstartable the second time.
+func TestOnlyWhatAsksForItIsExecutable(t *testing.T) {
+	dir := t.TempDir()
+
+	r := NewRelease(
+		File{Name: "AO1", Body: []byte("the player"), Exec: true},
+		File{Name: "AO1.DDB", Body: []byte("database")},
+	)
+
+	for range 2 {
+		_, err := r.WriteDir(dir)
+		require.NoError(t, err)
+
+		for name, want := range map[string]os.FileMode{"AO1": 0o755, "AO1.DDB": 0o644} {
+			info, err := os.Stat(filepath.Join(dir, name))
+			require.NoError(t, err)
+			require.Equal(t, want, info.Mode().Perm(), "%s", name)
+		}
+	}
+}
+
 // A release of one can be written as one file. A release of several cannot, and
 // says what it holds instead of picking.
 //

@@ -48,6 +48,13 @@ type File struct {
 	// Note says what this file is for, in one short phrase, so that a person
 	// looking at an unpacked release can tell the loader from the font.
 	Note string
+	// Exec asks for the executable bit, for the releases whose machine is the
+	// one this runs on: a desktop player written without it does not start, and
+	// neither does the shell script beside the macOS bundle. Nothing is lost
+	// where the bit means nothing — a .TAP is a tape whatever its mode — but it
+	// is asked for rather than given, because a directory of a PC release
+	// marked executable says that DAAD.DDB is a program.
+	Exec bool
 }
 
 // NewRelease gathers files in the order given, which is the order a listing
@@ -171,7 +178,19 @@ func (r *Release) WriteDir(dir string) (cleared []string, err error) {
 			return nil, err
 		}
 
-		if err := os.WriteFile(at, f.Body, 0o644); err != nil {
+		mode := os.FileMode(0o644)
+		if f.Exec {
+			mode = 0o755
+		}
+
+		if err := os.WriteFile(at, f.Body, mode); err != nil {
+			return nil, err
+		}
+
+		// WriteFile only applies the mode when it creates the file, and a
+		// rebuild writes over one that is already there. A player that lost
+		// its bit between two builds is a release that does not start.
+		if err := os.Chmod(at, mode); err != nil {
 			return nil, err
 		}
 	}
