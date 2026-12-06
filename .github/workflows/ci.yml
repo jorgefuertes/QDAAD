@@ -84,15 +84,22 @@ jobs:
 
       # And the real output. This is the step that would catch a packager that
       # still passes its own tests and writes a tape nothing loads.
+      #
+      # It walks the ten trees and runs each one's own `make dist`, which is
+      # where the building lives: every medium of every machine the port has,
+      # into each tree's dist/.
       - run: make example-ao
 
       # Kept, so that any commit can be fetched and loaded in an emulator
-      # without building it first.
+      # without building it first. Every medium, not just the Spectrum's three:
+      # the .ST and .adf of the sixteen-bit machines and the directories of the
+      # PC, the Next and both 68000 targets are artefacts too.
+      #
+      # And the three desktop releases, which are the ones needing no emulator
+      # at all — and the bulk of this upload, since each carries a copy of ADP:
+      # 2,3 MB for macOS and 762 KB for Windows, per part.
       - uses: actions/upload-artifact@v7
         with:
           name: aventura-original
-          path: |
-            tmp/*.tap
-            tmp/*.tzx
-            tmp/*.dsk
+          path: examples/AO/**/dist/
           if-no-files-found: error

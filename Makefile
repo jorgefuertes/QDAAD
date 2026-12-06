@@ -1,4 +1,4 @@
-.PHONY: version dist build test qtest doc compiler decompiler packager decomp-all decomp-ao recompile-all compile-all compare-drf compare-drb compare-daadmaker compare-scrmaker compare-img2daad compare-dmg compare-dsk compare-zx0
+.PHONY: version dist build test qtest doc compiler decompiler packager decomp-all decomp-ao recompile-all compile-all compare-drf compare-drb compare-daadmaker compare-scrmaker compare-img2daad compare-dmg compare-dsk compare-zx0 example-ao
 
 # The release this is, which is the tag git last saw and not a number written
 # anywhere in the source. A tree with no tags at all still builds, and says so:
@@ -235,10 +235,32 @@ decomp-ao:
 	@go run cmd/qundaad/qundaad.go decompile --input $(AO_PC)/PART1.DDB --output $(AO_OUT)/part1
 	@go run cmd/qundaad/qundaad.go decompile --input $(AO_PC)/PART2.DDB --output $(AO_OUT)/part2
 
-# The ported La Aventura Original is not built from here. Each tree has a
-# Makefile of its own — dist, test and clean, run from the tree's own
-# directory — and a README with the commands it stands for. See
-# examples/AO/README.md.
+# The ported La Aventura Original, built into every medium it has.
+#
+# The building is not done here. Each tree has a Makefile of its own — dist,
+# test and clean, run from the tree's own directory — and a README with the
+# commands it stands for; this walks them, which is what CI needs and what
+# nobody wants to type ten times. See examples/AO/README.md.
+#
+# A tree is named rather than found with a wildcard, so that a new one is added
+# on purpose and a renamed one fails here instead of being quietly skipped.
+AO_TREES := \
+	examples/AO/ZXSpectrum/48 \
+	examples/AO/ZXSpectrum/+3 \
+	examples/AO/ZXSpectrum/+3_Extended \
+	examples/AO/ZXSpectrum/Next \
+	examples/AO/Amstrad/CPC \
+	examples/AO/Amstrad/PCW \
+	examples/AO/PC \
+	examples/AO/Atari/ST \
+	examples/AO/Amiga \
+	examples/AO/Desktop
+
+example-ao:
+	@for tree in $(AO_TREES); do \
+		echo "==> $$tree"; \
+		$(MAKE) -C "$$tree" dist || exit 1; \
+	done
 
 # Plays the walkthroughs in examples/AO/test, which is the first part of La
 # Aventura Original won and the second part entered, in the test language qrun
