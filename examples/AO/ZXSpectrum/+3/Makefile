@@ -3,14 +3,14 @@
 # Run from this directory. The tools are run out of the repository rather than
 # taken from the PATH, so a fresh checkout needs nothing installed:
 #
-#   make dist    both disks, in dist/
+#   make dist    both disks and both 128K tapes, in dist/
 #   make test    both walkthroughs played, built in tmp/
 #   make clean   neither directory left behind
 #
 # QDAAD, QPACK and QRUN are overridable, so an installed build is one
 # assignment away:  make dist QDAAD=qdaad QPACK=qpack
 
-.PHONY: dist test clean
+.PHONY: dist tape128 test clean
 
 ROOT  := ../../../..
 QDAAD ?= go run $(ROOT)/cmd/qdaad
@@ -20,12 +20,27 @@ QRUN  ?= go run $(ROOT)/cmd/qrun
 # Shared with the 48K tree, which carries the same sources.
 TESTS := ../../test
 
-dist:
+dist: tape128
 	@mkdir -p tmp dist
 	@for part in 1 2; do \
 		$(QDAAD) compile -i part$$part/game.sce -o tmp/build-part$$part \
 			-f build -m zx -s plus3 -v 3 --part $$part || exit 1; \
 		$(QPACK) -f dsk -o dist/AO$$part --name AO$$part tmp/build-part$$part || exit 1; \
+	done
+
+# The 128K tape, which is this disk's content without the disk, and which has
+# no tree of its own on purpose: the .sce of 48/ and +3/ are byte for byte the
+# same and what differs is gfx/scr, four drawings against twenty-eight. So this
+# tree is already "every drawing of the Spectrum edition", and pointing a tape
+# build at it is the whole demonstration — the same twenty-eight on a tape, in
+# the banks above 0xC000, where the 48K tape fits four.
+tape128:
+	@mkdir -p tmp dist
+	@for part in 1 2; do \
+		$(QDAAD) compile -i part$$part/game.sce -o tmp/build-128-part$$part \
+			-f build -m zx -s 128k -v 3 --part $$part || exit 1; \
+		$(QPACK) -f tap -o dist/AO128-$$part --name AO$$part \
+			tmp/build-128-part$$part || exit 1; \
 	done
 
 # Built for the PC rather than the Spectrum because qrun plays a database and

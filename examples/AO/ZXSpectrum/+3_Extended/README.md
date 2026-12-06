@@ -35,7 +35,7 @@ make test     # both walkthroughs played, built in tmp/
 make clean    # neither directory left behind
 ```
 
-From the root, `make example-ao-p3x` builds the same two disks into `tmp/`.
+From the root, `make example-ao` builds these two disks along with every other tree's.
 
 ## Where the texts come from
 

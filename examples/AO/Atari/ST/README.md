@@ -9,12 +9,6 @@ make dist    # one directory per part, in dist/
 make clean
 ```
 
-or, from the root of the repository:
-
-```sh
-make example-ao-st
-```
-
 or, without make:
 
 ```sh
