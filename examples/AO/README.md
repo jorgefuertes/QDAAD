@@ -38,6 +38,11 @@ Amiga/                   README.md, part1/, part2/   two directories and two
                                                      880K floppies that boot by
                                                      themselves, with the same
                                                      drawings and its own cover
+Desktop/                 README.md, part1/, part2/   six releases — Windows,
+                                                     macOS and Linux, two parts
+                                                     each — played by ADP, with
+                                                     the PC tree's text and the
+                                                     68000 editions' drawings
 ```
 
 The PC tree is the one whose pictures are not borrowed from another machine:
@@ -48,8 +53,8 @@ measured for 53 columns, which is what a proportional six-pixel font makes of
 
 The 128K tapes have no tree of their own, and that is deliberate: the `.sce`
 files of `48/` and `+3/` are byte for byte the same and what differs is
-`gfx/scr`, four drawings against twenty-eight. So `make example-ao-128` builds
-from the `+3/` sources — the same twenty-eight drawings the disk carries, on a
+`gfx/scr`, four drawings against twenty-eight. So the `+3/` tree's `make dist`
+builds it too — `tape128`, into the same `dist/` — from the same sources — the same twenty-eight drawings the disk carries, on a
 tape, in the banks above `0xC000`, where the 48K tape fits four.
 
 The Atari ST tree is nearly as thin, and for the same reason: an ST declares 53
@@ -80,6 +85,22 @@ thing the two machines do not share: the same picture quantised for four bits a
 component instead of three, one colour in common out of sixteen. The release is
 an `.adf` that boots by itself, because an AmigaDOS disk runs a script and the
 release carries it.
+
+The Desktop tree is the end of that line: two `.sce` and no assets at all, the
+thinnest here. A desktop release is a PC build — all three of DAAD READY's
+desktop BATs compile `pc vga256`, the same as its PC one — so the text and the
+tables are the PC's. The drawings are not: the PC edition was drawn in the four
+colours of CGA mode 4, the 68000 editions in sixteen, and this is the one
+release of the three with 256 to spend. So it borrows its text from `PC/`, its
+drawings from `Atari/ST/` and its cover from `Amiga/`, which is the only tree
+that borrows from three.
+
+What it gives back for that is the one release here you can play without an
+emulator: ADP, built for Windows, macOS and Linux, with the adventure beside it.
+The player is a separate project and is not ours — see `Desktop/README.md`,
+which also has the one thing about these worth knowing in advance, that the
+bottom sixteen entries of every palette are reserved by `qpack` and not by the
+reference's own tool, because its way of doing it cannot work on this art.
 
 ## What to look at on a new machine
 

@@ -11,7 +11,7 @@ Cuatro herramientas, y entre ellas un viaje de ida y vuelta: **leer una aventura
 | `qpack` | empaqueta una compilación en la cinta, el disco o los ficheros que carga cada máquina |
 | `qrun` | ejecuta una base de datos aquí, sin emulador |
 
-El viaje de ida y vuelta no es una afirmación, es un objetivo del Makefile. En `examples/AO/` está La Aventura Original descompilada, convertida de la versión 1 a la 3 y corregida a mano donde la conversión todavía no llega; `make example-ao` la construye en dos cintas de 48K y dos discos de +3. La parte 1 del disco se ha jugado entera en ZEsarUX, y la 2 hasta donde se ha llegado. Ver [su README](examples/AO/README.md), en inglés.
+El viaje de ida y vuelta no es una afirmación, es un objetivo del Makefile. En `examples/AO/` está La Aventura Original descompilada, convertida de la versión 1 a la 3 y corregida a mano donde la conversión todavía no llega; `make example-ao` la construye en todos los medios que tiene el port: diez árboles, cada uno con su Makefile. La parte 1 del disco se ha jugado entera en ZEsarUX, y la 2 hasta donde se ha llegado. Ver [su README](examples/AO/README.md), en inglés.
 
 ## Qué se comprueba, y contra qué
 
@@ -36,7 +36,7 @@ Cuatro de estas comparan nuestra salida con la de las herramientas de referencia
 | `make lint` | los linters y `govulncheck` |
 | `make test` | la batería, que deja dicho en el resumen cuántos tests saltó por falta de `work/` — unos setenta |
 | `make qtest` | las dos partes de La Aventura Original jugadas enteras en dos árboles, y los xmensajes |
-| `make example-ao` | las dos cintas de 48K y los cuatro discos de +3, guardados como artefactos de la ejecución |
+| `make example-ao` | el `make dist` de cada árbol: cintas, discos, carpetas, un `.ST` y un `.adf`, guardados como artefactos de la ejecución |
 
 El último es el que de verdad merece la pena. Las imágenes están en el repositorio —151 pantallas, las tipografías y las pantallas de carga—, así que un clon construye los mismos seis ficheros que esta máquina, y de cualquier commit se puede bajar la cinta o el disco y cargarlo en un emulador sin compilar nada.
 
@@ -146,7 +146,7 @@ qdaad compile -i game.sce -o build/ -f build -m zx -s 48k -v 3 --part 1
 qpack -f tap -o GAME --name GAME build/      # GAME.tap
 ```
 
-Las dos eran una sola orden y se separaron porque son dos trabajos. Compilar va de un fuente y da una base de datos; empaquetar va de una **release**, que va de una máquina. `qpack` escribe `tap`, `tzx`, `dsk`, `dir` —todo lo que la máquina necesita como ficheros sueltos—, `cdt` para una cinta de Amstrad, y `qrun`, nuestro propio contenedor.
+Las dos eran una sola orden y se separaron porque son dos trabajos. Compilar va de un fuente y da una base de datos; empaquetar va de una **release**, que va de una máquina. `qpack` escribe `tap`, `tzx`, `dsk`, `dir` —todo lo que la máquina necesita como ficheros sueltos—, `cdt` para una cinta de Amstrad, `st` y `adf` para los disquetes de las dos máquinas de 68000, `win`, `macos` y `linux` para una compilación de PC alrededor de ADP, que se juega en el ordenador desde el que se lee esto, y `qrun`, nuestro propio contenedor.
 
 Lo que entra en una release además de la base de datos lo declara el fuente, así que el mismo directorio de compilación sirve para cualquiera de ellos:
 
@@ -203,6 +203,20 @@ Una imagen es un PCX, porque es lo que toman las herramientas de DOS de DAAD y p
 La parte que hay que saber es la paleta. DAAD se reserva las dieciséis primeras entradas, porque una release de PC elige sus tintas con los mismos números que una de 8 bits e `INK 6` tiene que ser amarillo. Así que cada píxel del dibujo sube dieciséis puestos y su paleta sube con él, y las dieciséis del Spectrum se sientan abajo. Un dibujo que use las dieciséis últimas entradas no tiene a dónde subir y se rechaza en vez de darle la vuelta, porque darle la vuelta pintaría esos píxeles con los colores del texto y quedaría casi bien.
 
 Ese desplazamiento es para lo que está `make compare-scrmaker`: compila SCRMAKER de su propio fuente, convierte los mismos PCX y compara los bytes. Si el desplazamiento está mal, la imagen se pinta igual, con los colores cambiados y sin un error en ninguna parte.
+
+### Windows, macOS y Linux, que no son máquinas
+
+`--format win`, `--format macos` y `--format linux` escriben una release que se juega en el ordenador desde el que se lee esto. El intérprete es **ADP**, el mismo que llevan las releases de Atari y de Amiga, compilado para un escritorio: es un proyecto aparte de José Luis Cebrián, `jlcebrian/ADP`, con licencia MIT, cuyos binarios distribuye DAAD READY y de los que aquí va embebido el BETA0.3.
+
+Son formatos y no destinos porque la máquina ya está decidida: **una release de escritorio es una compilación de PC**. Los tres `.BAT` de escritorio del kit compilan `pc vga256`, igual que el de PC, así que `qpack` pide eso y nada más, y en lo que se diferencian los tres formatos es en qué binario entra y en qué carpeta va. Windows y Linux son una carpeta; macOS es un paquete de aplicación, porque el reproductor se mete en `SDL_GetBasePath()` antes de buscar nada y en un paquete eso es `Contents/Resources`.
+
+Empaquetarlas es casi sólo nombrar, porque ADP encuentra sus ficheros él solo: recorre la carpeta en la que arranca, toma el primero que se lea como base de datos, y construye todos los demás nombres a partir de ese. El archivo de ilustraciones es DAT5 en `PLANAR8` —8 planos completos, que es el orden del Amiga con cuatro planos más, medido contra `dmg` de la misma manera— y la portada es la única imagen de este proyecto que **se copia en vez de convertirse**, porque un PCX de 320×200 en 256 colores es lo que lee ADP y lo que tienen los árboles de PC.
+
+Una cosa de ahí es nuestra y no de la referencia, y es la razón de que el texto se lea. Las dieciséis tintas de DAAD tienen que quedarse con el principio de la paleta, que es lo que pide el `-remap=16-255` del kit, y esa opción no hace nada con dibujos como estos: `dmg` rechaza el desplazamiento si la paleta de la imagen no cabe en el rango que se le nombra, y un PCX declara siempre 256 entradas por pocos colores que use el dibujo. Medido sobre las imágenes del ejemplo en los seis modos de `remap` que tiene: todos salen `C:000-255`. Y estos dibujos usan precisamente el principio de la paleta —la imagen 003 de la parte 1 usa los colores 0 a 3 y deja la entrada 7 en negro—, así que un `INK 7` saldría negro sobre negro. De modo que el desplazamiento lo hace `qpack`, con la misma aritmética que reciben los `.MSD` del PC, y `compare-dmg` le da a `dmg` la imagen ya desplazada para que los dos lados hablen del mismo dibujo.
+
+Los dibujos no son los del PC, y es la única decisión que toma el árbol de ejemplo: la edición de PC de 1989 se dibujó en los cuatro colores del modo 4 de CGA y las de 68000 en dieciséis, y esta es la única release de las tres que tiene 256 para gastar. Así que `examples/AO/Desktop` toma el texto del árbol de PC, los dibujos del de Atari —que son los del Amiga— y la portada del de Amiga, lo que lo convierte en el único árbol que toma prestado de tres y no tiene ni un recurso propio. La Aventura Original se juega en este Mac con lo que construye.
+
+También es la única release sin IMGLINES. Recortar todo a una altura es el número equivocado para una aventura cuyas habitaciones miden 96 líneas y cuyo marco del título mide 176, así que cada dibujo entra con la altura que tiene — y *la altura que tiene* es la del dibujo y no la del lienzo, porque el empaquetador corta cada imagen por su última fila dibujada, como se ha hecho siempre con las del Spectrum. En esta aventura son 2928 filas en vez de 6000, que es lo que tiene que pensar el compresor ZX0: 36 segundos por release en vez de cuatro minutos y medio, con las mismas imágenes y el marco entero.
 
 ## qrun, el intérprete
 

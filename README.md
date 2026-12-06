@@ -17,7 +17,8 @@ shipped on in 1989, and write a tape you can play**.
 The round trip is not a claim, it is a target in the Makefile.
 `examples/AO/` holds La Aventura Original decompiled, converted from version 1
 to version 3, and corrected by hand where the conversion cannot yet manage;
-`make example-ao` builds it into two 48K tapes and two +3 disks. Part one of
+`make example-ao` builds it into every medium the port has — ten trees, each
+with a Makefile of its own. Part one of
 the +3 disk has been played from start to finish in ZEsarUX, and part two as
 far as anybody has got. See [its README](examples/AO/README.md).
 
@@ -51,7 +52,7 @@ with `work/` in place, and what runs on every push is the rest:
 | `make lint` | the linters and `govulncheck` |
 | `make test` | the suite, which says in the run's summary how many tests it skipped for want of `work/` — about seventy |
 | `make qtest` | both parts of La Aventura Original played through in two trees, and the xmessages |
-| `make example-ao` | the two 48K tapes and the four +3 disks, kept as artefacts of the run |
+| `make example-ao` | every tree's `make dist`: tapes, disks, directories, a `.ST`, an `.adf` and the three desktop releases, kept as artefacts of the run |
 
 The last of those is the one worth having. The pictures are in the repository —
 151 screens, the fonts and the loading screens — so a clone builds the same six
@@ -273,8 +274,9 @@ qpack -f tap -o GAME --name GAME build/      # GAME.tap
 The two were one command and were split because they are two jobs. Compiling is
 about one source and gives a database; packaging is about a **release**, which
 is about a machine. `qpack` writes `tap`, `tzx`, `dsk`, `dir` — everything the
-machine needs as loose files — `cdt` for an Amstrad tape, and `qrun`, our own
-container.
+machine needs as loose files — `cdt` for an Amstrad tape, `st` and `adf` for the
+two 68000 floppies, `win`, `macos` and `linux` for a PC build around ADP that
+runs on the machine you are sitting at, and `qrun`, our own container.
 
 What goes into a release beyond the database is declared by the source, so the
 same build directory packages for any of them:
@@ -686,8 +688,9 @@ the Amiga  one complete bitmap per plane, the four laid end to end
 Which is which was measured rather than deduced: a picture whose first sixteen
 pixels are the numbers 0 to 15, put through ADP's own `dmg` with
 `-mode planar4`, comes back `55 55 / 33 33 / 0f 0f / 00 ff` at forty bytes a row
-and ninety-six rows between one plane and the next. `make compare-dmg` runs both
-machines now, fourteen comparisons, and the cover goes in raw — not IFF — which
+and ninety-six rows between one plane and the next. `make compare-dmg` runs all
+three targets that have one of these archives now, twenty-one comparisons, and
+the cover goes in raw — not IFF — which
 is what ADP's own comment recommends and what its `scrfile.cpp` can render. Its
 palette is **not** nibble-turned, where the Atari's DEGAS file is: the Amiga
 reader takes `((c >> 8) & 0x0F) * 0x11` as red, with nothing rotated.
@@ -713,6 +716,59 @@ loan: the two editions of 1989 carry the same artwork to the byte, which the
 decompiler shows by producing identical files from the two archives. The covers
 are not — same picture, quantised for four bits a component instead of three,
 one colour in common out of sixteen.
+
+### Windows, macOS and Linux, which are not machines
+
+`--format win`, `--format macos` and `--format linux` write a release that runs
+on the computer you are reading this on. The player is **ADP**, the same one the
+Atari and the Amiga releases carry, built for a desktop: a separate project by
+José Luis Cebrián at `jlcebrian/ADP`, MIT, whose built binaries DAAD READY ships
+and whose BETA0.3 is embedded here.
+
+These are formats rather than targets because the machine is already decided. A
+desktop release **is a PC build** — all three of the kit's desktop BATs compile
+`pc vga256`, the same as its PC one — so `qpack` asks for that and nothing else,
+and what the three formats differ in is which binary goes in and what folder it
+sits in. Windows and Linux are a folder; macOS is an application bundle, because
+the player changes into `SDL_GetBasePath()` before it looks for anything and for
+a bundle that is `Contents/Resources`.
+
+Packaging them is mostly naming, because ADP finds its own files: it enumerates
+the folder it starts in, takes the first that reads as a database, and builds
+every other name from that one. The archive is DAT5 in `PLANAR8` — eight
+complete bitplanes, which is the Amiga's order with four more planes, measured
+against `dmg` the same way — and the cover is the one picture in this project
+that is **copied rather than converted**, because a 320×200 PCX of 256 colours is
+what ADP reads and what the PC trees hold.
+
+One thing in there is ours and not the reference's, and it is the reason the text
+is legible. DAAD's own sixteen inks have to keep the bottom of the palette, which
+is what the kit's `-remap=16-255` asks for — and that option is a no-op on art
+like this: `dmg` refuses the remap unless the image's palette fits in the range
+it names, and a PCX always reports 256 entries however few colours the drawing
+uses. Measured over the pictures of the example in all six remap modes it has:
+every one comes out `C:000-255`. These drawings use the bottom of the palette —
+picture 003 of part one uses colours 0 to 3 and leaves entry 7 black — so `INK 7`
+would be black on black. So `qpack` does the shift itself, with the same
+arithmetic the PC's `.MSD` files get, and `compare-dmg` hands `dmg` the shifted
+picture so that both sides describe the same drawing.
+
+The drawings are not the PC's, and that is the one choice the example tree
+makes: the PC edition of 1989 was drawn in the four colours of CGA mode 4 and
+the 68000 editions in sixteen, and this is the only release of the three with
+256 to spend. So `examples/AO/Desktop` takes its text from the PC tree, its
+drawings from the Atari's — which are the Amiga's — and its cover from the
+Amiga's, which makes it the one tree here that borrows from three and holds no
+assets at all. La Aventura Original plays on this Mac from what it builds.
+
+It is also the one release that carries no IMGLINES. A crop to one height is
+wrong for an adventure whose rooms are 96 lines and whose title frame is 176, so
+each drawing goes in as tall as it is — and *as tall as it is* means the drawing
+and not the canvas, because the packager cuts a picture down to its own last
+drawn row the way the Spectrum's have always been cut. Over this adventure that
+is 2928 rows against 6000, which is what the ZX0 coder is asked to think about:
+36 seconds to pack a release rather than four and a half minutes, for the same
+pictures and the whole frame.
 
 ## qrun, the interpreter
 
