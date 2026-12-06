@@ -48,17 +48,24 @@ readonly CANVAS_WIDTH=320
 readonly CANVAS_HEIGHT=200
 readonly PICTURE_LINES=96
 
-# The two machines, and the mode each one's kit builds. Four planes in the
-# Atari's own word order, and four complete bitplanes for the Amiga: the same
-# pixels arranged the two ways their chips read them, which is the whole of the
-# difference between the two archives. planar8st is the Falcon's and planar5
-# upwards the AGA's, and both want more colours than a source here has.
-readonly MACHINES="st amiga"
+# The three targets, and the mode each one's kit builds.
+#
+# Four planes in the Atari's own word order, and four complete bitplanes for the
+# Amiga: the same pixels arranged the two ways their chips read them, which is
+# the whole of the difference between those two archives. planar8st is the
+# Falcon's and planar5 the AGA's, and both want a machine nothing here builds
+# for.
+#
+# And eight complete bitplanes for the desktop releases, which are a PC build
+# around ADP and carry the PC's 256 colours. That one is held differently, for a
+# reason worth reading before changing it: see compare_desktop.
+readonly MACHINES="st amiga desktop"
 
 mode_for() {
 	case "$1" in
 	st) echo planar4st ;;
 	amiga) echo planar4 ;;
+	desktop) echo planar8 ;;
 	esac
 }
 
@@ -118,13 +125,28 @@ fi
 # ZX0 stream can do with them: a flat screen is one long match, noise is nothing
 # but literals, a repeating band is matches at a fixed offset, and a gradient is
 # matches that grow.
+#
+# Each one is written twice: as it is, and with the drawing moved up sixteen
+# places and DAAD's own colours in the seats it vacated. The second is for the
+# desktop comparison and is explained in compare_desktop; the sixteen colours
+# are pcStandardPalette, read off SCRMAKER.PAS:43-58, and a dim colour is 0xC0
+# where a bright one is 0xF0.
 write_fixtures() {
-	local into="$1"
+	local into="$1" shifted="$2"
 
-	python3 - "${into}" "${CANVAS_WIDTH}" "${CANVAS_HEIGHT}" <<-'PY'
+	python3 - "${into}" "${CANVAS_WIDTH}" "${CANVAS_HEIGHT}" "${shifted}" <<-'PY'
 		import os, struct, sys
 
 		into, width, height = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
+		shifted = sys.argv[4]
+
+		RESERVED = 16
+		STANDARD = bytes((
+		    0x00, 0x00, 0x00,  0x00, 0x00, 0xC0,  0xC0, 0x00, 0x00,  0xC0, 0x00, 0xC0,
+		    0x00, 0xC0, 0x00,  0x00, 0xC0, 0xC0,  0xC0, 0xC0, 0x00,  0xC0, 0xC0, 0xC0,
+		    0x00, 0x00, 0x00,  0x00, 0x00, 0xF0,  0xF0, 0x00, 0x00,  0xF0, 0x00, 0xF0,
+		    0x00, 0xF0, 0x00,  0x00, 0xF0, 0xF0,  0xF0, 0xF0, 0x00,  0xF0, 0xF0, 0xF0,
+		))
 
 		def encode(row):
 		    out, at = bytearray(), 0
@@ -139,12 +161,7 @@ write_fixtures() {
 		        at += run
 		    return bytes(out)
 
-		def write(name, colours, pixel):
-		    palette = [(i * 16, (i * 11 + 3) % 256, (i * 23 + 7) % 256) for i in range(colours)]
-		    rows = [[pixel(x, y) % colours for x in range(width)] for y in range(height)]
-		    for i in range(colours):
-		        rows[0][i] = i
-
+		def pcx(path, rows, palette):
 		    header = bytearray(128)
 		    header[0:4] = bytes((0x0A, 5, 1, 8))
 		    struct.pack_into('<HHHH', header, 4, 0, 0, width - 1, height - 1)
@@ -156,12 +173,29 @@ write_fixtures() {
 		    for row in rows:
 		        body += encode(bytes(row))
 
+		    with open(path, 'wb') as f:
+		        f.write(bytes(header) + bytes(body) + bytes((12,)) + bytes(palette))
+
+		def write(name, colours, pixel):
+		    palette = [(i * 16, (i * 11 + 3) % 256, (i * 23 + 7) % 256) for i in range(colours)]
+		    rows = [[pixel(x, y) % colours for x in range(width)] for y in range(height)]
+		    for i in range(colours):
+		        rows[0][i] = i
+
 		    full = bytearray(768)
 		    for i, c in enumerate(palette):
 		        full[i * 3:i * 3 + 3] = bytes(c)
 
-		    with open(os.path.join(into, name + '.pcx'), 'wb') as f:
-		        f.write(bytes(header) + bytes(body) + bytes((12,)) + bytes(full))
+		    pcx(os.path.join(into, name + '.pcx'), rows, full)
+
+		    # And the twin: every pixel sixteen places up, DAAD's colours in the
+		    # bottom sixteen seats and the drawing's own behind them. The last
+		    # sixteen entries fall off the end, which is the arithmetic and not a
+		    # decision — see pcPalette.
+		    up = [[v + RESERVED for v in row] for row in rows]
+		    moved = bytearray(STANDARD) + full[:768 - RESERVED * 3]
+
+		    pcx(os.path.join(shifted, name + '.pcx'), up, moved)
 
 		write('003', 16, lambda x, y: 0)                   # one long match
 		write('004', 16, lambda x, y: (x * 7 + y * 13) % 16)  # as near noise as 16 colours get
@@ -174,9 +208,9 @@ write_fixtures() {
 prepare_source() {
 	local work="$1"
 
-	mkdir -p "${work}/gfx"
+	mkdir -p "${work}/gfx" "${work}/shifted"
 
-	write_fixtures "${work}/gfx"
+	write_fixtures "${work}/gfx" "${work}/shifted"
 
 	{
 		echo "; qdaad: images=gfx"
@@ -243,6 +277,13 @@ compare_one() {
 		sed -e 's/^/       /' "${out}/dmg.log"
 		exit 1
 	fi
+
+	hold_against "${machine}" "${ours}" "${theirs}" "${out}"
+}
+
+# hold_against is the comparison itself, which is the same for every target.
+hold_against() {
+	local machine="$1" ours="$2" theirs="$3" out="$4"
 
 	# First, that ADP's own code will read every entry of ours.
 	if ! "${DSK_DMG}" test "${ours}" >"${out}/test.log" 2>&1 ||
@@ -313,6 +354,84 @@ compare_one() {
 	fi
 }
 
+# compare_desktop holds the archive of a desktop release against ADP's own.
+#
+# It cannot be done the way the other two are, and the reason is worth knowing.
+# compare_one hands dmg our classic archive and lets it convert, which works
+# because that archive carries everything a sixteen-colour picture is. A desktop
+# picture carries 256 colours and a shift: the drawing sits sixteen places up so
+# that DAAD's own inks keep the bottom of the palette, which is what its text is
+# drawn in.
+#
+# dmg cannot produce that shift from a PCX. "-remap=16-255" is what the kit's
+# own BATs pass for it, and it is refused whenever the image's palette does not
+# fit in the range it names — and a PCX always reports 256 entries however few
+# colours the drawing uses (ReindexPaletteRange, tool_dmg.cpp:1685-1691).
+# Measured over the pictures of the example in all six remap modes dmg has:
+# every one comes out C:000-255, drawing on top of the entries the text needs.
+#
+# So what goes to dmg is the picture we would have written: the fixtures with
+# the shift already in them. Both sides then describe the same drawing, and what
+# is left to compare is the only thing left to get wrong — the planes, the
+# geometry, the palette and the stream. The shift itself is held against the
+# reference by compare-scrmaker, over the same two functions.
+compare_desktop() {
+	local out="${work}/desktop" mode
+	mode="$(mode_for desktop)"
+
+	mkdir -p "${out}"
+
+	if ! "${QDAAD}" compile -m pc -s vga256 -l spanish -v 3 \
+		-i "${work}/game.dsf" -o "${out}/build" >"${out}/compile.log" 2>&1; then
+		red "FAIL: we would not compile the template for a PC"
+		sed -e 's/^/       /' "${out}/compile.log"
+		exit 1
+	fi
+
+	if ! "${QPACK}" -f win --name TEST --lines "${PICTURE_LINES}" \
+		-o "${out}/release" "${out}/build" >"${out}/pack.log" 2>&1; then
+		red "FAIL: we would not pack it for Windows"
+		sed -e 's/^/       /' "${out}/pack.log"
+		exit 1
+	fi
+
+	local ours="${out}/release/TEST.DAT"
+
+	if [[ ! -f ${ours} ]]; then
+		red "FAIL: the desktop release has no TEST.DAT"
+		exit 1
+	fi
+
+	# All of them in one create, and the number each one gets left to dmg, which
+	# reads it off the file name the same way the kit's own BATs rely on.
+	#
+	# Both halves of that are load-bearing. Passing -id alongside the file stops
+	# the second picture with "Unable to set image data: I/O Error reading
+	# file"; and building the archive up with one add per picture writes a
+	# container whose earlier entries come back "Corrupted data stream" — only
+	# the last one survives. Neither is our bug and both are quiet: dmg list is
+	# perfectly happy with the broken file and only an extract finds it, which
+	# is the second reason this comparison extracts everything.
+	local theirs="${out}/reference.DAT"
+	local arguments=()
+
+	for picture in "${work}/shifted"/*.pcx; do
+		arguments+=("${picture}" -height "${PICTURE_LINES}")
+	done
+
+	rm -f "${theirs}"
+
+	if ! "${DSK_DMG}" create "${theirs}" -format dat5 -mode "${mode}" \
+		-screen "${CANVAS_WIDTH}x${CANVAS_HEIGHT}" -remap none -json off \
+		"${arguments[@]}" >"${out}/dmg.log" 2>&1; then
+		red "FAIL: dmg would not build the desktop archive"
+		sed -e 's/^/       /' "${out}/dmg.log" | tail -10
+		exit 1
+	fi
+
+	hold_against desktop "${ours}" "${theirs}" "${out}"
+}
+
 # The classic archive, once, from the Atari: it is the source both references
 # are converted from.
 if ! "${QDAAD}" compile -m st -l spanish -v 3 \
@@ -332,6 +451,12 @@ fi
 for machine in ${MACHINES}; do
 	echo
 	echo "${machine}:"
+
+	if [[ ${machine} == desktop ]]; then
+		compare_desktop
+		continue
+	fi
+
 	compare_one "${machine}"
 done
 
