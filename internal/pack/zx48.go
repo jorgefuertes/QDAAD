@@ -104,6 +104,12 @@ type Options struct {
 	// compressed and indexed; what will not fit is left out and said so
 	// through Note.
 	Images map[int][]byte
+	// Sounds are the samples, by the slot a PICTURE names them with, each one
+	// a WAV of mono PCM. Only the archive ADP reads carries them, and the slot
+	// is the same numbering the drawings use: a sample is played by pointing
+	// PICTURE at its own slot, which succeeds where it would have drawn, and
+	// then asking for it with SFX. See dat5sound.go.
+	Sounds map[int][]byte
 	// Palettes are the inks each picture is read through, for a machine whose
 	// pictures do not carry their own. Only the Amstrad has them: a mode 1
 	// screen is two bits to the pixel and nothing in it says what those two

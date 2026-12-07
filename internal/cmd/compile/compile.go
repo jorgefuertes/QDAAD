@@ -193,6 +193,11 @@ func compileAction(_ context.Context, cmd *cli.Command) error {
 		return err
 	}
 
+	sounds, err := readSounds(read.Settings.Sounds)
+	if err != nil {
+		return err
+	}
+
 	var loading []byte
 
 	if read.Settings.Loading != "" {
@@ -251,6 +256,7 @@ func compileAction(_ context.Context, cmd *cli.Command) error {
 			Loading:   loading,
 			Images:    images,
 			Palettes:  palettes,
+			Sounds:    sounds,
 			XMessages: layout.XMessages,
 		}
 
@@ -355,6 +361,29 @@ func options(cmd *cli.Command) (legacy.Options, error) {
 // Amstrad there has to be: a mode 1 screen is two bits to the pixel and nothing
 // in it says what those two bits are worth. A Spectrum screen carries its own
 // attributes and the directory holds no .pal at all.
+// readSounds takes the samples out of the directory the source named, one WAV
+// per slot and named by its number, as the pictures are.
+//
+// A directory that was named and holds nothing is an error rather than a build
+// with no sound in it: the source asked for samples and a silent release that
+// said nothing would be the sort of thing found a week later.
+func readSounds(dir string) (map[int][]byte, error) {
+	if dir == "" {
+		return nil, nil
+	}
+
+	sounds, err := numberedFiles(dir, ".wav")
+	if err != nil {
+		return nil, err
+	}
+
+	if len(sounds) == 0 {
+		return nil, fmt.Errorf("%s holds no samples: they are named 000.wav and upwards", dir)
+	}
+
+	return sounds, nil
+}
+
 func readPictures(dir string) (pictures, palettes map[int][]byte, err error) {
 	if dir == "" {
 		return nil, nil, nil

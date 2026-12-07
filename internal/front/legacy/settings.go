@@ -29,6 +29,7 @@ import (
 //
 //	; qdaad: charset=gfx/chr/udg.chr
 //	; qdaad: images=gfx/scr
+//	; qdaad: sounds=gfx/wav
 //	; qdaad: loading=gfx/loading.scr
 //
 // Only the header is read — everything before the first directive line — so
@@ -130,11 +131,14 @@ func (s *Settings) set(body, dir string) error {
 		s.Charset = resolve(value, dir)
 	case "images":
 		s.Images = resolve(value, dir)
+	case "sounds":
+		s.Sounds = resolve(value, dir)
 	case "loading":
 		s.Loading = resolve(value, dir)
 	default:
 		return fmt.Errorf(
-			"%q is not a setting this knows; it knows charset, images and loading", name)
+			"%q is not a setting this knows; it knows charset, images, sounds and loading",
+			name)
 	}
 
 	return nil

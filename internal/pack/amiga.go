@@ -75,7 +75,7 @@ func AmigaRelease(database []byte, opts Options) (*Release, error) {
 
 	release.Add(fontName, amigaFontNote(fontName), font)
 
-	archive, err := amigaDAT5Archive(opts.Images, opts.Lines, opts.Progress)
+	archive, err := amigaDAT5Archive(opts.Images, opts.Sounds, opts.Lines, opts.Progress)
 	if err != nil {
 		return nil, err
 	}

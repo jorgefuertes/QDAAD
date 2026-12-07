@@ -173,7 +173,7 @@ func TestADrawingWithNoRoomToMoveUpIsRefused(t *testing.T) {
 func TestTheDesktopArchiveSaysWhatItIs(t *testing.T) {
 	archive, err := desktopDAT5Archive(map[int][]byte{
 		7: pcxFixture(t, 1), 9: pcxFixture(t, 2),
-	}, imageLines, nil)
+	}, nil, imageLines, nil)
 	require.NoError(t, err)
 
 	require.Equal(t, []byte{'D', 'A', 'T', 0x00, 0x00, 0x05}, archive[:6])

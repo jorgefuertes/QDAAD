@@ -143,6 +143,8 @@ func desktopPlanar(screen []byte, width, height int) []byte {
 }
 
 // desktopDAT5Archive is the archive a desktop release carries.
-func desktopDAT5Archive(pictures map[int][]byte, lines int, report Progress) ([]byte, error) {
-	return dat5Archive(dat5Planar8, pictures, lines, report)
+func desktopDAT5Archive(
+	pictures, sounds map[int][]byte, lines int, report Progress,
+) ([]byte, error) {
+	return dat5Archive(dat5Planar8, pictures, sounds, lines, report)
 }

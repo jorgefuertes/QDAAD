@@ -205,17 +205,56 @@ write_fixtures() {
 	PY
 }
 
+# A sample, for the desktop archive, which is the one that carries them.
+#
+# Mono PCM and nothing else: ADP's own dmg refuses stereo outright — "use
+# -audio-8bit to import it as 8-bit mono" — and 15000 Hz is one of the eight
+# rates the player has, so nothing is filed under a neighbouring rate and the
+# two sides describe the same sound.
+write_sample() {
+	local into="$1"
+
+	python3 - "${into}" <<-'PY'
+		import math, os, struct, sys
+
+		into = sys.argv[1]
+		hz, bits, channels, frames = 15000, 8, 1, 400
+
+		pcm = bytes((int(128 + 120 * math.sin(2 * math.pi * i / 32)) & 0xFF)
+		            for i in range(frames))
+
+		header = (b'RIFF' + struct.pack('<I', 36 + len(pcm)) + b'WAVEfmt ' +
+		          struct.pack('<IHHIIHH', 16, 1, channels, hz,
+		                      hz * channels * bits // 8, channels * bits // 8, bits) +
+		          b'data' + struct.pack('<I', len(pcm)))
+
+		with open(os.path.join(into, '100.wav'), 'wb') as f:
+		    f.write(header + pcm)
+	PY
+}
+
 prepare_source() {
 	local work="$1"
 
-	mkdir -p "${work}/gfx" "${work}/shifted"
+	mkdir -p "${work}/gfx" "${work}/shifted" "${work}/wav"
 
 	write_fixtures "${work}/gfx" "${work}/shifted"
+	write_sample "${work}/wav"
 
 	{
 		echo "; qdaad: images=gfx"
 		iconv -f ISO-8859-1 -t UTF-8 "${TEMPLATE}"
 	} >"${work}/game.dsf"
+
+	# The desktop source is the same one with a sample added. Only that release
+	# carries sound here: the reference for the other two is our own classic
+	# archive converted, and that format has no samples to convert, so a shared
+	# source would be comparing an archive against one missing an entry.
+	{
+		echo "; qdaad: images=gfx"
+		echo "; qdaad: sounds=wav"
+		iconv -f ISO-8859-1 -t UTF-8 "${TEMPLATE}"
+	} >"${work}/game-desktop.dsf"
 }
 
 work="${BUILD_DIR}/work"
@@ -382,7 +421,7 @@ compare_desktop() {
 	mkdir -p "${out}"
 
 	if ! "${QDAAD}" compile -m pc -s vga256 -l spanish -v 3 \
-		-i "${work}/game.dsf" -o "${out}/build" >"${out}/compile.log" 2>&1; then
+		-i "${work}/game-desktop.dsf" -o "${out}/build" >"${out}/compile.log" 2>&1; then
 		red "FAIL: we would not compile the template for a PC"
 		sed -e 's/^/       /' "${out}/compile.log"
 		exit 1
@@ -418,6 +457,10 @@ compare_desktop() {
 	for picture in "${work}/shifted"/*.pcx; do
 		arguments+=("${picture}" -height "${PICTURE_LINES}")
 	done
+
+	# And the sample, which goes in beside the drawings and under its own
+	# number: one table, one numbering.
+	arguments+=("${work}/wav/100.wav")
 
 	rm -f "${theirs}"
 

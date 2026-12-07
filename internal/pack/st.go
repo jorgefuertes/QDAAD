@@ -103,7 +103,7 @@ func STRelease(database []byte, opts Options) (*Release, error) {
 	// DAT5 by default, because a release carries ADP and ADP cannot read the
 	// other one on an Atari — see stDAT5Archive, which has the measurement. The
 	// classic archive goes with the classic interpreter and with nothing else.
-	archive, err := stDAT5Archive(opts.Images, opts.Lines, opts.Progress)
+	archive, err := stDAT5Archive(opts.Images, opts.Sounds, opts.Lines, opts.Progress)
 	if opts.Classic {
 		archive, err = stArchive(opts.Images, opts.Lines, opts.Progress)
 	}

@@ -90,6 +90,10 @@ type Build struct {
 	// worth, so the drawing and its four inks are two files and travel as two.
 	// A Spectrum screen carries its attributes and leaves this empty.
 	Palettes map[int][]byte
+	// Sounds are the samples, by the slot a PICTURE names them with. Only the
+	// archive ADP reads carries them, and they share the drawings' numbering
+	// because the interpreter does.
+	Sounds map[int][]byte
 }
 
 // Write lays the build out in a directory, making it if it is not there.
@@ -172,6 +176,16 @@ func (b Build) writeImages(dir string) error {
 	// that each file is still the one thing its name says it is.
 	for number, body := range b.Palettes {
 		name := fmt.Sprintf("%03d.pal", number)
+		if err := os.WriteFile(filepath.Join(into, name), body, 0o644); err != nil {
+			return err
+		}
+	}
+
+	// And the samples, under the same numbering and in the same directory: a
+	// slot holds a drawing or a sound and never both, so one folder is one
+	// numbering.
+	for number, body := range b.Sounds {
+		name := fmt.Sprintf("%03d.wav", number)
 		if err := os.WriteFile(filepath.Join(into, name), body, 0o644); err != nil {
 			return err
 		}
@@ -269,6 +283,10 @@ func Read(dir string) (Build, error) {
 	}
 
 	if out.Palettes, err = readImages(dir, ".pal"); err != nil {
+		return out, err
+	}
+
+	if out.Sounds, err = readImages(dir, ".wav"); err != nil {
 		return out, err
 	}
 

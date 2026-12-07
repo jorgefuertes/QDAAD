@@ -81,6 +81,11 @@ type Settings struct {
 	// the same reason: which drawings an adventure has is the adventure's, not
 	// the builder's. One file per picture, named by its number.
 	Images string
+	// Sounds is the directory the samples live in, one WAV per slot and named
+	// by its number, as the pictures are. They share that numbering with the
+	// drawings because the interpreter does: a sample is played by pointing
+	// PICTURE at its own slot and then asking for it with SFX.
+	Sounds string
 	// Charset is the font to build with, which the source names in a header
 	// comment because it is a property of the adventure rather than a choice
 	// the person compiling makes. See settings.go.

@@ -160,7 +160,7 @@ var (
 // come in as the same whole-screen PCX: everything up to the planes is shared,
 // and what differs is the container and the coding.
 func dat5Archive(
-	format dat5Format, pictures map[int][]byte, lines int, report Progress,
+	format dat5Format, pictures, sounds map[int][]byte, lines int, report Progress,
 ) ([]byte, error) {
 	numbers := make([]int, 0, len(pictures))
 	for n := range pictures {
@@ -176,18 +176,35 @@ func dat5Archive(
 		}
 	}
 
-	// The table runs from the first picture to the last and not from zero: an
+	// The samples share the table with the drawings, because they share the
+	// numbering: a sample is played by pointing PICTURE at its slot, which
+	// succeeds on a sound where it would have drawn a picture, and then asking
+	// for it with SFX (ddb_run.cpp:3954 and 4284). So the two cannot be in the
+	// same slot, and a release that tried would be a drawing that went missing.
+	noises, err := dat5Sounds(sounds, pictures)
+	if err != nil {
+		return nil, err
+	}
+
+	// The table runs from the first entry to the last and not from zero: an
 	// adventure whose drawings start at location 3 writes no entries for 0, 1
 	// and 2, which is the whole of why this container is smaller than the
 	// classic one for the same pictures.
 	//
-	// With no pictures at all the table still has to hold one entry, because a
+	// With nothing at all the table still has to hold one entry, because a
 	// last below the first is what ADP reads as a broken file
 	// (dmg.cpp:891-895). An empty entry is a slot with no offset, which is what
 	// it would have written for a gap anyway.
 	first, last := 0, 0
-	if len(numbers) > 0 {
-		first, last = numbers[0], numbers[len(numbers)-1]
+
+	for i, n := range append(append([]int{}, numbers...), sortedKeys(noises)...) {
+		if i == 0 {
+			first, last = n, n
+
+			continue
+		}
+
+		first, last = min(first, n), max(last, n)
 	}
 
 	built, err := compressPictures(numbers, report, func(n int) ([]byte, error) {
@@ -212,17 +229,38 @@ func dat5Archive(
 	binary.BigEndian.PutUint16(out[0x0C:], uint16(last))
 	out[0x0E] = format.mode
 
-	for i, n := range numbers {
+	place := func(n int, body []byte) {
 		entry := out[stDAT5Header+(n-first)*stDAT5Entry:][:stDAT5Entry]
 
-		copy(entry, built[i][:stDAT5Entry])
+		copy(entry, body[:stDAT5Entry])
 		binary.BigEndian.PutUint32(entry[0x00:], uint32(len(out)))
-		binary.BigEndian.PutUint32(entry[0x04:], uint32(len(built[i])-stDAT5Entry))
+		binary.BigEndian.PutUint32(entry[0x04:], uint32(len(body)-stDAT5Entry))
 
-		out = append(out, built[i][stDAT5Entry:]...)
+		out = append(out, body[stDAT5Entry:]...)
+	}
+
+	for i, n := range numbers {
+		place(n, built[i])
+	}
+
+	for _, n := range sortedKeys(noises) {
+		place(n, noises[n])
 	}
 
 	return out, nil
+}
+
+// sortedKeys is the numbers of a slot map, in order, so that two builds of one
+// adventure lay their archive out the same way.
+func sortedKeys(of map[int][]byte) []int {
+	out := make([]int, 0, len(of))
+	for n := range of {
+		out = append(out, n)
+	}
+
+	sort.Ints(out)
+
+	return out
 }
 
 // dat5Picture turns one PCX into its entry and the data that goes behind it.
@@ -316,12 +354,16 @@ func stPlanarImage(
 func stSpread(nibble byte) byte { return nibble<<4 | nibble }
 
 // stDAT5Archive is the Atari's.
-func stDAT5Archive(pictures map[int][]byte, lines int, report Progress) ([]byte, error) {
-	return dat5Archive(dat5PlanarST, pictures, lines, report)
+func stDAT5Archive(
+	pictures, sounds map[int][]byte, lines int, report Progress,
+) ([]byte, error) {
+	return dat5Archive(dat5PlanarST, pictures, sounds, lines, report)
 }
 
 // amigaDAT5Archive is the Amiga's, which differs in the two fields of
 // dat5Format and in nothing else.
-func amigaDAT5Archive(pictures map[int][]byte, lines int, report Progress) ([]byte, error) {
-	return dat5Archive(dat5Planar, pictures, lines, report)
+func amigaDAT5Archive(
+	pictures, sounds map[int][]byte, lines int, report Progress,
+) ([]byte, error) {
+	return dat5Archive(dat5Planar, pictures, sounds, lines, report)
 }

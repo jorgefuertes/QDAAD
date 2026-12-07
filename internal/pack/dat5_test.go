@@ -22,7 +22,7 @@ func TestTheDAT5HeaderSaysWhatIsInIt(t *testing.T) {
 	archive, err := stDAT5Archive(map[int][]byte{
 		7:  stFixture(t, stCanvasWidth, stCanvasHeight, 16, func(x, y int) int { return x / 20 }),
 		44: stFixture(t, stCanvasWidth, stCanvasHeight, 2, func(x, y int) int { return y / 50 }),
-	}, imageLines, nil)
+	}, nil, imageLines, nil)
 	require.NoError(t, err)
 
 	require.Equal(t, []byte{'D', 'A', 'T', 0x00, 0x00, 0x05}, archive[0:6])
@@ -45,7 +45,7 @@ func TestTheDAT5TableRunsFromTheFirstPictureToTheLast(t *testing.T) {
 		44: stFixture(t, stCanvasWidth, stCanvasHeight, 2, func(x, y int) int { return 1 }),
 	}
 
-	archive, err := stDAT5Archive(pictures, imageLines, nil)
+	archive, err := stDAT5Archive(pictures, nil, imageLines, nil)
 	require.NoError(t, err)
 
 	entries := 44 - 7 + 1
@@ -81,7 +81,7 @@ func TestTheDAT5TableRunsFromTheFirstPictureToTheLast(t *testing.T) {
 func TestADAT5EntryDescribesItsPicture(t *testing.T) {
 	archive, err := stDAT5Archive(map[int][]byte{
 		3: stFixture(t, stCanvasWidth, stCanvasHeight, 16, func(x, y int) int { return x / 20 }),
-	}, imageLines, nil)
+	}, nil, imageLines, nil)
 	require.NoError(t, err)
 
 	entry := archive[stDAT5Header:][:stDAT5Entry]
@@ -117,7 +117,7 @@ func TestTheDAT5PaletteIsPlainRGB(t *testing.T) {
 
 	archive, err := stDAT5Archive(map[int][]byte{
 		3: stPalettedFixture(t, colours, func(x, y int) int { return (x / 20) % 16 }),
-	}, imageLines, nil)
+	}, nil, imageLines, nil)
 	require.NoError(t, err)
 
 	at := int(binary.BigEndian.Uint32(archive[stDAT5Header:]))
@@ -139,7 +139,7 @@ func TestTheDAT5PixelsAreTheScreenAsItIs(t *testing.T) {
 	picture := stFixture(t, stCanvasWidth, stCanvasHeight, 2,
 		func(x, y int) int { return (x + y) % 2 })
 
-	archive, err := stDAT5Archive(map[int][]byte{3: picture}, imageLines, nil)
+	archive, err := stDAT5Archive(map[int][]byte{3: picture}, nil, imageLines, nil)
 	require.NoError(t, err)
 
 	entry := archive[stDAT5Header:][:stDAT5Entry]
@@ -167,7 +167,7 @@ func TestTheDAT5PixelsAreTheScreenAsItIs(t *testing.T) {
 // With no drawings the table still holds one entry, because ADP reads a last
 // below a first as a broken file.
 func TestAnEmptyDAT5StillHasAnEntry(t *testing.T) {
-	archive, err := stDAT5Archive(nil, 0, nil)
+	archive, err := stDAT5Archive(nil, nil, 0, nil)
 	require.NoError(t, err)
 
 	require.Len(t, archive, stDAT5Header+stDAT5Entry)

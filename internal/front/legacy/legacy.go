@@ -63,6 +63,10 @@ func Compile(filename string, opts Options) (*ddb.DDB, *Result, error) {
 		res.Settings.Images = header.Images
 	}
 
+	if header.Sounds != "" {
+		res.Settings.Sounds = header.Sounds
+	}
+
 	if header.Loading != "" {
 		res.Settings.Loading = header.Loading
 	}
