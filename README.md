@@ -689,7 +689,7 @@ Which is which was measured rather than deduced: a picture whose first sixteen
 pixels are the numbers 0 to 15, put through ADP's own `dmg` with
 `-mode planar4`, comes back `55 55 / 33 33 / 0f 0f / 00 ff` at forty bytes a row
 and ninety-six rows between one plane and the next. `make compare-dmg` runs all
-three targets that have one of these archives now, twenty-one comparisons, and
+three targets that have one of these archives now, twenty-two comparisons, and
 the cover goes in raw — not IFF — which
 is what ADP's own comment recommends and what its `scrfile.cpp` can render. Its
 palette is **not** nibble-turned, where the Atari's DEGAS file is: the Amiga
@@ -760,6 +760,17 @@ the 68000 editions in sixteen, and this is the only release of the three with
 drawings from the Atari's — which are the Amiga's — and its cover from the
 Amiga's, which makes it the one tree here that borrows from three and holds no
 assets at all. La Aventura Original plays on this Mac from what it builds.
+
+Three more things the desktop releases have that the machines do not.
+**`--tar`** writes the release as a `.tar.gz` beside itself, which is the one
+format here that carries a permission — a macOS bundle whose binary arrives
+without its executable bit does not open. **Linux is an AppDir**, the layout an
+AppImage is built from, with the `AppRun` that starts the player in the game
+folder and a script that turns the lot into one file. And the archive can carry
+**samples**: a source names a folder of WAVs with `; qdaad: sounds=`, they take
+slots in the same numbering the drawings use, and the adventure plays one by
+pointing `PICTURE` at its slot — which succeeds on a sound — and then `SFX`.
+`compare-dmg` builds one and holds it against `dmg`, so the count is 22 now.
 
 It is also the one release that carries no IMGLINES. A crop to one height is
 wrong for an adventure whose rooms are 96 lines and whose title frame is 176, so

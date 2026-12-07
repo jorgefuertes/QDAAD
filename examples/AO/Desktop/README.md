@@ -25,12 +25,17 @@ into `qpack`, and refreshing it is a job somebody has to do by hand.
 
 ## Running one
 
-On Linux, the player and the game are in the same folder and either will do:
+On Linux it is an **AppDir**, which is what an AppImage is built from, so there
+are two ways:
 
 ```sh
-cd dist/linux/AO1 && ./AO1
-./dist/linux/AO1/AO1 dist/linux/AO1       # or name the folder
+sh dist/linux/AO1/RUN_ON_LINUX.sh                # play it as it is
+sh dist/linux/AO1/BUILD_APPIMAGE_ON_LINUX.sh     # make it one file
 ```
+
+The first runs `AppDir/AppRun`, which works out where it is and starts the
+player in `usr/share/daad-ready/game`. The second needs `appimagetool` beside
+it or on the PATH, and says so when it finds neither.
 
 On Windows, `AO1.EXE` in `dist\win\AO1`.
 
@@ -123,6 +128,56 @@ Both changes live here because `../PC/part1/processes.sce` is shared with the
 PC, the Atari and the Amiga, and those are closed. **It is a copy and copies
 drift**: if that file changes, this one wants looking at. Nothing else in it
 differs.
+
+## Handing one over
+
+```sh
+qpack -f macos --tar -o dist/macos/AO1 --name AO1 tmp/build-part1
+```
+
+`--tar` writes `AO1-macos.tar.gz` beside the release, under a folder of its own
+so that unpacking gives a directory rather than a handful of loose files. It is
+the one format here that carries a **permission**, which is why it matters on
+macOS: a bundle whose `Contents/MacOS/ADP` arrives without its executable bit
+does not open, and a zip does not always keep it. DAAD READY writes one for the
+same reason.
+
+The timestamp inside is fixed, so two builds of one adventure give the same
+archive.
+
+## Sound
+
+The archive can carry **samples** beside the drawings, and a source says where
+they are:
+
+```text
+; qdaad: sounds=gfx/wav
+```
+
+One WAV per slot, named by its number — `100.wav` — and mono PCM at 8 or 16
+bits. Stereo is refused rather than mixed down, which is the reference's answer
+too.
+
+They share the drawings' numbering because the interpreter does. A sample is
+played by pointing `PICTURE` at its own slot, which **succeeds** where it would
+have drawn (ddb_run.cpp:3954), and then asking for it:
+
+```text
+PICTURE 100
+SFX 0 255
+```
+
+So a slot holds a drawing or a sound and never both, and a build that tries is
+an error rather than a drawing that goes missing.
+
+The player has eight sample rates — 5, 7, 9.5, 15, 20, 30, 44.1 and 48 kHz —
+and nothing here resamples: a file recorded at another rate is filed under the
+nearest and plays that much slower or faster. The packager says so when it
+happens, because the only other sign is that the sound is wrong.
+
+La Aventura Original has no samples — no edition of 1989 had digital sound —
+so this tree carries none. What holds the format up is `make compare-dmg`,
+which builds one into the archive and compares it with ADP's own `dmg`.
 
 ## What a release is made of
 
