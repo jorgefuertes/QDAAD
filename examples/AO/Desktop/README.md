@@ -50,9 +50,10 @@ The macOS bundle is **arm64 only**. The universal build in the kit is the older
 
 ## What is in this tree
 
-Two `.sce` and no assets at all, which makes it the thinnest tree here: the
-tables, the text and the charset are included from `../PC`, the drawings come
-from `../Atari/ST` and the cover from `../Amiga`.
+Three `.sce` and no assets at all: the text, the tables and the charset are
+included from `../PC`, the drawings come from `../Atari/ST` and the cover from
+`../Amiga`. The third file is `part1/processes.sce`, which is a **copy** of the
+PC tree's with two lines changed — see below.
 
 The text is the PC's because a desktop release **is** a PC build: all three of
 DAAD READY's desktop BATs compile `pc vga256`, the same as its PC one, so the
@@ -91,12 +92,37 @@ however much better that lays the title screen out. ADP reads a `.FNT` before
 a `.CHR`, so a release carrying the proportional one prints 118 letters where
 the drawings should be: the bottle comes out `ßÉi`. Measured, after trying it.
 
-The cost is the title screen. Its credits are laid out with `PRINTAT` —
-"Dirección: Andrés Samudio" at column 17 of a window 27 columns wide, which
-leaves ten columns for twenty-five characters — and that only works with a
-proportional font. At six pixels a glyph every line breaks in the middle. It
-is the same on the PC, the Atari and the Amiga, it is not fixed here, and what
-it would take is in `docs/plan/plan-title-credits.md`.
+The cost is the title screen, and it is paid in `part1/processes.sce` rather
+than in a font. See below.
+
+## The title screen, and why this tree copies one file
+
+Two things were wrong with it and both are in the same entry.
+
+**The credits did not print at all.** The entry opens with `PICTURE 44`, which
+is a **condition** in version 3, and picture 44 is the frame those credits are
+printed inside: the eight-bit editions and the PC have one and no 68000 edition
+does. This tree draws with the Amiga's, so the condact failed and abandoned the
+rest of the entry — ten messages and the key that waits for them. A failed
+condition skips quietly, which is why it took a screenshot to find. Part two
+never had the problem: its `PICTURE` is in an entry of its own.
+
+**And they would have wrapped.** The credits are placed with `PRINTAT` inside a
+window 27 columns wide, and at six pixels a glyph six of the ten do not fit —
+`(c) 1989 Aventuras AD` is 21 characters starting at column 12, which wants 33.
+The window is 41 columns now, which reaches column 49 of the 53 the screen has,
+and all ten fit.
+
+The wider window is the answer rather than a proportional font, and that is
+worth saying because the font looks like the obvious fix. The adventure is laid
+out for a **fixed** width: its headings are centred with spaces counted for 53
+columns, so proportional glyphs would uncentre everything else — and the
+charset carries the drawings, which a font does not.
+
+Both changes live here because `../PC/part1/processes.sce` is shared with the
+PC, the Atari and the Amiga, and those are closed. **It is a copy and copies
+drift**: if that file changes, this one wants looking at. Nothing else in it
+differs.
 
 ## What a release is made of
 
