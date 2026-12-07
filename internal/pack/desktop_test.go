@@ -17,13 +17,25 @@ import (
 // entry of the table and every picture as the reference's own code decodes it.
 // What these say is what the release is made of and under which names.
 
+// someOptions is the least a desktop release needs, and the picture in it is
+// deliberately tiny.
+//
+// These tests are about names, folders and permissions, and every one of them
+// builds a whole release — which means running the archive's pictures through
+// ZX0. A full 320x200 screen is 64000 bytes of eight planes to the coder, and
+// at a dozen tests that was a hundred seconds here and past the 300 the test
+// runner allows per package on a slower machine. It cost a release build.
+//
+// Sixteen by eight says everything about a name that a whole screen does.
+// What the pictures themselves are held against is desktopimages_test.go and
+// script/compare-dmg.sh.
 func someOptions(t *testing.T) Options {
 	t.Helper()
 
 	return Options{
 		Language: language.LanguageSpanish,
 		Name:     "AO1",
-		Images:   map[int][]byte{3: pcxFixture(t, 1)},
+		Images:   map[int][]byte{3: pcx(t, 16, 8, 1)},
 	}
 }
 

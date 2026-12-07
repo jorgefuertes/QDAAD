@@ -171,9 +171,12 @@ func TestADrawingWithNoRoomToMoveUpIsRefused(t *testing.T) {
 // switches its decoder on, and the table runs from the first picture to the
 // last rather than from zero.
 func TestTheDesktopArchiveSaysWhatItIs(t *testing.T) {
+	// Small pictures on purpose: what this reads is the header and the table,
+	// and a whole screen is sixty-four kilobytes through the ZX0 coder for the
+	// sake of two numbers. See someOptions in desktop_test.go.
 	archive, err := desktopDAT5Archive(map[int][]byte{
-		7: pcxFixture(t, 1), 9: pcxFixture(t, 2),
-	}, nil, imageLines, nil)
+		7: pcx(t, 16, 8, 1), 9: pcx(t, 16, 8, 2),
+	}, nil, 0, nil)
 	require.NoError(t, err)
 
 	require.Equal(t, []byte{'D', 'A', 'T', 0x00, 0x00, 0x05}, archive[:6])

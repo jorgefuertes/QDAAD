@@ -91,9 +91,9 @@ func TestAStereoSampleIsRefused(t *testing.T) {
 // finds a sample by pointing PICTURE at its own slot.
 func TestASlotIsAPictureOrASoundAndNotBoth(t *testing.T) {
 	_, err := desktopDAT5Archive(
-		map[int][]byte{7: pcxFixture(t, 1)},
+		map[int][]byte{7: pcx(t, 16, 8, 1)},
 		map[int][]byte{7: wavFixture(t, 15000, 8, 1, 400)},
-		imageLines, nil)
+		0, nil)
 	require.ErrorContains(t, err, "both a picture and a sound")
 }
 
@@ -101,9 +101,9 @@ func TestASlotIsAPictureOrASoundAndNotBoth(t *testing.T) {
 // of either to the highest.
 func TestSoundsAndPicturesShareTheTable(t *testing.T) {
 	archive, err := desktopDAT5Archive(
-		map[int][]byte{7: pcxFixture(t, 1)},
+		map[int][]byte{7: pcx(t, 16, 8, 1)},
 		map[int][]byte{100: wavFixture(t, 15000, 8, 1, 400)},
-		imageLines, nil)
+		0, nil)
 	require.NoError(t, err)
 
 	require.Equal(t, 7, int(archive[10])<<8|int(archive[11]))
