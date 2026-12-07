@@ -36,16 +36,70 @@ func TestTheWindowsReleaseIsThePlayerAndTheFilesItOpens(t *testing.T) {
 		release.sortedNames())
 }
 
-// Linux is the same release with the extension off the player, and nothing
-// else: no AppDir, because what ADP needs is the folder its files are in and it
-// finds that by itself.
-func TestTheLinuxReleaseIsThePlayerWithNoExtension(t *testing.T) {
+// Linux is an AppDir, which is the layout an AppImage is built from: a tree
+// that looks like a filesystem, with an AppRun at the top that starts the
+// player in the game folder.
+func TestTheLinuxReleaseIsAnAppDir(t *testing.T) {
 	release, err := LinuxRelease(someDatabase(), someOptions(t))
 	require.NoError(t, err)
 
-	require.Equal(t,
-		[]string{"AO1", "AO1.DAT", "AO1.DDB", "AO1.FNT"},
-		release.sortedNames())
+	require.Equal(t, []string{
+		"AppDir/.DirIcon",
+		"AppDir/AO1.desktop",
+		"AppDir/AO1.png",
+		"AppDir/AppRun",
+		"AppDir/usr/bin/ADP",
+		"AppDir/usr/share/daad-ready/game/AO1.DAT",
+		"AppDir/usr/share/daad-ready/game/AO1.DDB",
+		"AppDir/usr/share/daad-ready/game/AO1.FNT",
+		"BUILD_APPIMAGE_ON_LINUX.sh",
+		"README-LINUX.txt",
+		"RUN_ON_LINUX.sh",
+	}, release.sortedNames())
+}
+
+// AppRun is the whole of the wiring, and the two paths in it have to agree with
+// where the release actually put things: it hands ADP the game folder as the
+// path to change into, and ADP looks for a database there.
+func TestAppRunStartsThePlayerInTheGameFolder(t *testing.T) {
+	run := string(appRun())
+
+	require.Contains(t, run, `GAME_DIR="$HERE/usr/share/daad-ready/game"`)
+	require.Contains(t, run, `exec "$HERE/usr/bin/ADP" "$GAME_DIR" "$@"`)
+
+	// And the paths are the ones the files went to, not a second spelling of
+	// them: a bundle whose AppRun points somewhere else starts and finds
+	// nothing.
+	release, err := LinuxRelease(someDatabase(), someOptions(t))
+	require.NoError(t, err)
+
+	names := release.sortedNames()
+	require.Contains(t, names, "AppDir/usr/bin/ADP")
+	require.Contains(t, names, "AppDir/usr/share/daad-ready/game/AO1.DDB")
+}
+
+// The scripts and the player are programs; the adventure is data.
+func TestOnlyTheLinuxScriptsAndPlayerAreExecutable(t *testing.T) {
+	release, err := LinuxRelease(someDatabase(), someOptions(t))
+	require.NoError(t, err)
+
+	want := map[string]bool{
+		"AppDir/usr/bin/ADP": true, "AppDir/AppRun": true,
+		linuxRunner: true, linuxBuilder: true,
+	}
+
+	for _, f := range release.Files() {
+		require.Equal(t, want[f.Name], f.Exec, "%s", f.Name)
+	}
+}
+
+// appimagetool refuses an AppDir with no icon, so there is one, and it is the
+// single transparent pixel DAAD READY embeds in its own packager.
+func TestTheAppDirCarriesAnIcon(t *testing.T) {
+	icon := appDirIcon()
+
+	require.Equal(t, []byte{0x89, 'P', 'N', 'G'}, icon[:4])
+	require.Len(t, icon, 68)
 }
 
 // macOS is a bundle, and the game goes inside it: the player changes into

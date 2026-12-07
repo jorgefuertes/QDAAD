@@ -84,14 +84,26 @@ func WindowsRelease(database []byte, opts Options) (*Release, error) {
 	return release, nil
 }
 
-// LinuxRelease is the same directory with the same files in it, and a player
-// with no extension on its name.
+// LinuxRelease is an AppDir: the layout an AppImage is built from, which is
+// how a Linux game is handed over now that there is no one place to install it.
 //
-// DAAD READY builds an AppDir here — AppRun, a .desktop file, the game under
-// usr/share — and this does not. What ADP needs is to be started in the folder
-// its files are in, which it manages by itself: the path it is given on the
-// command line is one it changes into, and with no path it uses the one it was
-// started from (ChangeToGamePath, src-sdl/player.cpp).
+// It is DAAD READY's, laid out by package_linux_appdir.php — the player under
+// usr/bin, the game under usr/share/daad-ready/game, and at the top an AppRun
+// that starts the one with the other. AppRun is what an AppImage executes, and
+// what makes the whole thing work without an installer: it works out where it
+// is, and hands ADP the game folder as the path to change into.
+//
+//	AppDir/AppRun                              what an AppImage runs
+//	AppDir/<NAME>.desktop                      what a desktop menu reads
+//	AppDir/<NAME>.png, AppDir/.DirIcon         the icon, such as it is
+//	AppDir/usr/bin/ADP                         the player
+//	AppDir/usr/share/daad-ready/game/<NAME>.*  the adventure
+//	RUN_ON_LINUX.sh                            plays it unpacked
+//	BUILD_APPIMAGE_ON_LINUX.sh                 turns it into one file
+//	README-LINUX.txt                           what to do with the above
+//
+// The two scripts are beside the AppDir rather than inside it, because they are
+// about the bundle and not part of it: appimagetool packs what is in AppDir.
 func LinuxRelease(database []byte, opts Options) (*Release, error) {
 	name := shortName(opts.Name)
 
@@ -100,16 +112,39 @@ func LinuxRelease(database []byte, opts Options) (*Release, error) {
 		return nil, err
 	}
 
-	release := NewRelease(File{
-		Name: name, Body: player, Exec: true,
-		Note: "the player: run this, or ./" + name + " <folder>",
-	})
+	release := NewRelease(
+		File{
+			Name: appDirRoot + "/" + appDirPlayer, Body: player, Exec: true,
+			Note: "the player, under usr/bin as an AppDir wants it",
+		},
+		File{
+			Name: appDirRoot + "/AppRun", Body: appRun(), Exec: true,
+			Note: "what an AppImage runs: it starts the player in the game folder",
+		},
+		File{
+			Name: appDirRoot + "/" + name + ".desktop", Body: desktopEntry(name),
+			Note: "what a desktop menu reads",
+		},
+		File{Name: appDirRoot + "/" + name + ".png", Body: appDirIcon(), Note: "the icon"},
+		File{Name: appDirRoot + "/.DirIcon", Body: appDirIcon(), Note: "the icon again, where appimagetool looks"},
+		File{
+			Name: linuxRunner, Body: linuxRun(), Exec: true,
+			Note: "run this to play it without building anything",
+		},
+		File{
+			Name: linuxBuilder, Body: linuxBuildAppImage(name), Exec: true,
+			Note: "run this on Linux to get a single-file AppImage",
+		},
+		File{Name: linuxReadme, Body: linuxNotes(name), Note: "what to do with the two scripts"},
+	)
 
-	if err := desktopGame(release, "", name, database, opts); err != nil {
+	if err := desktopGame(release, appDirRoot+"/"+appDirGame, name, database, opts); err != nil {
 		return nil, err
 	}
 
-	release.Owns(desktopOwns(name)...)
+	release.Owns(desktopOwns(appDirPlayer)...)
+	release.Owns("AppRun", "*.desktop", "*.png", ".DirIcon",
+		linuxRunner, linuxBuilder, linuxReadme)
 
 	return release, nil
 }
@@ -197,9 +232,21 @@ func desktopGame(
 
 	release.Add(folder+name+suffix, desktopFontNote(suffix), font)
 
+	// A sample recorded at a rate the player does not have goes in at the
+	// nearest it does, and nothing resamples the data — so it plays slow or
+	// fast, and the release says nothing about it. ADP's own dmg warns about
+	// this and so does this.
+	if opts.Note != nil {
+		for _, n := range sortedKeys(opts.Sounds) {
+			if said := dat5ResampledNote(n, opts.Sounds[n]); said != "" {
+				opts.Note(NoticeLeftOut, said)
+			}
+		}
+	}
+
 	// The archive, which a release carries whether it has illustrations or not:
 	// an empty one is still a file the player opens before it will start.
-	archive, err := desktopDAT5Archive(opts.Images, opts.Lines, opts.Progress)
+	archive, err := desktopDAT5Archive(opts.Images, opts.Sounds, opts.Lines, opts.Progress)
 	if err != nil {
 		return err
 	}
