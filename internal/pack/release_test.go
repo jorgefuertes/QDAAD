@@ -1,10 +1,16 @@
 package pack
 
 import (
+	"archive/tar"
+	"bytes"
+	"compress/gzip"
+	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"testing"
 
+	"github.com/jorgefuertes/QDAAD/internal/media"
 	"github.com/stretchr/testify/require"
 )
 
@@ -51,6 +57,51 @@ func TestOnlyWhatAsksForItIsExecutable(t *testing.T) {
 			require.Equal(t, want, info.Mode().Perm(), "%s", name)
 		}
 	}
+}
+
+// A tar is how a folder of files is handed to somebody, and the one format here
+// that carries a permission: a macOS bundle that arrives without its executable
+// bit does not open.
+func TestATarballKeepsTheFolderAndTheModes(t *testing.T) {
+	r := NewRelease(
+		File{Name: "AO1.app/Contents/MacOS/ADP", Body: []byte("player"), Exec: true},
+		File{Name: "AO1.app/Contents/Resources/AO1.DDB", Body: []byte("database")},
+	)
+
+	body, err := r.AsTarGz("AO1-macos")
+	require.NoError(t, err)
+
+	zipped, err := gzip.NewReader(bytes.NewReader(body))
+	require.NoError(t, err)
+
+	got := map[string]int64{}
+	archive := tar.NewReader(zipped)
+
+	for {
+		head, err := archive.Next()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+
+		require.NoError(t, err)
+		got[head.Name] = head.Mode
+
+		// Fixed, so that two builds of one adventure give the same archive.
+		require.Equal(t, media.Epoch, head.ModTime.UTC(), "%s", head.Name)
+	}
+
+	require.Equal(t, map[string]int64{
+		"AO1-macos/":                                   0o755,
+		"AO1-macos/AO1.app/Contents/MacOS/ADP":         0o755,
+		"AO1-macos/AO1.app/Contents/Resources/AO1.DDB": 0o644,
+	}, got)
+}
+
+// And the folder it unpacks into is a name, not a path out of the directory
+// somebody ran tar in.
+func TestATarballWillNotEscapeItsFolder(t *testing.T) {
+	_, err := NewRelease(File{Name: "AO1.DDB", Body: []byte("x")}).AsTarGz("../loose")
+	require.ErrorContains(t, err, "the folder the archive unpacks into")
 }
 
 // A release of one can be written as one file. A release of several cannot, and

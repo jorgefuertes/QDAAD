@@ -83,6 +83,15 @@ func main() {
 				Name:  "name",
 				Usage: "The name the machine shows while loading, and the name of the files on a disk.",
 			},
+			&cli.BoolFlag{
+				Name: "tar",
+				Usage: "Also write the release as a .tar.gz beside it, under a " +
+					"folder of its own. For the desktop releases, which are a " +
+					"folder of files rather than a container and so have nothing " +
+					"to hand somebody: a tar is the one format that carries the " +
+					"executable bit a macOS bundle needs to still open after a " +
+					"download. DAAD READY writes one too.",
+			},
 			&cli.IntFlag{
 				Name:  "lines",
 				Value: 0,
@@ -250,9 +259,50 @@ func run(_ context.Context, cmd *cli.Command) error {
 		return err
 	}
 
+	if cmd.Bool("tar") {
+		tarball, err := writeTar(out, format, release)
+		if err != nil {
+			return err
+		}
+
+		notes()(pack.NoticeSaid, "and as "+tarball)
+	}
+
 	report(format, parts[0], name, out, release, time.Since(started))
 
 	return nil
+}
+
+// writeTar puts the release beside itself as a gzipped tar.
+//
+// Only for the formats that are a folder: a tape or a disk image is already one
+// file somebody can send, and wrapping it would be wrapping a wrapper.
+//
+// The name follows DAAD READY's — <NAME>-macos.tar.gz — because that is what
+// the download is called on the other side, and the folder inside is the same
+// one the release was written to, so extracting it gives a directory rather
+// than a handful of loose files.
+//
+// The name is taken from the output directory rather than from --name, so that
+// what comes out of the archive is called what the person asked the release to
+// be called.
+func writeTar(out, format string, release *pack.Release) (string, error) {
+	if format != formatDir && !isDesktop(format) {
+		return "", fmt.Errorf(
+			"--tar is for the releases that are a folder, and a %s is one file already",
+			format)
+	}
+
+	folder := filepath.Base(out) + "-" + format
+
+	body, err := release.AsTarGz(folder)
+	if err != nil {
+		return "", err
+	}
+
+	at := filepath.Join(filepath.Dir(out), folder+".tar.gz")
+
+	return at, os.WriteFile(at, body, 0o644)
 }
 
 // report is the table printed after a release is written, in the shape qundaad
@@ -326,6 +376,7 @@ func assemble(
 	opts := pack.Options{
 		Language: b.Language, Name: name,
 		Charset: b.Charset, Images: b.Images, Palettes: b.Palettes, Loading: b.Loading,
+		Sounds:    b.Sounds,
 		XMessages: b.XMessages, Lines: lines, Generic: generic, Memory: memory,
 		LoadingPalette: loadingPalette,
 		Boot:           boot,

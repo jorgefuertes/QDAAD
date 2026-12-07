@@ -1,6 +1,9 @@
 package pack
 
 import (
+	"archive/tar"
+	"bytes"
+	"compress/gzip"
 	"fmt"
 	"os"
 	"path"
@@ -104,6 +107,74 @@ func (r *Release) AsTZX() (*Release, error) {
 		Body: body,
 		Note: r.files[0].Note + ", as a TZX",
 	}), nil
+}
+
+// AsTarGz packs the whole release into one gzipped tar, under a folder of the
+// given name.
+//
+// It is for the releases that are a folder of files rather than a container —
+// the three desktop ones — because a folder is not a thing you can hand
+// somebody. DAAD READY writes one too, from PHP's PharData, and for the same
+// reason: it is what goes up for download.
+//
+// Everything is in a folder of its own inside the archive, which the kit's
+// macOS one is not. Extracting that one spills a bundle, a script and a readme
+// into whatever directory you were in; this one gives you a directory.
+//
+// The mode is the release's own: the files that asked to be executable are, and
+// that is the whole point of doing it here rather than with the host's tar.
+// This is the only format that carries a permission at all, and it is the
+// format a macOS bundle has to arrive in to still be startable.
+//
+// The timestamp is media.Epoch, not the clock, for the reason that constant
+// gives: a release that is not the same twice cannot be compared with anything.
+func (r *Release) AsTarGz(folder string) ([]byte, error) {
+	if err := validName(folder); err != nil {
+		return nil, fmt.Errorf("%w: it is the folder the archive unpacks into", err)
+	}
+
+	var out bytes.Buffer
+
+	zipped := gzip.NewWriter(&out)
+	archive := tar.NewWriter(zipped)
+
+	// The folder first, so that an extractor that honours entries in order
+	// makes it before it writes into it.
+	if err := archive.WriteHeader(&tar.Header{
+		Name: folder + "/", Typeflag: tar.TypeDir, Mode: 0o755, ModTime: media.Epoch,
+	}); err != nil {
+		return nil, err
+	}
+
+	for _, f := range r.files {
+		mode := int64(0o644)
+		if f.Exec {
+			mode = 0o755
+		}
+
+		if err := archive.WriteHeader(&tar.Header{
+			Name:    folder + "/" + f.Name,
+			Mode:    mode,
+			Size:    int64(len(f.Body)),
+			ModTime: media.Epoch,
+		}); err != nil {
+			return nil, err
+		}
+
+		if _, err := archive.Write(f.Body); err != nil {
+			return nil, err
+		}
+	}
+
+	if err := archive.Close(); err != nil {
+		return nil, err
+	}
+
+	if err := zipped.Close(); err != nil {
+		return nil, err
+	}
+
+	return out.Bytes(), nil
 }
 
 // Files is what the release holds, in order.
