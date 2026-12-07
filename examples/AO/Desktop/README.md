@@ -12,9 +12,7 @@ or, without make:
 
 ```sh
 qdaad compile -i part1/game.sce -o tmp/build-part1 -f build -m pc -s vga256 -v 3 --part 1
-qpack -f win   -o dist/win/AO1   --name AO1 tmp/build-part1
-qpack -f macos -o dist/macos/AO1 --name AO1 tmp/build-part1
-qpack -f linux -o dist/linux/AO1 --name AO1 tmp/build-part1
+qpack -f win,macos,linux -o dist/AO1 --name AO1 tmp/build-part1
 ```
 
 ADP is a separate project, by José Luis Cebrián at
@@ -29,20 +27,20 @@ On Linux it is an **AppDir**, which is what an AppImage is built from, so there
 are two ways:
 
 ```sh
-sh dist/linux/AO1/RUN_ON_LINUX.sh                # play it as it is
-sh dist/linux/AO1/BUILD_APPIMAGE_ON_LINUX.sh     # make it one file
+sh dist/AO1-linux/RUN_ON_LINUX.sh                # play it as it is
+sh dist/AO1-linux/BUILD_APPIMAGE_ON_LINUX.sh     # make it one file
 ```
 
 The first runs `AppDir/AppRun`, which works out where it is and starts the
 player in `usr/share/daad-ready/game`. The second needs `appimagetool` beside
 it or on the PATH, and says so when it finds neither.
 
-On Windows, `AO1.EXE` in `dist\win\AO1`.
+On Windows, `AO1.EXE` in `dist\AO1-win`.
 
 On macOS, **run the script first**:
 
 ```sh
-cd dist/macos/AO1 && bash OPEN_ON_MAC.command
+cd dist/AO1-macos && bash OPEN_ON_MAC.command
 ```
 
 It clears the quarantine flag, puts the executable bit back and opens the
@@ -132,10 +130,16 @@ differs.
 ## Handing one over
 
 ```sh
-qpack -f macos --tar -o dist/macos/AO1 --name AO1 tmp/build-part1
+qpack -f win,macos,linux --tar -o dist/AO1 --name AO1 tmp/build-part1
 ```
 
-`--tar` writes `AO1-macos.tar.gz` beside the release, under a folder of its own
+One invocation writes all three, and that is not only shorter: **they carry the
+same archive**, byte for byte, so asked for together the pictures go through the
+ZX0 coder once instead of three times. It is most of what this tree costs — the
+two parts took 23 minutes of a CI run the other way and take under two now.
+With a list, `--output` takes the format as a suffix.
+
+`--tar` writes `AO1-macos.tar.gz` and its two siblings beside the releases, under a folder of its own
 so that unpacking gives a directory rather than a handful of loose files. It is
 the one format here that carries a **permission**, which is why it matters on
 macOS: a bundle whose `Contents/MacOS/ADP` arrives without its executable bit

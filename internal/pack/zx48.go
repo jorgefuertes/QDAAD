@@ -184,6 +184,21 @@ type Options struct {
 	// appear: it is a program that stops at a red bar or walks off into low
 	// memory.
 	Classic bool
+	// Archive is the illustrations already built, for a caller writing more
+	// than one release out of one build. Empty, which is the usual case, means
+	// build it.
+	//
+	// It exists because the three desktop releases carry **the same archive**,
+	// byte for byte: a Windows, a macOS and a Linux release of one part differ
+	// in the player and the folder and in nothing else. Building each one on
+	// its own ran the pictures through ZX0 three times over, which is where
+	// nearly all of the time went — the example's two parts took 23 minutes of
+	// a CI run that way.
+	//
+	// It is a cache and it behaves like one: nothing checks that it matches the
+	// Images and Sounds beside it, so it is for one invocation and not for
+	// keeping. See DesktopArchive.
+	Archive []byte
 	// Note is told anything the person packaging should know. See Notes.
 	Note Notes
 	// Progress is told what is being worked on while it is. See Progress.

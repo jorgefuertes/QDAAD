@@ -18,6 +18,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -72,7 +73,11 @@ func main() {
 					formatWindows + ", " + formatMacOS + " or " + formatLinux +
 					" for a PC build around ADP, which runs here, or " + formatQRun +
 					" for a container our own interpreter reads without guessing " +
-					"at anything.",
+					"at anything. Several, separated by commas, write several " +
+					"releases out of one build — and the three desktop ones " +
+					"then share the archive they all carry instead of " +
+					"compressing it three times. With more than one, --output " +
+					"takes the format as a suffix.",
 			},
 			&cli.StringFlag{
 				Name:    "output",
@@ -237,40 +242,121 @@ func run(_ context.Context, cmd *cli.Command) error {
 		}
 	}
 
-	format := cmd.String("format")
+	formats, err := wanted(cmd.String("format"))
+	if err != nil {
+		return err
+	}
 
 	console.Sayln(console.LevelInfo, "Packaging ", console.PathStyle.Render(dirs[0]),
 		" for a ", console.BoldStyle.Render(parts[0].Machine.Model(parts[0].Subtarget)),
-		console.MutedStyle.Render(" as a "+format))
+		console.MutedStyle.Render(" as "+strings.Join(formats, ", ")))
 
 	// Timed here rather than inside: what a person waits for is the packaging,
 	// and nearly all of it is one picture after another going through ZX0.
 	started := time.Now()
 
-	release, err := assemble(format, parts[0], name,
-		cmd.Int("lines"), cmd.Int("generic"), cmd.Int("ram"), loadingPalette,
-		cmd.Bool("boot"), cmd.Bool("compress"), cmd.Bool("classic"))
-	if err != nil {
-		return err
+	// Which is the whole reason the archive is built here when more than one
+	// desktop release is asked for: those three carry the same one, byte for
+	// byte, and building it once rather than three times is most of what a
+	// desktop tree costs. See pack.DesktopArchive.
+	var shared []byte
+
+	if desktopCount(formats) > 1 {
+		if shared, err = pack.DesktopArchive(pack.Options{
+			Images: parts[0].Images, Sounds: parts[0].Sounds,
+			Lines: cmd.Int("lines"), Progress: progress(),
+		}); err != nil {
+			return err
+		}
 	}
 
-	out, err := write(format, cmd.String("output"), dirs[0], release)
-	if err != nil {
-		return err
-	}
-
-	if cmd.Bool("tar") {
-		tarball, err := writeTar(out, format, release)
+	for _, format := range formats {
+		release, err := assemble(format, parts[0], name,
+			cmd.Int("lines"), cmd.Int("generic"), cmd.Int("ram"), loadingPalette,
+			cmd.Bool("boot"), cmd.Bool("compress"), cmd.Bool("classic"), shared)
 		if err != nil {
 			return err
 		}
 
-		notes()(pack.NoticeSaid, "and as "+tarball)
+		// With one format the output is where it was asked for. With several
+		// it cannot be, so each takes its format as a suffix — the shape the
+		// tarball already uses.
+		at := cmd.String("output")
+		if len(formats) > 1 && at != "" {
+			at += "-" + format
+		}
+
+		out, err := write(format, at, dirs[0], release)
+		if err != nil {
+			return err
+		}
+
+		if cmd.Bool("tar") {
+			tarball, err := writeTar(out, format, release)
+			if err != nil {
+				return err
+			}
+
+			notes()(pack.NoticeSaid, "and as "+tarball)
+		}
+
+		report(format, parts[0], name, out, release, time.Since(started))
 	}
 
-	report(format, parts[0], name, out, release, time.Since(started))
+	return nil
+}
+
+// wanted is the formats asked for, which may be a list.
+//
+// A list is for the releases that share their work: the three desktop ones
+// carry the same archive and building them in one go runs the pictures through
+// ZX0 once instead of three times. Nothing stops any other combination; it just
+// saves nothing.
+func wanted(asked string) ([]string, error) {
+	var out []string
+
+	for _, name := range strings.Split(asked, ",") {
+		name = strings.TrimSpace(name)
+		if name == "" {
+			continue
+		}
+
+		if slices.Contains(out, name) {
+			return nil, fmt.Errorf("%q is asked for twice", name)
+		}
+
+		out = append(out, name)
+	}
+
+	if len(out) == 0 {
+		return nil, fmt.Errorf("--format is empty: it names what to write")
+	}
+
+	return out, nil
+}
+
+// archiveFor hands the shared archive to the formats it belongs to and to no
+// others: it is the desktop one, and a tape or an Atari disk carries a
+// different archive entirely.
+func archiveFor(format string, archive []byte) []byte {
+	if isDesktop(format) {
+		return archive
+	}
 
 	return nil
+}
+
+// desktopCount is how many of the formats are the ones that share an archive.
+func desktopCount(formats []string) int {
+	n := 0
+
+	for _, format := range formats {
+		if isDesktop(format) {
+			n++
+		}
+	}
+
+	return n
 }
 
 // writeTar puts the release beside itself as a gzipped tar.
@@ -351,7 +437,7 @@ func report(
 // one knowing about it.
 func assemble(
 	format string, b build.Build, name string, lines, generic, memory int, loadingPalette []byte,
-	boot, compress, classic bool,
+	boot, compress, classic bool, archive []byte,
 ) (*pack.Release, error) {
 	// A flag the machine does not read is worth an error and not a shrug. This
 	// one asks for something visible — smaller pictures, under different names
@@ -376,7 +462,10 @@ func assemble(
 	opts := pack.Options{
 		Language: b.Language, Name: name,
 		Charset: b.Charset, Images: b.Images, Palettes: b.Palettes, Loading: b.Loading,
-		Sounds:    b.Sounds,
+		Sounds: b.Sounds,
+		// Only the desktop formats share one, and handing it to anything else
+		// would be handing it an archive built for another machine.
+		Archive:   archiveFor(format, archive),
 		XMessages: b.XMessages, Lines: lines, Generic: generic, Memory: memory,
 		LoadingPalette: loadingPalette,
 		Boot:           boot,

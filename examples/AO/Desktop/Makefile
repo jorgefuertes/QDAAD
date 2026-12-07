@@ -37,18 +37,23 @@ SOURCES := .
 # to their own last drawn row, so it costs no more than cropping would. See
 # desktopTrim in internal/pack.
 #
-# The three systems. Windows and Linux are a folder with the player in it;
-# macOS is an application bundle, because that is what the player wants — it
-# starts in Contents/Resources and looks for the game there.
-SYSTEMS := win macos linux
+# The three systems, in one invocation per part rather than three.
+#
+# They carry the same archive of illustrations — a Windows, a macOS and a Linux
+# release of one part differ in the player and the folder and in nothing else —
+# so qpack builds it once and hands it to all three. Asked for one at a time it
+# ran the pictures through ZX0 three times over, which was most of what this
+# tree cost: the two parts took 23 minutes of a CI run that way.
+#
+# With a list, --output takes the format as a suffix, so these come out as
+# dist/AO1-win, dist/AO1-macos and dist/AO1-linux.
+SYSTEMS := win,macos,linux
 
 dist: build
 	@mkdir -p dist
-	@for system in $(SYSTEMS); do \
-		for part in 1 2; do \
-			$(QPACK) -f $$system -o dist/$$system/AO$$part --name AO$$part \
-				tmp/build-part$$part || exit 1; \
-		done; \
+	@for part in 1 2; do \
+		$(QPACK) -f $(SYSTEMS) -o dist/AO$$part --name AO$$part \
+			tmp/build-part$$part || exit 1; \
 	done
 
 build:

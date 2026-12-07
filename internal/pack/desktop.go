@@ -206,6 +206,23 @@ func MacOSRelease(database []byte, opts Options) (*Release, error) {
 	return release, nil
 }
 
+// DesktopArchive is the illustrations and samples of a desktop release.
+//
+// It is exported for one reason: the three desktop releases of a part carry the
+// same archive, so a caller writing all three can build it once and hand it
+// back through Options.Archive. That is the whole of the optimisation and it is
+// worth about two thirds of what a desktop tree costs to build.
+//
+// Called with an Archive already set, it is what was given — which is what makes
+// the sharing work and what makes it a cache rather than a guarantee.
+func DesktopArchive(opts Options) ([]byte, error) {
+	if len(opts.Archive) > 0 {
+		return opts.Archive, nil
+	}
+
+	return desktopDAT5Archive(opts.Images, opts.Sounds, opts.Lines, opts.Progress)
+}
+
 // desktopPlayer is the binary, whichever of the three it is.
 //
 // The language is named and does not matter: ADP reads its system messages out
@@ -246,7 +263,7 @@ func desktopGame(
 
 	// The archive, which a release carries whether it has illustrations or not:
 	// an empty one is still a file the player opens before it will start.
-	archive, err := desktopDAT5Archive(opts.Images, opts.Sounds, opts.Lines, opts.Progress)
+	archive, err := DesktopArchive(opts)
 	if err != nil {
 		return err
 	}
