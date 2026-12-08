@@ -68,8 +68,43 @@ jobs:
 
   # The adventures: played, and then built into the tapes and disks a machine
   # would load.
+  #
+  # Three runners and not one, because the work is already as parallel as it
+  # goes inside one. Building the ten trees is 1345 seconds of processor in 248
+  # of wall clock on a ten-core machine — five and a half cores busy, against
+  # the ceiling of six that compressPictures sets — so on a four-core runner
+  # the four are full and there is no idle core for -j to fill. The only way
+  # down is more machines, and a job is a machine.
+  #
+  # The groups are balanced by measurement, not by machine family, each timed
+  # as the job runs it:
+  #
+  #	desktop       Desktop                            113s
+  #	sixteen-bit   Atari ST, Amiga                     96s
+  #	eight-bit     Next and the six eight-bit trees     49s
+  #
+  # Desktop is alone because it is 113 of those 258 seconds by itself: three
+  # releases of two parts, and the one target here with 256 colours to encode.
+  # So the wall clock becomes its 113 rather than the sum, and the step that
+  # took eleven minutes should take about five. Going below that means
+  # splitting Desktop's two parts, which its own Makefile has no switch for.
   play:
     runs-on: ubuntu-24.04
+    strategy:
+      # Every group reports on its own. One group failing says which machines
+      # broke, and cancelling the others would throw that away.
+      fail-fast: false
+      matrix:
+        include:
+          - group: desktop
+            trees: examples/AO/Desktop
+          - group: sixteen-bit
+            trees: examples/AO/Atari/ST examples/AO/Amiga
+          - group: eight-bit
+            trees: >-
+              examples/AO/ZXSpectrum/Next examples/AO/ZXSpectrum/48
+              examples/AO/ZXSpectrum/+3 examples/AO/ZXSpectrum/+3_Extended
+              examples/AO/Amstrad/CPC examples/AO/Amstrad/PCW examples/AO/PC
     steps:
       - uses: actions/checkout@v7
 
@@ -80,15 +115,22 @@ jobs:
 
       # Five scripts: both parts of La Aventura Original in two trees, and the
       # xmessages, which are the one thing no edition of 1989 exercises.
+      #
+      # It rides with the eight-bit group because that is the group holding the
+      # trees it plays — the scripts are the Spectrum's — and because that is
+      # the shortest of the three, so the minute it costs is a minute nobody
+      # waits for.
       - run: make qtest
+        if: matrix.group == 'eight-bit'
 
       # And the real output. This is the step that would catch a packager that
       # still passes its own tests and writes a tape nothing loads.
       #
-      # It walks the ten trees and runs each one's own `make dist`, which is
-      # where the building lives: every medium of every machine the port has,
-      # into each tree's dist/.
-      - run: make example-ao
+      # AO_TREES is the list the target walks, overridden here to this group's
+      # share of it. Each tree runs its own `make dist`, which is where the
+      # building lives: every medium of every machine the port has, into each
+      # tree's dist/.
+      - run: make example-ao AO_TREES="${{ matrix.trees }}"
 
       # Kept, so that any commit can be fetched and loaded in an emulator
       # without building it first. Every medium, not just the Spectrum's three:
@@ -98,8 +140,12 @@ jobs:
       # And the three desktop releases, which are the ones needing no emulator
       # at all — and the bulk of this upload, since each carries a copy of ADP:
       # 2,3 MB for macOS and 762 KB for Windows, per part.
+      #
+      # One per group, named after it. Three downloads where there was one, and
+      # the name says which machines are inside: a job that cannot see the
+      # other groups' files cannot upload them.
       - uses: actions/upload-artifact@v7
         with:
-          name: aventura-original
+          name: aventura-original-${{ matrix.group }}
           path: examples/AO/**/dist/
           if-no-files-found: error
