@@ -1,5 +1,27 @@
 version: "2"
 
+# revive carries one rule and only one: unused-parameter, which is the
+# unusedparams gopls draws in the editor and which no linter of the default set
+# checks. Without it a parameter can stop being read and nothing says so —
+# entryValue in cmd/qundaad carried a *ddbfile.Reader nobody looked at, and
+# loopOrPop in internal/vm a slice and a result the one caller ignored.
+#
+# The rule takes a parameter named _, which is what the tree already wrote for
+# the context of a urfave/cli action and for the unread half of a condact row.
+linters:
+  enable:
+    - revive
+    - unparam
+  settings:
+    revive:
+      rules:
+        - name: unused-parameter
+
+# Three the same is the default, and three is what it showed of the twenty-one
+# there were: the other eighteen read as fixed because they never appeared.
+issues:
+  max-same-issues: 0
+
 formatters:
   enable:
     - gofumpt
