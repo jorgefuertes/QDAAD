@@ -411,13 +411,13 @@ func (v cpcVectors) readDrawing(data []byte, number, from, to, count int) (cpcDr
 			return cpcDrawing{}, false
 		}
 
-		name, args, note, ok := decodeCPCOrder(data, o, count)
+		name, args, ok := decodeCPCOrder(data, o, count)
 		if !ok {
 			return cpcDrawing{}, false
 		}
 
 		d.orders = append(d.orders,
-			order{at: o, code: code, size: size, name: name, args: args, note: note})
+			order{at: o, code: code, size: size, name: name, args: args})
 
 		o += size
 
@@ -437,7 +437,11 @@ func (v cpcVectors) readDrawing(data []byte, number, from, to, count int) (cpcDr
 //
 // It fails on an operand that cannot be right, which is what tells a drawing
 // from a stretch of bytes that happens to decode.
-func decodeCPCOrder(data []byte, at, count int) (name string, args []int, note string, ok bool) {
+//
+// Unlike the Spectrum's it writes no note: the trace modes the eight-bit
+// mnemonics cannot carry are operands of PEN and FILL here, so every order
+// says the whole of itself.
+func decodeCPCOrder(data []byte, at, count int) (name string, args []int, ok bool) {
 	code := data[at]
 
 	switch int(code>>1) & 7 {
@@ -447,7 +451,7 @@ func decodeCPCOrder(data []byte, at, count int) (name string, args []int, note s
 		// the four pens of mode 1 — so the pen is bit 7 and bit 0, in that
 		// order, and nothing else of the byte reaches it.
 		if code&cpcBitTrace != 0 {
-			return "RET", nil, "", true
+			return "RET", nil, true
 		}
 
 		pen := 0
@@ -459,49 +463,49 @@ func decodeCPCOrder(data []byte, at, count int) (name string, args []int, note s
 			pen |= 2
 		}
 
-		return "PEN", []int{pen}, "", true
+		return "PEN", []int{pen}, true
 
 	case cpcOpChar:
 		x, y := cpcAbsolute(data, at, code)
 		if y >= cpcDrawRows {
-			return "", nil, "", false
+			return "", nil, false
 		}
 
-		return "CHAR", []int{int(data[at+3]), x, y}, "", true
+		return "CHAR", []int{int(data[at+3]), x, y}, true
 
 	case cpcOpCall:
 		n := int(data[at+1])
 		if n >= count {
-			return "", nil, "", false
+			return "", nil, false
 		}
 
-		return "CALL", []int{n, cpcScaleOf(code), cpcMirrorOf(code)}, "", true
+		return "CALL", []int{n, cpcScaleOf(code), cpcMirrorOf(code)}, true
 
 	case cpcOpPlot:
 		x, y := cpcAbsolute(data, at, code)
 		if y >= cpcDrawRows {
-			return "", nil, "", false
+			return "", nil, false
 		}
 
 		if code&cpcBitTrace != 0 {
-			return "PLOT", []int{x, y}, "", true
+			return "PLOT", []int{x, y}, true
 		}
 
-		return "MOVE", []int{x, y}, "", true
+		return "MOVE", []int{x, y}, true
 
 	case cpcOpLine:
 		dx, dy := cpcRelative(data, at, code)
 
 		if code&cpcBitTrace != 0 {
-			return "LINE", []int{dx, dy}, "", true
+			return "LINE", []int{dx, dy}, true
 		}
 
-		return "STEP", []int{dx, dy}, "", true
+		return "STEP", []int{dx, dy}, true
 
 	case cpcOpFill:
 		dx, dy := cpcRelative(data, at, code)
 
-		return "FILL", []int{dx, dy}, "", true
+		return "FILL", []int{dx, dy}, true
 
 	case cpcOpFillPattern:
 		dx, dy := cpcRelative(data, at, code)
@@ -518,7 +522,7 @@ func decodeCPCOrder(data []byte, at, count int) (name string, args []int, note s
 			ground |= 2
 		}
 
-		return "FILL", []int{dx, dy, int(data[at+3]), ground}, "", true
+		return "FILL", []int{dx, dy, int(data[at+3]), ground}, true
 
 	default:
 		// A rectangle flooded straight into video memory: SCR FLOOD BOX takes
@@ -526,7 +530,7 @@ func decodeCPCOrder(data []byte, at, count int) (name string, args []int, note s
 		// address and not a coordinate.
 		return "BOX", []int{
 			int(data[at+1]) | int(data[at+2])<<8, int(data[at+3]), int(data[at+4]),
-		}, "", true
+		}, true
 	}
 }
 

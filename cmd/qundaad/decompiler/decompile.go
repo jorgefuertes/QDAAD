@@ -910,7 +910,7 @@ func entryVerb(r *ddbfile.Reader, value byte, null string) string {
 		}
 	}
 
-	return entryValue(r, value, null)
+	return entryValue(value, null)
 }
 
 func entryNoun(r *ddbfile.Reader, value byte, null string) string {
@@ -918,7 +918,7 @@ func entryNoun(r *ddbfile.Reader, value byte, null string) string {
 		return word
 	}
 
-	return entryValue(r, value, null)
+	return entryValue(value, null)
 }
 
 // entryValue is the last resort: the number itself.
@@ -927,7 +927,7 @@ func entryNoun(r *ddbfile.Reader, value byte, null string) string {
 // word of the kind the slot wants. Across the five adventures it always does,
 // so this never fires; it is here so that a database where it does not still
 // decompiles into something that says what the entry matches on.
-func entryValue(r *ddbfile.Reader, value byte, null string) string {
+func entryValue(value byte, null string) string {
 	if value == ddbfile.NoWord {
 		return null
 	}

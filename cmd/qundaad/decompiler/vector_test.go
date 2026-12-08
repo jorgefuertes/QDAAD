@@ -67,7 +67,7 @@ func TestTheShortDrawIsTwoBytesWhereTheDialectHasIt(t *testing.T) {
 	require.Equal(t, 2, orderLength(0x21, short))
 	require.Equal(t, 3, orderLength(0x01, short), "without bit 5 it is still three")
 
-	text, _, ok := orderText([]byte{0x21, 0x74}, 0, 64, short)
+	text, _, ok := orderText([]byte{0x21, 0x74}, short)
 	require.True(t, ok)
 	require.Equal(t, "LINE 7,4", text, "the high nibble is x and the low one y")
 }
@@ -98,7 +98,7 @@ func TestOrdersAreWrittenAsTheyLie(t *testing.T) {
 		{name: "RET", code: []byte{0x07}, want: "RET"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			text, note, ok := orderText(tc.code, 0, 64, laOriginal)
+			text, note, ok := orderText(tc.code, laOriginal)
 			require.True(t, ok)
 			require.Equal(t, tc.want, text)
 			require.Equal(t, tc.note, note)
@@ -109,17 +109,17 @@ func TestOrdersAreWrittenAsTheyLie(t *testing.T) {
 // These are what tell a drawing from a stretch of bytes that happens to decode.
 func TestAnImpossibleCoordinateIsNotADrawing(t *testing.T) {
 	t.Run("the canvas is 176 tall, so no PLOT names a row above it", func(t *testing.T) {
-		_, _, ok := orderText([]byte{0x00, 0x37, canvasHeight}, 0, 64, laOriginal)
+		_, _, ok := orderText([]byte{0x00, 0x37, canvasHeight}, laOriginal)
 		require.False(t, ok)
 	})
 
 	t.Run("a call cannot name a drawing the table does not hold", func(t *testing.T) {
-		_, _, ok := orderText([]byte{0x03, 0x40}, 0, 64, laOriginal)
+		_, _, ok := orderText([]byte{0x03, 0x40}, laOriginal)
 		require.False(t, ok)
 	})
 
 	t.Run("a UDG cannot be stamped off the screen", func(t *testing.T) {
-		_, _, ok := orderText([]byte{0x04, 0xC4, charColumns, 0x07}, 0, 64, laOriginal)
+		_, _, ok := orderText([]byte{0x04, 0xC4, charColumns, 0x07}, laOriginal)
 		require.False(t, ok)
 	})
 }

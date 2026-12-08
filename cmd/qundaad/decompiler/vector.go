@@ -535,9 +535,16 @@ func orderLength(code byte, d dialect) int {
 var traceModes = [...]string{"", "over", "inverse", "over inverse"}
 
 // orderText writes one order as the line it becomes, and whatever the mnemonic
-// cannot carry as a note.
-func orderText(data []byte, at, count int, d dialect) (text, note string, ok bool) {
-	name, args, note, ok := decodeOrder(data, at, count, d)
+// cannot carry as a note. The order is the one at the front of data.
+//
+// Only the tests come through here — the decompiler writes whole drawings and
+// never a single order — which is why the count of drawings is fixed: it is
+// the ceiling a CALL is checked against, and there is no test about a CALL
+// that points past the end of a database.
+func orderText(data []byte, d dialect) (text, note string, ok bool) {
+	const drawings = 64
+
+	name, args, note, ok := decodeOrder(data, 0, drawings, d)
 	if !ok {
 		return "", "", false
 	}
