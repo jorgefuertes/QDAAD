@@ -76,7 +76,7 @@ func (m *Machine) findEntry(entries []ddbfile.Entry) {
 		f.condact = 0
 
 		if f.entry >= len(entries) {
-			m.loopOrPop(entries)
+			m.loopOrPop()
 
 			return
 		}
@@ -109,17 +109,12 @@ func (m *Machine) matches(e ddbfile.Entry) bool {
 
 // loopOrPop is what happens at the end of a process's entries: either a DOALL
 // goes round again, or the process returns.
-//
-// It reports whether the process returned, which the caller needs because the
-// two outcomes leave the stack in different shapes.
-func (m *Machine) loopOrPop(entries []ddbfile.Entry) bool {
+func (m *Machine) loopOrPop() {
 	f := m.top()
 
 	if f.doallCondact >= 0 && m.doallNext() {
-		return false
+		return
 	}
 
 	m.pop()
-
-	return true
 }

@@ -235,7 +235,7 @@ var condacts = map[byte]func(*Machine, []byte){
 	// the decompiler's version 3 conversion writes the 1 — see parseOperand in
 	// cmd/qundaad/decompiler.
 	73:  func(m *Machine, a []byte) { m.need(m.parse(arg(a, 0))) }, // PARSE
-	92:  func(m *Machine, _ []byte) {},                             // NEWTEXT: nothing to flush here
+	92:  func(_ *Machine, _ []byte) {},                             // NEWTEXT: nothing to flush here
 	127: func(m *Machine, _ []byte) { m.resetObjects(); m.did() },  // RESET
 
 	58:  func(m *Machine, a []byte) { m.need(m.hasBit(a[0])) },  // HASAT
