@@ -403,7 +403,7 @@ func (r *Runner) pump(where moment, clock time.Duration) outcome {
 			r.next()
 
 		case opExpectNot:
-			if _, end := indexFold(r.said, s.text); end >= 0 {
+			if end := matchEnd(r.said, s.text); end >= 0 {
 				r.fail(s, "it said that, and this is the line saying it should not have")
 
 				return outOver
@@ -574,7 +574,7 @@ func pause(d time.Duration) {
 // hear looks for what an EXPECT wants and swallows everything up to the end of
 // it, so that the next EXPECT can only match later text.
 func (r *Runner) hear(text string) bool {
-	_, end := indexFold(r.said, text)
+	end := matchEnd(r.said, text)
 	if end < 0 {
 		return false
 	}

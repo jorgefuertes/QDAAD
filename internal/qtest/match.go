@@ -22,24 +22,23 @@ import (
 // writing a test knows which middle. Writing one space and meaning "some space
 // here" is the reading that keeps the test about the words.
 
-// indexFold finds text in said, and gives the byte it starts at and the byte
-// just past its end, which is what the buffer is consumed up to. Both are -1
-// when it is not there.
-func indexFold(said, text string) (start, end int) {
+// matchEnd finds text in said and gives the byte just past its end, which is
+// what the buffer is consumed up to. It is -1 when the text is not there.
+func matchEnd(said, text string) int {
 	text = strings.TrimSpace(text)
 	if text == "" {
-		return 0, 0
+		return 0
 	}
 
 	// range over a string stops at every rune start, which is where a match
 	// may begin and nowhere else.
 	for at := range said {
 		if n := matchAt(said[at:], text); n >= 0 {
-			return at, at + n
+			return at + n
 		}
 	}
 
-	return -1, -1
+	return -1
 }
 
 // matchAt says how many bytes of said the text takes up at the front of it, or

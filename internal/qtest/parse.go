@@ -186,7 +186,7 @@ func (p *parser) order(word, rest string, at Place, source string, stack []strin
 		p.script.Game, p.gamed = beside(at.File, path), true
 
 	case "SEED":
-		seed, err := number(rest, 0, 0x7FFFFFFF)
+		seed, err := number(rest, 0x7FFFFFFF)
 		if err != nil {
 			return fmt.Errorf("%s: SEED: %w", at, err)
 		}
@@ -198,7 +198,7 @@ func (p *parser) order(word, rest string, at Place, source string, stack []strin
 		p.script.Seed, p.script.HasSeed = int64(seed), true
 
 	case "TIMEOUT":
-		seconds, err := number(rest, 0, 0xFFFF)
+		seconds, err := number(rest, 0xFFFF)
 		if err != nil {
 			return fmt.Errorf("%s: TIMEOUT: %w", at, err)
 		}
@@ -274,7 +274,7 @@ func (p *parser) order(word, rest string, at Place, source string, stack []strin
 		p.add(step{op: opInput, at: at, source: source, text: text})
 
 	case "WAIT":
-		secs, err := number(rest, 0, 0xFFFF)
+		secs, err := number(rest, 0xFFFF)
 		if err != nil {
 			return fmt.Errorf("%s: WAIT: %w", at, err)
 		}
@@ -343,7 +343,7 @@ func (p *parser) expect(rest string, at Place, source string) error {
 
 	switch {
 	case tail != "":
-		secs, err = number(strings.TrimPrefix(tail, ","), 0, 0xFFFF)
+		secs, err = number(strings.TrimPrefix(tail, ","), 0xFFFF)
 		if err != nil {
 			return fmt.Errorf("%s: EXPECT: %w", at, err)
 		}
@@ -380,7 +380,7 @@ func (p *parser) debug(rest string, at Place, source string) error {
 
 	switch strings.ToUpper(what) {
 	case "FLAG":
-		num, err := number(more, 0, 0xFF)
+		num, err := number(more, 0xFF)
 		if err != nil {
 			return fmt.Errorf("%s: DEBUG FLAG: %w", at, err)
 		}
@@ -447,7 +447,7 @@ func (p *parser) assert(rest string, at Place, source string) error {
 			return fmt.Errorf("%s: it is ASSERT FLAG <number> = <value>", at)
 		}
 
-		num, err := number(args[0], 0, 0xFF)
+		num, err := number(args[0], 0xFF)
 		if err != nil {
 			return fmt.Errorf("%s: ASSERT FLAG: %w", at, err)
 		}
@@ -457,7 +457,7 @@ func (p *parser) assert(rest string, at Place, source string) error {
 			return fmt.Errorf("%s: ASSERT FLAG: %w", at, err)
 		}
 
-		val, err := number(args[2], 0, 0xFF)
+		val, err := number(args[2], 0xFF)
 		if err != nil {
 			return fmt.Errorf("%s: ASSERT FLAG: %w", at, err)
 		}
@@ -479,7 +479,7 @@ func (p *parser) assert(rest string, at Place, source string) error {
 			top = 0xFFFF
 		}
 
-		val, err := number(args[1], 0, top)
+		val, err := number(args[1], top)
 		if err != nil {
 			return fmt.Errorf("%s: ASSERT %s: %w", at, what, err)
 		}
@@ -502,7 +502,7 @@ func (p *parser) assert(rest string, at Place, source string) error {
 			return fmt.Errorf("%s: it is ASSERT %s <object>", at, what)
 		}
 
-		num, err := number(args[0], 0, 0xFF)
+		num, err := number(args[0], 0xFF)
 		if err != nil {
 			return fmt.Errorf("%s: ASSERT %s: %w", at, what, err)
 		}
@@ -525,12 +525,12 @@ func (p *parser) assert(rest string, at Place, source string) error {
 			return fmt.Errorf("%s: it is ASSERT OBJECT <number> AT <location>", at)
 		}
 
-		num, err := number(args[0], 0, 0xFF)
+		num, err := number(args[0], 0xFF)
 		if err != nil {
 			return fmt.Errorf("%s: ASSERT OBJECT: %w", at, err)
 		}
 
-		val, err := number(args[2], 0, 0xFF)
+		val, err := number(args[2], 0xFF)
 		if err != nil {
 			return fmt.Errorf("%s: ASSERT OBJECT: %w", at, err)
 		}
@@ -660,10 +660,13 @@ func trailingNumber(text string) (shorter string, n int, ok bool) {
 }
 
 // number reads a whole number and says what is wrong with it if it is not one.
-func number(text string, low, high int) (int, error) {
+//
+// The floor is 0 and is not a parameter: everything a qtest counts is a flag, an
+// object, a seed or a number of seconds, and none of those goes below zero.
+func number(text string, high int) (int, error) {
 	text = strings.TrimSpace(text)
 	if text == "" {
-		return 0, fmt.Errorf("a number between %d and %d was wanted", low, high)
+		return 0, fmt.Errorf("a number between 0 and %d was wanted", high)
 	}
 
 	n, err := strconv.Atoi(text)
@@ -671,8 +674,8 @@ func number(text string, low, high int) (int, error) {
 		return 0, fmt.Errorf("%q is not a number", text)
 	}
 
-	if n < low || n > high {
-		return 0, fmt.Errorf("%d is outside %d to %d", n, low, high)
+	if n < 0 || n > high {
+		return 0, fmt.Errorf("%d is outside 0 to %d", n, high)
 	}
 
 	return n, nil
