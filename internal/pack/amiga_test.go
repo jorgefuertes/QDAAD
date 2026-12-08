@@ -96,7 +96,7 @@ func TestTheAmigaCharsetIsCHRAndNotCH0(t *testing.T) {
 // is the colour mode: three where the Atari writes six.
 func TestTheAmigaArchiveSaysWhichPlanesItHas(t *testing.T) {
 	pictures := map[int][]byte{
-		3: stFixture(t, stCanvasWidth, stCanvasHeight, 16, func(x, y int) int { return x / 20 }),
+		3: stFixture(t, stCanvasHeight, 16, func(x, _ int) int { return x / 20 }),
 	}
 
 	amiga, err := AmigaRelease(someDatabase(), Options{

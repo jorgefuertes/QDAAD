@@ -28,10 +28,13 @@ func withProcesses(t *testing.T, processes string) (*ddb.DDB, error) {
 
 // skipIn digs out the operand of the first SKIP of an entry, which is the whole
 // point of a label: what a database holds is the distance, never the name.
-func skipIn(t *testing.T, db *ddb.DDB, process ddb.ID, entry int) ddb.ID {
+//
+// Always process 0, because a label reaches no further than the process it is
+// written in and every one of these sources holds the one process.
+func skipIn(t *testing.T, db *ddb.DDB, entry int) ddb.ID {
 	t.Helper()
 
-	proc, found := db.Processes().Get(process)
+	proc, found := db.Processes().Get(0)
 	require.True(t, found)
 	require.Greater(t, len(proc.Entries), entry)
 
@@ -41,7 +44,7 @@ func skipIn(t *testing.T, db *ddb.DDB, process ddb.ID, entry int) ddb.ID {
 		}
 	}
 
-	t.Fatalf("entry %d of process %d has no SKIP", entry, process)
+	t.Fatalf("entry %d of process 0 has no SKIP", entry)
 
 	return 0
 }
@@ -106,7 +109,7 @@ $end
 		t.Run(tc.name, func(t *testing.T) {
 			db, err := withProcesses(t, tc.processes)
 			require.NoError(t, err)
-			require.Equal(t, tc.want, skipIn(t, db, 0, tc.entry))
+			require.Equal(t, tc.want, skipIn(t, db, tc.entry))
 		})
 	}
 }
@@ -128,8 +131,8 @@ $here
 /END`)
 	require.NoError(t, err)
 
-	require.Equal(t, ddb.ID(0), skipIn(t, forward, 0, 0))
-	require.Equal(t, ddb.ID(254), skipIn(t, backward, 0, 1))
+	require.Equal(t, ddb.ID(0), skipIn(t, forward, 0))
+	require.Equal(t, ddb.ID(254), skipIn(t, backward, 1))
 }
 
 func TestWhatALabelCannotDo(t *testing.T) {
@@ -215,7 +218,7 @@ func TestAJumpNoByteCouldHoldIsRefused(t *testing.T) {
 			strings.Repeat("> _     _       DONE\n", 127)+
 			"$far\n> _     LLAVE   DONE\n/END")
 		require.NoError(t, err)
-		require.Equal(t, ddb.ID(127), skipIn(t, db, 0, 0))
+		require.Equal(t, ddb.ID(127), skipIn(t, db, 0))
 	})
 }
 
@@ -230,5 +233,5 @@ $after
 	require.NoError(t, err)
 
 	// Two entries, so the label is entry 2 and the jump from entry 0 is 1.
-	require.Equal(t, ddb.ID(1), skipIn(t, db, 0, 0))
+	require.Equal(t, ddb.ID(1), skipIn(t, db, 0))
 }

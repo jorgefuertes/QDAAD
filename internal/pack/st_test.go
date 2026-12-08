@@ -170,8 +170,8 @@ func TestAnSTReleaseOwnsTheNamesItDoesNotWriteYet(t *testing.T) {
 // quiet. It was not always: before there was a loader, ADP could not show one
 // and the build had to say so.
 func TestTheCoverGoesInTwiceAndNothingIsLeftOut(t *testing.T) {
-	cover := stFixture(t, stCanvasWidth, stCanvasHeight, 16,
-		func(x, y int) int { return x / 20 })
+	cover := stFixture(t, stCanvasHeight, 16,
+		func(x, _ int) int { return x / 20 })
 
 	var said []string
 
@@ -202,8 +202,8 @@ func TestTheCoverGoesInTwiceAndNothingIsLeftOut(t *testing.T) {
 // nibbles turned round, the screen as the chip reads it, and the thirty-two
 // bytes of colour cycling that everybody writes as zeros.
 func TestTheCoverIsADegasScreen(t *testing.T) {
-	cover, err := stDegas(stFixture(t, stCanvasWidth, stCanvasHeight, 16,
-		func(x, y int) int { return x / 20 }))
+	cover, err := stDegas(stFixture(t, stCanvasHeight, 16,
+		func(x, _ int) int { return x / 20 }))
 	require.NoError(t, err)
 
 	require.Len(t, cover, 32066)
@@ -211,8 +211,8 @@ func TestTheCoverIsADegasScreen(t *testing.T) {
 	require.Equal(t, make([]byte, stDegasCycling), cover[32034:])
 
 	// The same palette the archive writes, in the same form.
-	palette, screen, err := stCanvas(stFixture(t, stCanvasWidth, stCanvasHeight, 16,
-		func(x, y int) int { return x / 20 }))
+	palette, screen, err := stCanvas(stFixture(t, stCanvasHeight, 16,
+		func(x, _ int) int { return x / 20 }))
 	require.NoError(t, err)
 
 	want := make([]byte, stDegasPalette)

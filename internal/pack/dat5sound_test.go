@@ -12,14 +12,19 @@ import (
 // ADP's own dmg over a real WAV. What these say is the shape of an entry, and
 // what is refused.
 
+// wavFixtureFrames is how long every fixture here is. One length does for all
+// of them: what these tests are about is the header, the rate and the depth,
+// and none of them is about the duration.
+const wavFixtureFrames = 400
+
 // wavFixture writes a mono PCM WAV by hand, so that a test says what is in the
 // sound it is about.
-func wavFixture(t *testing.T, hz, bits, channels, frames int) []byte {
+func wavFixture(t *testing.T, hz, bits, channels int) []byte {
 	t.Helper()
 
-	pcm := make([]byte, 0, frames*channels*bits/8)
+	pcm := make([]byte, 0, wavFixtureFrames*channels*bits/8)
 
-	for i := range frames {
+	for i := range wavFixtureFrames {
 		v := math.Sin(2 * math.Pi * float64(i) / 32)
 
 		for range channels {
@@ -55,9 +60,7 @@ func wavFixture(t *testing.T, hz, bits, channels, frames int) []byte {
 // rate and the depth: no palette, no geometry, and no compression — the PCM
 // goes in as it lay in the file.
 func TestASoundEntrySaysTheRateAndNothingElse(t *testing.T) {
-	const frames = 400
-
-	entry, err := dat5SoundEntry(wavFixture(t, 15000, 8, 1, frames))
+	entry, err := dat5SoundEntry(wavFixture(t, 15000, 8, 1))
 	require.NoError(t, err)
 
 	require.Equal(t, byte(dat5Sound), entry[0x08])
@@ -68,22 +71,22 @@ func TestASoundEntrySaysTheRateAndNothingElse(t *testing.T) {
 	require.Equal(t, make([]byte, 20), entry[0x0C:stDAT5Entry])
 
 	// And the data is the file's, untouched and uncompressed.
-	require.Len(t, entry[stDAT5Entry:], frames)
+	require.Len(t, entry[stDAT5Entry:], wavFixtureFrames)
 }
 
 // Sixteen bits is one bit of the flags and changes nothing else.
 func TestASixteenBitSampleSaysSo(t *testing.T) {
-	entry, err := dat5SoundEntry(wavFixture(t, 15000, 16, 1, 400))
+	entry, err := dat5SoundEntry(wavFixture(t, 15000, 16, 1))
 	require.NoError(t, err)
 
 	require.Equal(t, uint16(0x0011), binary.BigEndian.Uint16(entry[0x0A:]))
-	require.Len(t, entry[stDAT5Entry:], 800)
+	require.Len(t, entry[stDAT5Entry:], wavFixtureFrames*2)
 }
 
 // Stereo is refused rather than mixed down, which is the reference's answer
 // too: a sample quietly halved is a sound nobody asked for.
 func TestAStereoSampleIsRefused(t *testing.T) {
-	_, err := dat5SoundEntry(wavFixture(t, 15000, 8, 2, 400))
+	_, err := dat5SoundEntry(wavFixture(t, 15000, 8, 2))
 	require.ErrorContains(t, err, "a sample is mono")
 }
 
@@ -92,7 +95,7 @@ func TestAStereoSampleIsRefused(t *testing.T) {
 func TestASlotIsAPictureOrASoundAndNotBoth(t *testing.T) {
 	_, err := desktopDAT5Archive(
 		map[int][]byte{7: pcx(t, 16, 8, 1)},
-		map[int][]byte{7: wavFixture(t, 15000, 8, 1, 400)},
+		map[int][]byte{7: wavFixture(t, 15000, 8, 1)},
 		0, nil)
 	require.ErrorContains(t, err, "both a picture and a sound")
 }
@@ -102,7 +105,7 @@ func TestASlotIsAPictureOrASoundAndNotBoth(t *testing.T) {
 func TestSoundsAndPicturesShareTheTable(t *testing.T) {
 	archive, err := desktopDAT5Archive(
 		map[int][]byte{7: pcx(t, 16, 8, 1)},
-		map[int][]byte{100: wavFixture(t, 15000, 8, 1, 400)},
+		map[int][]byte{100: wavFixture(t, 15000, 8, 1)},
 		0, nil)
 	require.NoError(t, err)
 
@@ -119,13 +122,13 @@ func TestSoundsAndPicturesShareTheTable(t *testing.T) {
 // the data: the sound plays slow and the release says nothing otherwise.
 func TestASampleAtAnOddRateIsReported(t *testing.T) {
 	require.Contains(t,
-		dat5ResampledNote(100, wavFixture(t, 11025, 8, 1, 400)),
+		dat5ResampledNote(100, wavFixture(t, 11025, 8, 1)),
 		"recorded at 11025 Hz")
 
 	require.Contains(t,
-		dat5ResampledNote(100, wavFixture(t, 11025, 8, 1, 400)),
+		dat5ResampledNote(100, wavFixture(t, 11025, 8, 1)),
 		"plays slower")
 
 	// And a rate it does have is not worth a line.
-	require.Empty(t, dat5ResampledNote(100, wavFixture(t, 15000, 8, 1, 400)))
+	require.Empty(t, dat5ResampledNote(100, wavFixture(t, 15000, 8, 1)))
 }

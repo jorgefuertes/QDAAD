@@ -60,8 +60,8 @@ func TestTheTwoMachinesArrangeTheSamePixelsDifferently(t *testing.T) {
 // The cover is a DEGAS screen in shape and neither of its halves in content:
 // the palette is not turned round and the planes are the Amiga's.
 func TestTheAmigaCoverIsRawAndNotTurnedRound(t *testing.T) {
-	picture := stFixture(t, stCanvasWidth, stCanvasHeight, 16,
-		func(x, y int) int { return x / 20 })
+	picture := stFixture(t, stCanvasHeight, 16,
+		func(x, _ int) int { return x / 20 })
 
 	cover, err := amigaCover(picture)
 	require.NoError(t, err)

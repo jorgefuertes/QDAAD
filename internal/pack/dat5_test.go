@@ -20,8 +20,8 @@ import (
 
 func TestTheDAT5HeaderSaysWhatIsInIt(t *testing.T) {
 	archive, err := stDAT5Archive(map[int][]byte{
-		7:  stFixture(t, stCanvasWidth, stCanvasHeight, 16, func(x, y int) int { return x / 20 }),
-		44: stFixture(t, stCanvasWidth, stCanvasHeight, 2, func(x, y int) int { return y / 50 }),
+		7:  stFixture(t, stCanvasHeight, 16, func(x, _ int) int { return x / 20 }),
+		44: stFixture(t, stCanvasHeight, 2, func(_, y int) int { return y / 50 }),
 	}, nil, imageLines, nil)
 	require.NoError(t, err)
 
@@ -40,9 +40,9 @@ func TestTheDAT5HeaderSaysWhatIsInIt(t *testing.T) {
 // the classic archive always writes 256 slots of 48 bytes.
 func TestTheDAT5TableRunsFromTheFirstPictureToTheLast(t *testing.T) {
 	pictures := map[int][]byte{
-		7:  stFixture(t, stCanvasWidth, stCanvasHeight, 4, func(x, y int) int { return x / 80 }),
-		9:  stFixture(t, stCanvasWidth, stCanvasHeight, 4, func(x, y int) int { return y / 50 }),
-		44: stFixture(t, stCanvasWidth, stCanvasHeight, 2, func(x, y int) int { return 1 }),
+		7:  stFixture(t, stCanvasHeight, 4, func(x, _ int) int { return x / 80 }),
+		9:  stFixture(t, stCanvasHeight, 4, func(_, y int) int { return y / 50 }),
+		44: stFixture(t, stCanvasHeight, 2, func(_, _ int) int { return 1 }),
 	}
 
 	archive, err := stDAT5Archive(pictures, nil, imageLines, nil)
@@ -80,7 +80,7 @@ func TestTheDAT5TableRunsFromTheFirstPictureToTheLast(t *testing.T) {
 // An entry says what the picture is and where it goes.
 func TestADAT5EntryDescribesItsPicture(t *testing.T) {
 	archive, err := stDAT5Archive(map[int][]byte{
-		3: stFixture(t, stCanvasWidth, stCanvasHeight, 16, func(x, y int) int { return x / 20 }),
+		3: stFixture(t, stCanvasHeight, 16, func(x, _ int) int { return x / 20 }),
 	}, nil, imageLines, nil)
 	require.NoError(t, err)
 
@@ -116,7 +116,7 @@ func TestTheDAT5PaletteIsPlainRGB(t *testing.T) {
 	}
 
 	archive, err := stDAT5Archive(map[int][]byte{
-		3: stPalettedFixture(t, colours, func(x, y int) int { return (x / 20) % 16 }),
+		3: stPalettedFixture(t, colours, func(x, _ int) int { return (x / 20) % 16 }),
 	}, nil, imageLines, nil)
 	require.NoError(t, err)
 
@@ -136,7 +136,7 @@ func TestTheDAT5PaletteIsPlainRGB(t *testing.T) {
 // is the whole difference from the classic archive: there the four planes are
 // rearranged eight pixels at a time, and here they go in as the chip reads them.
 func TestTheDAT5PixelsAreTheScreenAsItIs(t *testing.T) {
-	picture := stFixture(t, stCanvasWidth, stCanvasHeight, 2,
+	picture := stFixture(t, stCanvasHeight, 2,
 		func(x, y int) int { return (x + y) % 2 })
 
 	archive, err := stDAT5Archive(map[int][]byte{3: picture}, nil, imageLines, nil)
@@ -181,7 +181,7 @@ func TestAnEmptyDAT5StillHasAnEntry(t *testing.T) {
 // Atari's own interpreter each look at.
 func TestAReleaseCarriesDAT5UnlessTheClassicIsAskedFor(t *testing.T) {
 	pictures := map[int][]byte{
-		3: stFixture(t, stCanvasWidth, stCanvasHeight, 4, func(x, y int) int { return x / 80 }),
+		3: stFixture(t, stCanvasHeight, 4, func(x, _ int) int { return x / 80 }),
 	}
 
 	archive := func(classic bool) []byte {

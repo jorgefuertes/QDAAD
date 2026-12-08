@@ -62,7 +62,7 @@ END
 		},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			path := written(t, "t.qtest", c.script)
+			path := written(t, c.script)
 
 			said, err := qrun(t, "-i", game, "-T", path)
 
@@ -82,7 +82,7 @@ END
 func TestAScriptCanNameItsOwnDatabase(t *testing.T) {
 	game := compiled(t)
 
-	path := written(t, "t.qtest", `
+	path := written(t, `
 GAME "`+game+`"
 
 KEY SPACE
@@ -102,7 +102,7 @@ END
 // And one that names nothing, with nothing given, is told so rather than
 // playing nothing quietly.
 func TestAScriptWithNoDatabaseIsToldSo(t *testing.T) {
-	path := written(t, "t.qtest", "STEP \"nothing\"\n  EXPECT hello\nEND\n")
+	path := written(t, "STEP \"nothing\"\n  EXPECT hello\nEND\n")
 
 	_, err := qrun(t, "-T", path)
 	require.ErrorContains(t, err, "no database to play")
@@ -112,7 +112,7 @@ func TestATranscriptKeepsWhatTheAdventureSaid(t *testing.T) {
 	game := compiled(t)
 	dir := t.TempDir()
 
-	path := written(t, "t.qtest", `
+	path := written(t, `
 KEY SPACE
 KEY SPACE
 KEY SPACE
@@ -152,10 +152,13 @@ func qrun(t *testing.T, args ...string) (string, error) {
 	return out.String(), err
 }
 
-func written(t *testing.T, name, body string) string {
+// written puts a script where the command can read it. The name is always the
+// same because none of these tests is about the name: qrun opens the path it
+// is handed and never looks at what it is called.
+func written(t *testing.T, body string) string {
 	t.Helper()
 
-	path := filepath.Join(t.TempDir(), name)
+	path := filepath.Join(t.TempDir(), "t.qtest")
 	require.NoError(t, os.WriteFile(path, []byte(body), 0o600))
 
 	return path

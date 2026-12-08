@@ -36,8 +36,8 @@ func TestAnEmptyArchiveIsTheHeaderAndTheTable(t *testing.T) {
 // A picture goes behind the table and its slot says where.
 func TestAnArchiveSlotPointsAtItsPicture(t *testing.T) {
 	archive, err := stArchive(map[int][]byte{
-		7:  stFixture(t, stCanvasWidth, stCanvasHeight, 16, func(x, y int) int { return x / 20 }),
-		44: stFixture(t, stCanvasWidth, stCanvasHeight, 2, func(x, y int) int { return y / 50 }),
+		7:  stFixture(t, stCanvasHeight, 16, func(x, _ int) int { return x / 20 }),
+		44: stFixture(t, stCanvasHeight, 2, func(_, y int) int { return y / 50 }),
 	}, imageLines, nil)
 	require.NoError(t, err)
 
@@ -71,7 +71,7 @@ func TestAnArchiveSlotPointsAtItsPicture(t *testing.T) {
 // the palette is collected off the screen in a fixed order.
 func TestAnAtariPictureHasToBeAWholeScreen(t *testing.T) {
 	_, err := stArchive(map[int][]byte{
-		3: stFixture(t, 320, 96, 4, func(x, y int) int { return x / 80 }),
+		3: stFixture(t, 96, 4, func(x, _ int) int { return x / 80 }),
 	}, imageLines, nil)
 
 	require.ErrorContains(t, err, "a whole 320x200 screen")
@@ -81,7 +81,7 @@ func TestAnAtariPictureHasToBeAWholeScreen(t *testing.T) {
 // Seventeen colours is one more than the machine draws.
 func TestAnAtariPictureIsSixteenColours(t *testing.T) {
 	_, err := stArchive(map[int][]byte{
-		3: stFixture(t, stCanvasWidth, stCanvasHeight, 17, func(x, y int) int { return x / 18 }),
+		3: stFixture(t, stCanvasHeight, 17, func(x, _ int) int { return x / 18 }),
 	}, imageLines, nil)
 
 	require.ErrorContains(t, err, "draws 16 colours")
@@ -153,8 +153,8 @@ func TestAPictureIsOnlyCompressedWhenItIsWorthIt(t *testing.T) {
 		return binary.BigEndian.Uint16(archive[at:])
 	}
 
-	runs := stFixture(t, stCanvasWidth, stCanvasHeight, 2, func(x, y int) int { return y / 100 })
-	noise := stFixture(t, stCanvasWidth, stCanvasHeight, 2,
+	runs := stFixture(t, stCanvasHeight, 2, func(_, y int) int { return y / 100 })
+	noise := stFixture(t, stCanvasHeight, 2,
 		func(x, y int) int { return (x + y) % 2 })
 
 	archive, err := stArchive(map[int][]byte{3: runs, 4: noise}, imageLines, nil)
@@ -224,9 +224,13 @@ func TestTheRealArchiveIsTheShapeThisWrites(t *testing.T) {
 		"the first picture is right behind the table")
 }
 
-// stFixture writes a PCX of a whole screen using the first n of a generated
-// palette, which is what every test here starts from.
-func stFixture(t *testing.T, width, height, colours int, pixel func(x, y int) int) []byte {
+// stFixture writes a PCX as wide as the screen, using the first n of a
+// generated palette, which is what every test here starts from.
+//
+// The width is not a parameter: an ST picture is 320 across or it is not an
+// ST picture. The height is one, because a room is shorter than a title
+// screen and a test about trimming needs to say so.
+func stFixture(t *testing.T, height, colours int, pixel func(x, y int) int) []byte {
 	t.Helper()
 
 	palette := make([][3]byte, colours)
@@ -234,7 +238,7 @@ func stFixture(t *testing.T, width, height, colours int, pixel func(x, y int) in
 		palette[i] = [3]byte{byte(i * 16), byte(i*11 + 3), byte(i*23 + 7)}
 	}
 
-	return stPalettedFixtureOf(t, width, height, palette, pixel)
+	return stPalettedFixtureOf(t, stCanvasWidth, height, palette, pixel)
 }
 
 func stPalettedFixture(t *testing.T, palette [][3]byte, pixel func(x, y int) int) []byte {

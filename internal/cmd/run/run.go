@@ -25,7 +25,7 @@ func Command() *cli.Command {
 	}
 }
 
-func runAction(ctx context.Context, cmd *cli.Command) error {
+func runAction(_ context.Context, cmd *cli.Command) error {
 	if cmd.NArg() != 1 {
 		return qderror.ErrMissingDDBFile
 	}
