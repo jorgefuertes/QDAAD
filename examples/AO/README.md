@@ -104,11 +104,10 @@ reference's own tool, because its way of doing it cannot work on this art.
 
 ## What to look at on a new machine
 
-Four things came out wrong on every conversion until the Atari ST, and none of
-them failed a test: all four are the adventure looking wrong rather than the
-build breaking. They are fixed in the trees that are 53 columns wide — the PC's,
-and the Atari's, which includes it — and the list stays here because the next
-machine has to be looked at for them.
+Five things came out wrong, and none of them failed a test: every one is the
+adventure looking wrong rather than the build breaking. They are fixed in the
+trees that are 53 columns wide — the PC's, and the three that include it — and
+the list stays here because the next machine has to be looked at for them.
 
 **1. The prompt was not centred.** The `ANYKEY` of the start screen puts its
 cursor with a `PRINTAT`, and the column was 20, which is the middle of forty.
@@ -151,6 +150,27 @@ And the generic drawing flashed before the skull, because the entry that puts
 it up fires wherever a location has no picture of its own — which a death
 location has not. The second part already guarded its own with a `NOTAT 91`;
 the first guarded nothing. Both guard now.
+
+**5. The title screen's credits did not print, and where they did they wrapped.**
+Two faults in one entry, and the second hid behind the first.
+
+The entry opens with `PICTURE 44`, which is the frame the credits are printed
+inside — and `PICTURE` is a **condition** in version 3. The eight-bit editions
+and the PC have that drawing; no 68000 edition does. So on the Atari, the Amiga
+and the Next the condact failed and abandoned the rest of the entry: ten
+messages and the key that waits for them, gone, and nothing said so. The
+`PICTURE` is in an entry of its own now, which is the same guard defect 4
+needed, so a missing drawing costs that entry and nothing else.
+
+With them printing, the second fault showed. The window was `WINSIZE 25 27`
+where **every other tree in this port says 36** — the Spectrum's three, the
+CPC's and the PCW's — and at 27 six of the ten messages did not fit: "(c) 1989
+Aventuras AD" is 21 characters starting at column 12, which wants 33. From
+column 8, 36 reaches 44 of the 53 this screen has, and all ten fit.
+
+Seen rather than reasoned: the Spectrum's title screen was captured in ZEsarUX
+and the CPC's in caprice32, and both come up framed and whole; the Atari, the
+Amiga and the PC print all ten messages where they printed none.
 
 **What stops it happening again.** `TestTheExampleTreesAreMeasured`, in
 `internal/qtest`, which reads every tree and asks the compiler how wide its

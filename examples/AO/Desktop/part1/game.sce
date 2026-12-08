@@ -5,11 +5,7 @@
 ; than copied: a desktop release is a PC build — DAAD READY's three desktop
 ; BATs compile "pc vga256", the same as its PC one — so every window number in
 ; that tree is already measured for this screen.
-;
-; All but one file. processes.sce is a copy, because the title screen's entry
-; opens with a PICTURE of a frame no 68000 edition has, and a PICTURE that
-; finds nothing is a condition that fails and takes the credits with it. See
-; the header of that file.
+
 ;
 ; The drawings are the Atari's, which are the Amiga's: the two editions of 1989
 ; carry the same artwork to the byte, so they are kept once, in the tree that
@@ -48,7 +44,7 @@ _
 #include ../../PC/part1/location-text.sce
 #include ../../PC/part1/connections.sce
 #include ../../PC/part1/objects.sce
-#include processes.sce
+#include ../../PC/part1/processes.sce
 #include ../../PC/part1/v3-loop.sce
 
 /END

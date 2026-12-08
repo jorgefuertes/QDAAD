@@ -35,15 +35,32 @@
                     ATLT 16
                     MES 95
 
+; 36 columns and not 27, which is what every other tree in this port gives
+; this window: the Spectrum's three, the CPC's and the PCW's all say 36. At 27
+; six of the ten messages below do not fit — "(c) 1989 Aventuras AD" is 21
+; characters starting at column 12, which wants 33 — and every one of them
+; broke in the middle. From column 8, 36 reaches 44 of the 53 this screen has.
 > _        _        AT 1
                     WINDOW 5
                     WINAT 0 8
-                    WINSIZE 25 27
+                    WINSIZE 25 36
 
+; An entry of its own for the PICTURE, which is the guard the death screen
+; needed in part two and the Next tree needed here.
+;
+; PICTURE is a condition in version 3, so a drawing that is not there abandons
+; the rest of the entry — and the rest of this one was the whole title screen,
+; ten messages and the key that waits for them. Picture 44 is the frame the
+; credits print inside: the eight-bit editions and the PC have one and no 68000
+; edition does, so on the Atari and the Amiga, which include this file, the
+; credits did not print at all. A failed condition skips quietly, which is why
+; it took a screenshot to find. See ../../README.md.
 > _        _        AT 1
                     WINDOW 0
                     PICTURE 44
                     DISPLAY 0
+
+> _        _        AT 1
                     WINDOW 5
                     PRINTAT 5 13
                     MES 77
