@@ -185,8 +185,7 @@ func TestPointingTheInterpreterAtTheBank(t *testing.T) {
 	bank, err := cpcPictureBank(opts, 0x6000, false)
 	require.NoError(t, err)
 
-	patched, err := cpcPointAtTheBank(binary, bank)
-	require.NoError(t, err)
+	patched := cpcPointAtTheBank(binary, bank)
 
 	at := func(address int) []byte {
 		from := address - cpcInterpreterOrigin + media.AMSDOSHeaderSize
@@ -206,9 +205,7 @@ func TestPointingTheInterpreterAtTheBank(t *testing.T) {
 	copy(odd, binary)
 	odd[cpcProbeAt-cpcInterpreterOrigin+media.AMSDOSHeaderSize] = 0x00
 
-	same, err := cpcPointAtTheBank(odd, bank)
-	require.NoError(t, err)
-	require.Equal(t, odd, same)
+	require.Equal(t, odd, cpcPointAtTheBank(odd, bank))
 }
 
 // The decompressor is Einar Saukas' own, and his source says how long it is.

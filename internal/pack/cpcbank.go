@@ -748,8 +748,9 @@ func cpcDZX0(a *cpcAssembly) {
 //
 // A binary whose bytes are not the ones expected is handed back untouched: it
 // is a patch on somebody else's program and it says so rather than trusting a
-// number.
-func cpcPointAtTheBank(binary []byte, bank cpcBank) ([]byte, error) {
+// number. That is also why there is no error to return — refusing to patch is
+// an answer and not a failure.
+func cpcPointAtTheBank(binary []byte, bank cpcBank) []byte {
 	probe, draw := bank.at, bank.at+bank.drawAt
 
 	out := slices.Clone(binary)
@@ -764,7 +765,7 @@ func cpcPointAtTheBank(binary []byte, bank cpcBank) ([]byte, error) {
 	} {
 		at := patch.at - cpcInterpreterOrigin + media.AMSDOSHeaderSize
 		if at+len(patch.with) > len(out) {
-			return binary, nil
+			return binary
 		}
 
 		copy(out[at:], patch.with)
@@ -777,9 +778,9 @@ func cpcPointAtTheBank(binary []byte, bank cpcBank) ([]byte, error) {
 		if binary[was] != 0xCD ||
 			binary[was+1] != byte(cpcOpenPicture&0xFF) ||
 			binary[was+2] != byte(cpcOpenPicture>>8) {
-			return binary, nil
+			return binary
 		}
 	}
 
-	return out, nil
+	return out
 }

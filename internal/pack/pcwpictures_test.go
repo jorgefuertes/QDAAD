@@ -101,8 +101,7 @@ func TestAPCWPictureSurvivesBeingEncoded(t *testing.T) {
 				want[i] = c.fill(i)
 			}
 
-			body, err := pcwPicture(want, width, height)
-			require.NoError(t, err)
+			body := pcwPicture(want, width, height)
 
 			got := unweave(pcwDecode(body, bytes), stride, height)
 			require.Equal(t, want, got, "the picture came back changed")
@@ -120,8 +119,7 @@ func TestAPCWPictureIsNeverBiggerThanItsBitmap(t *testing.T) {
 
 	flat := make([]byte, bytes)
 
-	body, err := pcwPicture(flat, 512, 112)
-	require.NoError(t, err)
+	body := pcwPicture(flat, 512, 112)
 	require.Less(t, len(body), 100, "a picture of one colour should be a handful of bytes")
 
 	dice := rand.New(rand.NewSource(1989))
@@ -131,8 +129,7 @@ func TestAPCWPictureIsNeverBiggerThanItsBitmap(t *testing.T) {
 		noise[i] = byte(dice.Intn(256))
 	}
 
-	body, err = pcwPicture(noise, 512, 112)
-	require.NoError(t, err)
+	body = pcwPicture(noise, 512, 112)
 	require.LessOrEqual(t, len(body), bytes)
 }
 

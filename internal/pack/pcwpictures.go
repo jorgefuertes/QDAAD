@@ -98,12 +98,13 @@ func pcwMeasure(file []byte) (bitmap []byte, width, height int, err error) {
 	return bitmap, width, height, nil
 }
 
-// pcwPicture encodes one bitmap as a picture body.
+// pcwPicture encodes one bitmap as a picture body. There is nothing in it
+// that can fail: an incompressible bitmap is stored raw, which is an answer.
 //
 // The bitmap is rows of width/8 bytes, the high bit of each byte the leftmost
 // pixel and a set bit white, which is the way the screen is read out of the
 // machine and the way the 1989 pictures are stored.
-func pcwPicture(bitmap []byte, width, height int) ([]byte, error) {
+func pcwPicture(bitmap []byte, width, height int) []byte {
 	stream := pcwBoustrophedon(bitmap, width/8, height)
 	markers := pcwMarkers(stream)
 
@@ -141,10 +142,10 @@ func pcwPicture(bitmap []byte, width, height int) ([]byte, error) {
 	// declared length is exactly its bitmap is stored raw, and the 1989 disks
 	// have five of those.
 	if len(body) >= len(stream) {
-		return stream, nil
+		return stream
 	}
 
-	return body, nil
+	return body
 }
 
 // pcwBoustrophedon turns a bitmap into the order the file stores it in, which
@@ -241,10 +242,7 @@ func pcwArchive(pictures map[int][]byte, named map[int]bool, room int) (
 				return nil, nil, fmt.Errorf("picture %d: %w", number, err)
 			}
 
-			body, err := pcwPicture(bitmap, width, height)
-			if err != nil {
-				return nil, nil, fmt.Errorf("picture %d: %w", number, err)
-			}
+			body := pcwPicture(bitmap, width, height)
 
 			if room > 0 && len(out)-pcwFirstPicture+pcwPictureEntry+len(body) > room {
 				left = append(left, number)

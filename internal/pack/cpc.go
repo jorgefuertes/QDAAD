@@ -245,9 +245,7 @@ func cpcRelease(
 		}
 
 		if len(bank.carried) > 0 {
-			if on[i].Body, err = cpcPointAtTheBank(f.Body, bank); err != nil {
-				return nil, err
-			}
+			on[i].Body = cpcPointAtTheBank(f.Body, bank)
 
 			continue
 		}
