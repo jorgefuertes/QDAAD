@@ -272,7 +272,11 @@ compare_one() {
 	# directory, which has to exist even when there is nothing in it.
 	local pager_ok=0
 
-	if [[ ${subtarget} == 48k ]]; then
+	# esxDOS takes the 48K pager, because it is a 48K: the difference between
+	# the two targets is where the pictures come from and not how the index is
+	# laid out, and with none of them there is only the pair of terminators
+	# either way.
+	if [[ ${subtarget} != 128k ]]; then
 		(cd "${work}/theirs" && php "${OLDPWD}/${PAGER}" GAME.DDB) \
 			>"${work}/pager.log" 2>&1 && pager_ok=1
 	else
@@ -294,6 +298,11 @@ compare_one() {
 	if [[ ${subtarget} == 128k ]]; then
 		interpreter="internal/runtime/assets/zx128/DS128KS3.BIN"
 		[[ ${lang} == english ]] && interpreter="internal/runtime/assets/zx128/DS128KE3.BIN"
+	fi
+
+	if [[ ${subtarget} == esxdos ]]; then
+		interpreter="internal/runtime/assets/zxesxdos/DSESXDOSS3.BIN"
+		[[ ${lang} == english ]] && interpreter="internal/runtime/assets/zxesxdos/DSESXDOSE3.BIN"
 	fi
 
 	# The same character set as our side, which is the one the source asks for
@@ -370,7 +379,9 @@ skipped=0
 while IFS= read -r source; do
 	[[ -z ${source} ]] && continue
 
-	for subtarget in 48k 128k; do
+	# The three Spectrums whose release is a tape. The +3's is a disk and is
+	# daadmaker's business no more than it is this harness's.
+	for subtarget in 48k 128k esxdos; do
 		compare_one "${source}" "${subtarget}"
 		case $? in
 		0) same=$((same + 1)) ;;
