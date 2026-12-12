@@ -1,25 +1,36 @@
 #!/usr/bin/env bash
 #
-# Holds our PC pictures against SCRMAKER's, over the same PCX files.
+# Holds our pictures against SCRMAKER's, over the same files.
 #
 # The fourth of the comparisons. compare-drf checks the two front ends against
-# each other, compare-drb the two linkers, compare-daadmaker the two Spectrum
-# tapes; this one checks that the .MSD files a PC release carries are the bytes
-# the reference converter writes.
+# each other, compare-drb the two linkers, compare-daadmaker the Spectrum tapes;
+# this one checks that the picture files a release carries are the bytes the
+# reference converter writes.
 #
-# It matters more than its size suggests. A .MSD is a header, the palette and
-# the pixels, and two of those three are quietly rearranged on the way in: every
-# pixel moves up sixteen places and the palette moves with it, to leave DAAD its
-# own sixteen colours at the bottom for the text. Get the shift wrong and the
-# picture still draws — in the wrong colours, with no error anywhere.
+# Two machines, because one tool converts for both. A PC release carries .MSD
+# files made from PCX, and an esxDOS Spectrum release carries .ZX files made
+# from SCR — a different platform of the same binary, which is why they are
+# compared in one place rather than two.
+#
+# It matters more than its size suggests, and differently on each. A .MSD is a
+# header, the palette and the pixels, and two of those three are quietly
+# rearranged on the way in: every pixel moves up sixteen places and the palette
+# moves with it, to leave DAAD its own sixteen colours at the bottom for the
+# text. Get the shift wrong and the picture still draws — in the wrong colours,
+# with no error anywhere. A .ZX has no palette and no compression, and its one
+# difficulty is the other way round: a Spectrum interleaves its pixel rows, the
+# file does not, and a stride read wrong gives a picture that is all there with
+# its eighths shuffled.
 #
 # The oracle is work/additional_sources/SCRMAKER.PAS, built here with the two
 # stub units in script/scrmaker/. See that directory's README.
 #
-# The PCX fixtures are generated rather than shipped: DAAD READY's IMAGES/PC is
+# The fixtures are generated rather than shipped: DAAD READY's IMAGES/PC is
 # empty, and a handful of files written to order covers more than a sample would
 # — a flat screen is all runs, an alternating one is all literals, and both of
-# those are the PCX encoding's edges.
+# those are the PCX encoding's edges. The Spectrum's are chosen for the other
+# question: a screen whose every byte says where it came from catches a stride
+# read wrong, which a photograph would hide.
 #
 # Needs fpc to build SCRMAKER, python3 to write the fixtures, and iconv for the
 # template DAAD READY ships in ISO-8859-1.
@@ -44,6 +55,10 @@ readonly QPACK="${BUILD_DIR}/qpack"
 readonly CANVAS_WIDTH=320
 readonly CANVAS_HEIGHT=200
 readonly PICTURE_LINES=96
+
+# The Spectrum's screen, which is one size and always has been. Its pictures
+# take the same IMGLINES off the top.
+readonly ZX_WIDTH=256
 
 red() { printf '\033[31m%s\033[0m\n' "$*"; }
 green() { printf '\033[32m%s\033[0m\n' "$*"; }
@@ -269,6 +284,145 @@ done
 # text under it, so it keeps the whole screen on both sides.
 compare_one "${work}/loading.pcx" "${work}/release/DAAD.MSD" "${CANVAS_HEIGHT}"
 tally $?
+
+# The Spectrum half: the .ZX files an esxDOS release carries, against the same
+# converter's spectrum platform.
+#
+# The fixtures are whole screens — SCRMAKER refuses anything else, and so does
+# this packager — and each one asks a different question of the de-interleaving.
+# The first is the one that matters: every byte of it says where in video memory
+# it came from, so any stride read wrong lands a byte somewhere its value does
+# not belong and cmp says exactly where.
+write_screens() {
+	local into="$1"
+
+	python3 - "${into}" <<-'PY'
+		import os, sys
+
+		into = sys.argv[1]
+
+		PIXELS, ATTRIBUTES = 6144, 768
+
+		def at(y):
+		    """Where a pixel row starts, which is the whole difficulty of this screen."""
+		    return (y >> 6) * 2048 + (y & 7) * 256 + ((y >> 3) & 7) * 32
+
+		def write(name, pixel, attribute):
+		    screen = bytearray(PIXELS + ATTRIBUTES)
+		    for y in range(192):
+		        start = at(y)
+		        for x in range(32):
+		            screen[start + x] = pixel(x, y) & 0xFF
+		    for i in range(ATTRIBUTES):
+		        screen[PIXELS + i] = attribute(i) & 0xFF
+		    with open(os.path.join(into, name), 'wb') as f:
+		        f.write(bytes(screen))
+
+		# Every byte distinct over the carried area: 251 is prime, so the pattern
+		# shares no period with 32, 256 or 2048, which are the strides a reader
+		# gets wrong.
+		write('000.scr', lambda x, y: (at(y) + x) * 7 % 251, lambda i: i * 13 % 127)
+
+		# No pixels at all, which still has to carry its rows: a blank picture is
+		# an ordinary one and the attributes are where it says anything.
+		write('001.scr', lambda x, y: 0, lambda i: 0x38 - i % 8)
+
+		# Only the last row the crop keeps, which is where an off-by-one lands.
+		write('002.scr', lambda x, y: 0xFF if 88 <= y < 96 else 0, lambda i: 0x47)
+
+		# And only what the crop throws away, so a release carrying any of it
+		# comes out with pixels where both sides should have none.
+		write('003.scr', lambda x, y: 0xFF if y >= 96 else 0, lambda i: 0x47)
+	PY
+}
+
+# compare_zx_one converts a screen with the reference and holds the result
+# against the file in our release.
+compare_zx_one() {
+	local fixture="$1" ours="$2"
+	local name theirs
+
+	name="$(basename "${ours}")"
+	theirs="${zxwork}/${name}.reference"
+
+	if ! "${SCRMAKER}" spectrum "${fixture}" "${theirs}" \
+		"${ZX_WIDTH}" "${PICTURE_LINES}" 0,0 >"${zxwork}/scrmaker.log" 2>&1; then
+		yellow "SKIP ${name}: scrmaker would not convert it"
+		sed -e 's/^/       /' "${zxwork}/scrmaker.log"
+		return 2
+	fi
+
+	if [[ ! -f ${ours} ]]; then
+		red "DIFF ${name}: our release does not have it"
+		return 1
+	fi
+
+	if cmp -s "${theirs}" "${ours}"; then
+		green "SAME ${name} ($(wc -c <"${ours}" | tr -d ' ') bytes)"
+		return 0
+	fi
+
+	local theirSize ourSize offset
+	theirSize=$(wc -c <"${theirs}" | tr -d ' ')
+	ourSize=$(wc -c <"${ours}" | tr -d ' ')
+
+	red "DIFF ${name}: ${theirSize} bytes theirs, ${ourSize} ours"
+
+	offset=$(cmp "${theirs}" "${ours}" 2>/dev/null | sed -n 's/.*char \([0-9]*\).*/\1/p')
+
+	if [[ -n ${offset} ]]; then
+		# Which of the three parts it fell in, because that is the diagnosis:
+		# the header is geometry, the attributes are the colours, and the
+		# pixels are the de-interleaving.
+		local at=$((offset - 1)) attributes where
+		attributes=$((ZX_WIDTH / 8 * (PICTURE_LINES / 8)))
+
+		if ((at < 7)); then
+			where="the header, byte ${at}"
+		elif ((at < 7 + attributes)); then
+			where="the attributes, $((at - 7)) in"
+		else
+			where="the pixels, $((at - 7 - attributes)) in"
+		fi
+
+		echo "       first difference at byte ${offset}, in ${where}"
+	fi
+
+	return 1
+}
+
+zxwork="${BUILD_DIR}/zx"
+rm -rf "${zxwork}"
+mkdir -p "${zxwork}/gfx"
+
+write_screens "${zxwork}/gfx"
+
+{
+	echo "; qdaad: images=gfx"
+	iconv -f ISO-8859-1 -t UTF-8 "${TEMPLATE}"
+} >"${zxwork}/game.dsf"
+
+if ! "${QDAAD}" compile -m zx -s esxdos -l spanish -v 3 \
+	-i "${zxwork}/game.dsf" -o "${zxwork}/build" >"${zxwork}/compile.log" 2>&1; then
+	red "FAIL: we would not compile the template for an esxDOS Spectrum"
+	sed -e 's/^/       /' "${zxwork}/compile.log"
+	exit 1
+fi
+
+if ! "${QPACK}" -f dir --name TEST --lines "${PICTURE_LINES}" \
+	-o "${zxwork}/release" "${zxwork}/build" \
+	>"${zxwork}/pack.log" 2>&1; then
+	red "FAIL: we would not pack it"
+	sed -e 's/^/       /' "${zxwork}/pack.log"
+	exit 1
+fi
+
+for fixture in "${zxwork}"/gfx/*.scr; do
+	number="$(basename "${fixture}" .scr)"
+
+	compare_zx_one "${fixture}" "${zxwork}/release/${number}.ZX"
+	tally $?
+done
 
 echo
 echo "${same} agree, ${differ} differ"
