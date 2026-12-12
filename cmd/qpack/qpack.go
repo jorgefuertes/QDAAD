@@ -108,8 +108,9 @@ func main() {
 					"kilobytes of a disk with a hundred and seventy-eight, and " +
 					"the 96 lines DAAD's own IMGLINES defaults to are 96 because " +
 					"that is the most that lets two bands share a record. On a PC " +
-					"it is what makes a release the bytes SCRMAKER writes, since " +
-					"that tool crops every drawing to one height.",
+					"and on an esxDOS Spectrum it is what makes a release the " +
+					"bytes SCRMAKER writes, since that tool crops every drawing " +
+					"to one height.",
 			},
 			&cli.IntFlag{
 				Name:  "generic",

@@ -100,18 +100,20 @@ func TestThePlus3LoaderStartsAtItsFirstLine(t *testing.T) {
 		"the first statement is not CLEAR")
 }
 
-// A Spectrum this does not write for says which. esxDOS, the Next and the
-// ZX-Uno are machines nobody has got to yet: each has an interpreter embedded
-// here and a picture format of its own that nothing writes.
+// A Spectrum this does not write for says which. The Next and the ZX-Uno are
+// the two left: each has an interpreter embedded here and a picture format of
+// its own that nothing writes.
 //
-// The 128K used to be in this list, with a long reason that was wrong. What
-// DAAD READY withdrew in version B is the target built around ZXDAAD128, which
-// it called EXPERIMENTAL_ZX128K; the ZX128K target stayed and got a new
-// interpreter derived from DAAD's own source. See the case in ZXRelease.
+// Two have left this list. The 128K went first, with a long reason that was
+// wrong — what DAAD READY withdrew in version B is the target built around
+// ZXDAAD128, which it called EXPERIMENTAL_ZX128K, and the ZX128K target stayed
+// and got a new interpreter derived from DAAD's own source. esxDOS went next,
+// and needed nothing invented: its tape is the 48K's and its pictures are the
+// only part that is new. See zxesxdos.go.
 func TestASpectrumWeDoNotPackageSaysSo(t *testing.T) {
-	for _, subtarget := range []string{"esxdos", "next", "uno"} {
+	for _, subtarget := range []string{"next", "uno"} {
 		_, err := ZXRelease(someDatabase(), subtarget, Options{Language: language.LanguageSpanish})
-		require.ErrorContains(t, err, "48k, 128k or plus3")
+		require.ErrorContains(t, err, "48k, 128k, plus3 or esxdos")
 	}
 }
 

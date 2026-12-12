@@ -122,9 +122,13 @@ type Options struct {
 	// machine.
 	Memory int
 	// Lines is how many pixel rows of each picture to carry, or zero to carry
-	// each one down to its own last row with a pixel in it. Only the Amstrad
-	// reads it: it is the one machine whose pictures travel uncompressed, so
-	// it is the one where their height is what decides how many fit.
+	// each one down to its own last row with a pixel in it.
+	//
+	// The three machines that read it are the three whose pictures travel
+	// whole: the Amstrad, where nothing compresses them and their height is
+	// what decides how many fit on a disk; and the PC and the esxDOS Spectrum,
+	// where it is what puts a release on SCRMAKER's terms — that tool crops
+	// every drawing in a build to one height and has no way of not doing it.
 	Lines int
 	// Generic is the picture that stands in for the ones that do not fit, or
 	// zero for none.
@@ -416,7 +420,19 @@ func zxPictures(images map[int][]byte, databaseEnd, stub int, report Progress) (
 }
 
 func ZX48(database []byte, opts Options) ([]byte, error) {
-	built, err := zxBlocks(runtime.ZX48, database, opts)
+	return zxTape(runtime.ZX48, database, opts)
+}
+
+// zxTape builds the tape, for whichever Spectrum the target names.
+//
+// A 48K and an esxDOS release carry the same tape from a different interpreter:
+// the same loader, the same blocks, the same addresses. What differs is only
+// what the interpreter does once it is running — the 48K one reads its pictures
+// out of the memory this put them in, and the esxDOS one opens a file on the
+// card — so an esxDOS caller hands over no pictures and the tape comes out
+// three blocks instead of four.
+func zxTape(target runtime.Target, database []byte, opts Options) ([]byte, error) {
+	built, err := zxBlocks(target, database, opts)
 	if err != nil {
 		return nil, err
 	}

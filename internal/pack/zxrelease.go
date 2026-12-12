@@ -22,7 +22,11 @@ import (
 // each named what the loader looks for. The machine does the gluing at load
 // time instead of the packager doing it beforehand.
 //
-// The two are the same adventure and a different release, which is why the
+// An esxDOS build is both at once, because the machine is: a 48K with a card on
+// its expansion port. The tape is the 48K's tape, and the pictures and the texts
+// it has no room for are files beside it, to be copied to the root of the card.
+//
+// The three are the same adventure and a different release, which is why the
 // subtarget is not a detail here.
 
 // ZXDisk writes a Spectrum release onto a +3 disk image.
@@ -81,7 +85,7 @@ func ZXDisk(database []byte, subtarget string, opts Options) ([]byte, error) {
 // for.
 //
 // subtarget is the one the compiler was given: empty or 48k for a tape machine,
-// plus3 for the one with a disk.
+// plus3 for the one with a disk, esxdos for a tape machine with a card.
 func ZXRelease(database []byte, subtarget string, opts Options) (*Release, error) {
 	switch strings.ToLower(subtarget) {
 	case "", "48k":
@@ -113,6 +117,11 @@ func ZXRelease(database []byte, subtarget string, opts Options) (*Release, error
 	case "plus3":
 		return zxPlus3(database, opts)
 
+	// A 48K with a card on the expansion port. The tape is the 48K's, and
+	// everything the 48K has to leave out for want of room is a file beside it.
+	case "esxdos":
+		return zxESXDOS(database, opts)
+
 	case "128k":
 		// A tape, like the 48K, and unlike the 48K it may carry xmessages:
 		// the texts go into the banks above 0xC000 and the interpreter pages
@@ -140,8 +149,8 @@ func ZXRelease(database []byte, subtarget string, opts Options) (*Release, error
 		}), nil
 
 	default:
-		return nil, fmt.Errorf("%q is not a Spectrum this writes: it is 48k, 128k or plus3",
-			subtarget)
+		return nil, fmt.Errorf(
+			"%q is not a Spectrum this writes: it is 48k, 128k, plus3 or esxdos", subtarget)
 	}
 }
 
