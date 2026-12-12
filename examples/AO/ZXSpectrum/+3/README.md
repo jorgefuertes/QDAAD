@@ -28,13 +28,44 @@ Or the `Makefile` here, which does it from this directory and needs nothing
 installed — it runs the tools out of the repository:
 
 ```sh
-make dist     # both disks, in dist/
+make dist     # both disks, both 128K tapes and both esxDOS cards, in dist/
 make test     # both walkthroughs played, built in tmp/
 make clean    # neither directory left behind
 ```
 
 The loader has to be called `DISK`, with no extension, which is what a +3 looks
 for when it boots a disk from its menu. `qpack` sees to that.
+
+## The same sources are three releases
+
+These twenty-eight drawings are what a Spectrum edition looks like when the
+pictures do not have to fit in memory, and there are three machines where they
+do not. None of the three has a tree of its own, because the sources would be
+byte for byte these ones.
+
+**The 128K tape**, `AO128-1.tap`. The drawings go in the banks above `0xC000`
+and the interpreter pages one in, so a tape carries all of them where the 48K
+tape carries four.
+
+**The esxDOS card**, `esxdos-AO1/`. A DivIDE or a DivMMC is an interface that
+gives a real 48K Spectrum an SD or CF card, and esxDOS is the operating system
+it carries — which is why the target is named after the system and not after a
+machine. So this is the 48K: the same tape, from an interpreter that opens a
+file instead of reading memory, and the drawings beside it as `000.ZX` and the
+rest. Copy the whole folder to the root of the card and load the tape.
+
+```sh
+qdaad compile -i part1/game.sce -o build/esx-part1 -f build -m zx -s esxdos -v 3 --part 1
+qpack -f dir -o esxdos-AO1 --name AO1 build/esx-part1
+```
+
+A folder rather than a container, because there is no container: a card is a
+card, and the folder is its root. It is what DAAD READY writes for this target
+too.
+
+The drawings are each as tall as they are, which is the difference from the
+reference and the same one every other target here makes: DAAD READY crops all
+of them to one height, and La Aventura Original's are not all one height.
 
 ## 128 names, which is what made the pictures fit
 

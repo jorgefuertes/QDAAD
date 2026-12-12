@@ -3,14 +3,14 @@
 # Run from this directory. The tools are run out of the repository rather than
 # taken from the PATH, so a fresh checkout needs nothing installed:
 #
-#   make dist    both disks and both 128K tapes, in dist/
+#   make dist    both disks, both 128K tapes and both esxDOS cards, in dist/
 #   make test    both walkthroughs played, built in tmp/
 #   make clean   neither directory left behind
 #
 # QDAAD, QPACK and QRUN are overridable, so an installed build is one
 # assignment away:  make dist QDAAD=qdaad QPACK=qpack
 
-.PHONY: dist tape128 test clean
+.PHONY: dist tape128 esxdos test clean
 
 ROOT  := ../../../..
 QDAAD ?= go run $(ROOT)/cmd/qdaad
@@ -20,7 +20,7 @@ QRUN  ?= go run $(ROOT)/cmd/qrun
 # Shared with the 48K tree, which carries the same sources.
 TESTS := ../../test
 
-dist: tape128
+dist: tape128 esxdos
 	@mkdir -p tmp dist
 	@for part in 1 2; do \
 		$(QDAAD) compile -i part$$part/game.sce -o tmp/build-part$$part \
@@ -41,6 +41,23 @@ tape128:
 			-f build -m zx -s 128k -v 3 --part $$part || exit 1; \
 		$(QPACK) -f tap -o dist/AO128-$$part --name AO$$part \
 			tmp/build-128-part$$part || exit 1; \
+	done
+
+# The same drawings on a card, which is the third thing these sources are, and
+# it has no tree of its own for the reason the 128K tape has none.
+#
+# esxDOS is not a Spectrum: it is the operating system a DivMMC carries, so this
+# is a 48K with a card on the expansion port. The tape is the 48K's tape — the
+# one that fits four drawings — and the twenty-eight go beside it as files,
+# which is what a folder rather than a container is for here. Copy it to the
+# root of the card.
+esxdos:
+	@mkdir -p tmp dist
+	@for part in 1 2; do \
+		$(QDAAD) compile -i part$$part/game.sce -o tmp/build-esxdos-part$$part \
+			-f build -m zx -s esxdos -v 3 --part $$part || exit 1; \
+		$(QPACK) -f dir -o dist/esxdos-AO$$part --name AO$$part \
+			tmp/build-esxdos-part$$part || exit 1; \
 	done
 
 # Built for the PC rather than the Spectrum because qrun plays a database and
