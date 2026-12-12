@@ -34,13 +34,15 @@ DAAD Reborn by Uto — see [Thanks](#thanks).
 | `compile-all` | converts every edition to version 3 and compiles it back | **66 compiled, 0 failed** |
 | `compare-drf` | reads every source with both front ends and compares what each understood | **70 agree, 0 differ** |
 | `compare-drb` | links every source with both back ends and compares the databases and the .XMB | **199 agree, 0 differ** |
-| `compare-daadmaker` | packs every source into a 48K tape with both packagers | **63 agree, 0 differ** |
+| `compare-daadmaker` | packs every source into each of the three Spectrum tapes with both packagers | **189 agree, 0 differ** |
 | `compare-zx0` | compresses every screen with Einar Saukas' own ZX0 coder and reads it back | **1450 blocks, 0 differ** |
 
 `compare-drb` covers three targets per source so that the byte order and the
-padding are both exercised. What it skips is what the reference will not link
-at all; what `compare-daadmaker` skips is sources in languages its compiler
-does not speak, and ones too big for a 48K Spectrum.
+padding are both exercised, and `compare-daadmaker` three tapes — the 48K, the
+128K and esxDOS, which are three interpreters behind the same loader. What the
+first skips is what the reference will not link at all; what the second skips
+is sources in languages its compiler does not speak, and ones too big for a 48K
+Spectrum.
 
 **None of the seven runs on a clone.** They all read `work/`, which is the
 original games and the reference tooling's own checkouts — gigabytes of
@@ -336,6 +338,27 @@ one byte changed. Verified on a +3: the menu loads the disk, a `CAT` lists
 every name, and the free space it reports is the arithmetic of the fields that
 moved and not of their defaults.
 
+An **esxDOS card** is a folder, and the machine it is for is the 48K again.
+esxDOS is not a Spectrum: it is the operating system a DivIDE or a DivMMC
+carries, interfaces that give a real Spectrum an SD or CF card, which is why
+the target is named after the system rather than after a model. So the release
+is the 48K's tape from the interpreter that knows about the card, and beside it
+the pictures as `000.ZX` and the rest, and the texts as `0.XMB` — the names are
+the interpreter's own, built into it as strings, and the folder is the root of
+the card.
+
+The split is the +3's: nothing of the pictures travels in memory, so the index
+stays empty and the interpreter opens a file when a `PICTURE` names one. What
+it buys is the same thing too — every drawing instead of the four a 48K tape
+holds, and xmessages, which a tape machine cannot have at all for want of a
+filesystem.
+
+A picture is the plainest of the formats here: seven bytes of geometry and then
+the screen with its interleaving undone, uncompressed. A card is fast enough
+that DAAD READY's own note on this target is that you will not notice, and
+`compare-scrmaker` holds the files against `SCRMAKER`'s own byte for byte, the
+same way it does the PC's.
+
 A **CPC disk** is the interpreter, the database and the graphics block glued
 into one binary the way MCRF glues them, and it is a 6128 disk: the pictures go
 into the four spare banks, compressed, and `--ram 128` says so.
@@ -533,6 +556,13 @@ That shift is what `make compare-scrmaker` is for: it builds SCRMAKER from its
 own source, converts the same PCX files, and compares the bytes. Get the shift
 wrong and the picture still draws, in the wrong colours, with no error
 anywhere.
+
+The same harness covers the esxDOS Spectrum's `.ZX` files, because the same
+binary converts them under another platform name. The question there is the
+other way round: a `.ZX` has no palette and no compression, and its one
+difficulty is that a Spectrum interleaves its pixel rows and the file does not.
+A stride read wrong gives a picture that is all there with its eighths
+shuffled, so the fixtures are screens whose every byte says where it came from.
 
 An **Atari ST release** is loose files again, and the same reasoning gets there
 from the other direction: a 68000 machine with a FAT12 floppy and TOS on top of

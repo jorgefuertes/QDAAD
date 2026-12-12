@@ -24,10 +24,10 @@ Cuatro de estas comparan nuestra salida con la de las herramientas de referencia
 | `compile-all` | convierte cada edición a la versión 3 y la vuelve a compilar | **66 compiladas, 0 fallos** |
 | `compare-drf` | lee cada fuente con los dos analizadores y compara lo que entendió cada uno | **70 iguales, 0 distintos** |
 | `compare-drb` | enlaza cada fuente con los dos generadores y compara las bases de datos y el .XMB | **199 iguales, 0 distintos** |
-| `compare-daadmaker` | empaqueta cada fuente en una cinta de 48K con los dos empaquetadores | **63 iguales, 0 distintos** |
+| `compare-daadmaker` | empaqueta cada fuente en las tres cintas de Spectrum con los dos empaquetadores | **189 iguales, 0 distintos** |
 | `compare-zx0` | comprime cada pantalla con el compresor ZX0 de Einar Saukas y la lee de vuelta | **1450 bloques, 0 distintos** |
 
-`compare-drb` cubre tres destinos por fuente, para que el orden de bytes y el relleno queden ejercitados. Lo que salta es lo que la referencia no enlaza; lo que salta `compare-daadmaker` son los fuentes en idiomas que su compilador no habla y los que no caben en un Spectrum de 48K.
+`compare-drb` cubre tres destinos por fuente, para que el orden de bytes y el relleno queden ejercitados, y `compare-daadmaker` tres cintas: la de 48K, la de 128K y la de esxDOS, que son tres intérpretes detrás del mismo cargador. Lo que salta el primero es lo que la referencia no enlaza; lo que salta el segundo son los fuentes en idiomas que su compilador no habla y los que no caben en un Spectrum de 48K.
 
 **Ninguno de los siete corre en un clon.** Todos leen `work/`, que son los juegos originales y los checkouts de las propias herramientas de referencia: gigabytes que no son nuestros y que no están en este repositorio. Así que son cosa de ejecutar aquí, con `work/` puesto, y lo que corre en cada empujón es el resto:
 
@@ -169,6 +169,12 @@ Este destino estuvo un tiempo rechazado por una lectura del revés que vale la p
 Un **disco de +3** son los ficheros sueltos, y va escrito en el formato propio del +3 y no en el DATA del CPC, que es el que sigue llevando un disco de CPC. La diferencia son dieciséis bytes en el primer sector de la pista 0 —la especificación del disco— y la razón es el byte que hace 7 de ella: cuántos bloques ocupa el directorio. Un disco DATA no lleva especificación, así que la respuesta son 64 nombres y no hay discusión; diciendo cuatro bloques en vez de dos son 128, por dos kilobytes de un disco al que le sobran ochenta. Una imagen es un fichero y un fichero es un nombre, así que en una aventura con un dibujo por localidad lo que se acaba antes son los nombres.
 
 La especificación es la del disco de la propia Aventura Original, leída de él, con ese byte cambiado. Verificado en un +3: el menú carga el disco, un `CAT` saca todos los nombres, y el espacio libre que dice es la aritmética de los campos que se movieron y no la de sus valores por omisión.
+
+Una **tarjeta de esxDOS** es una carpeta, y la máquina vuelve a ser el 48K. esxDOS no es un Spectrum: es el sistema operativo que llevan los interfaces DivIDE y DivMMC, que le dan a un Spectrum de verdad una tarjeta SD o CF, y por eso el destino lleva el nombre del sistema y no el de un modelo. Así que la release es la cinta del 48K con el intérprete que sabe de la tarjeta, y al lado las imágenes como `000.ZX` y los textos como `0.XMB` —los nombres son del propio intérprete, que los lleva dentro como cadenas— y la carpeta es la raíz de la tarjeta.
+
+El reparto es el del +3: de las imágenes no viaja nada en memoria, así que el índice se queda vacío y el intérprete abre un fichero cuando un `PICTURE` nombra uno. Y lo que compra es lo mismo también: todos los dibujos en vez de los cuatro que caben en una cinta de 48K, y xmessages, que una máquina de cinta no puede tener de ninguna manera por no tener sistema de ficheros.
+
+Una imagen es el más sencillo de los formatos de aquí: siete bytes de geometría y después la pantalla con su entrelazado deshecho, sin comprimir. Una tarjeta es lo bastante rápida como para que la nota de la propia DAAD READY sobre este destino sea que no se nota, y `compare-scrmaker` contrasta los ficheros con los de `SCRMAKER` byte a byte, igual que hace con los del PC.
 
 Un **disco de CPC** es el intérprete, la base de datos y el bloque de gráficos pegados en un binario a la manera de MCRF, y detrás las imágenes, una por fichero: el intérprete las abre por nombre cuando un `PICTURE` pide una. Son ellas las que se quedan sin sitio, porque en esta máquina no hay compresión ninguna —el intérprete lee una imagen directamente a la memoria de vídeo—, así que un dibujo de catorce filas de carácter son dieciséis kilobytes de un disco con ciento setenta y ocho. `--lines` es donde se negocia eso, y es el `IMGLINES` de DAAD con otro nombre: doce filas reducen a la mitad cada imagen, porque doce es lo máximo que deja compartir un registro de 2K a dos bandas de una misma imagen. Lo que se queda fuera se nombra, no se tira en silencio.
 
