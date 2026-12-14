@@ -7,8 +7,8 @@
 // ./..." has. Run it with make compare-imgwizard, which finds both and sets
 // IMGWIZARD.
 //
-// What it is checking is not the pixels — ZX0 carries those and compare-zx0
-// checks the coder — but everything around them: where each chunk is cut, and
+// What it is checking is not the pixels — those travel whole — but everything
+// around them: where a chunk is cut, which byte was picked as the escape, and
 // the fifteen bytes of the command that draws the thing. A file that gets any
 // of that wrong still looks like a picture to anything but the chip.
 package pack
@@ -19,7 +19,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -44,27 +43,8 @@ func reference(t *testing.T, dir, name string, lines int) []byte {
 	// extension, and it takes the name rather than a path — so it runs in the
 	// directory the fixture is in.
 	cmd := exec.Command("php", wizard, "cx", name,
-		"0", "0", fmt.Sprint(msx2Width), fmt.Sprint(lines), "ZX0", "--fixed=0,0")
+		"0", "0", fmt.Sprint(msx2Width), fmt.Sprint(lines), "RLE", "--fixed=0,0")
 	cmd.Dir = dir
-	// imgwizard shells out to a coder called "zx0" and takes what it leaves
-	// beside the file. compare-imgwizard builds one out of Saukas' own source
-	// and puts it here.
-	//
-	// The environment is rebuilt rather than appended to: a second PATH in the
-	// list is not reliably the one that wins, and a coder that is not found is
-	// not an error anybody sees — imgwizard reads the size of a file that was
-	// never written, gets nothing, decides the chunk compressed beautifully
-	// and takes more pixels in. Every fixture came out as one chunk of the
-	// whole picture, which is what gave it away.
-	cmd.Env = []string{}
-
-	for _, entry := range os.Environ() {
-		if !strings.HasPrefix(entry, "PATH=") {
-			cmd.Env = append(cmd.Env, entry)
-		}
-	}
-
-	cmd.Env = append(cmd.Env, "PATH="+os.Getenv("ZX0DIR")+":"+os.Getenv("PATH"))
 
 	out, err := cmd.CombinedOutput()
 	require.NoError(t, err, "imgwizard would not convert %s:\n%s", name, out)
@@ -104,11 +84,10 @@ func screenDump(t *testing.T, dir, name string, pixel func(x, y int) byte) []byt
 // The drawings, and what each one is for.
 //
 // A picture breaks this converter through the shape of its data and not
-// through what it looks like, so these are the shapes: flat, a gradient, every
-// value there is, bands on black — and noise, which is the only one of the
-// five that behaves like a real drawing once ZX0 is the compressor. The first
-// four all compress so far that the reference's chunk search runs past what
-// the engine can decompress; see the test below.
+// through what it looks like, so these are the shapes: flat is all runs, a
+// gradient and noise are no runs at all, one uses every value there is so that
+// the escape byte has nowhere obvious to go, and bands on black is what a real
+// drawing of 1989 looks like.
 var msx2Fixtures = []struct {
 	name  string
 	what  string
@@ -185,46 +164,7 @@ func msx2Noise() func(x, y int) byte {
 	}
 }
 
-// widest is the most pixels any one data chunk of a file carries, which is
-// what the engine's ZX0 decompressor has to find room for.
-//
-// It walks the chunks rather than trusting the header: type, extra header
-// length, data length, and for a data chunk the uncompressed size sits two
-// bytes into its extra header.
-func widest(t *testing.T, file []byte) int {
-	t.Helper()
-
-	most, at := 0, len(msx2Magic)
-
-	for at+5 <= len(file) {
-		kind := file[at]
-		extra := int(file[at+1]) | int(file[at+2])<<8
-		data := int(file[at+3]) | int(file[at+4])<<8
-
-		if kind == msx2ChunkCommandData && at+8 <= len(file) {
-			most = max(most, int(file[at+6])|int(file[at+7])<<8)
-		}
-
-		at += 5 + extra + data
-	}
-
-	return most
-}
-
 // TestOurPicturesAreTheBytesImgwizardWrites is the comparison.
-//
-// Byte for byte, except where the reference writes a file the engine cannot
-// read. ZX0 is decompressed into a strip of video memory 11264 bytes long and
-// the caller has to keep every chunk under that — imgwizard's own decompressor
-// says so in as many words — but its chunk search only enforces it for
-// Pletter. A drawing that compresses very well makes that search keep taking
-// more pixels into a chunk until the *compressed* size fills the buffer, which
-// for a flat picture is tens of thousands of them.
-//
-// So when the reference's own output stays inside the scratch the two files
-// have to match; when it does not, what is required instead is that ours
-// stayed inside it. Three of these fixtures are in the second case and no real
-// drawing has been.
 func TestOurPicturesAreTheBytesImgwizardWrites(t *testing.T) {
 	dir := t.TempDir()
 
@@ -236,17 +176,6 @@ func TestOurPicturesAreTheBytesImgwizardWrites(t *testing.T) {
 			require.NoError(t, err)
 
 			theirs := reference(t, dir, fixture.name, msx2CompareLines)
-
-			require.LessOrEqual(t, widest(t, ours), msx2ScratchSize,
-				"%s: we wrote a chunk the engine has no room to decompress", fixture.what)
-
-			if theirs := widest(t, theirs); theirs > msx2ScratchSize {
-				t.Logf("%s — %s: the reference asks the engine for %d bytes of a %d-byte "+
-					"scratch, so ours is %d bytes and deliberately not the same file",
-					fixture.name, fixture.what, theirs, msx2ScratchSize, len(ours))
-
-				return
-			}
 
 			t.Logf("%s — %s: %d bytes", fixture.name, fixture.what, len(ours))
 

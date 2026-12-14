@@ -3,8 +3,6 @@ package pack
 import (
 	"encoding/binary"
 	"fmt"
-
-	"github.com/jorgefuertes/QDAAD/internal/zx0"
 )
 
 // The pictures of an MSX2 build, which are neither a screen dump nor a
@@ -76,14 +74,7 @@ const (
 	// MSX reads a handful of kilobytes a second and the engine caches nothing
 	// — the build it ships has no RAM mapper — so every one of those bytes is
 	// read again each time a location is entered.
-	msx2CompressionZX0 = 3
-	// msx2ScratchSize is how much a chunk may hold uncompressed when it is
-	// ZX0, and it is the decompressor's own limit rather than a choice: it
-	// decodes into a hidden strip of video memory at Y=468..511 and then
-	// streams that to the chip. "Caller GUARANTEES uncompSize <= 11264",
-	// utils_dzx0data.c:9 — and nothing enforces it on the writing side, so
-	// this does.
-	msx2ScratchSize = 11264
+	msx2CompressionRLE = 1
 	// msx2HMMC is the V9938 command that takes a rectangle from the CPU and
 	// puts it in video memory. 0xF0 is the opcode with no logical operation,
 	// which is the one to use when nothing underneath has to show through.
@@ -275,8 +266,10 @@ func msx2Sequence(rectangle []byte, lines int) (command []byte, data [][]byte, e
 func msx2Chunks(stream []byte) ([][]byte, error) {
 	var out [][]byte
 
-	// The most pixels one chunk may hold, which the growth below stops at.
-	room := min(len(stream), msx2ScratchSize)
+	// The most pixels one chunk may hold. Run coding is unpacked straight
+	// into the chip, so there is nothing to make room for and the whole
+	// picture is the limit.
+	room := len(stream)
 
 	for at := 0; at < len(stream); {
 		size := min(len(stream)-at, msx2ChunkSize)
@@ -290,7 +283,7 @@ func msx2Chunks(stream []byte) ([][]byte, error) {
 					"no number of pixels from %d compresses into %d bytes", at, msx2ChunkDataMax)
 			}
 
-			payload = zx0.Compress(stream[at : at+size])
+			payload = msx2RLE(stream[at : at+size])
 
 			// The last chunk, and it fits: there is nothing after it to make
 			// room for.
@@ -331,7 +324,7 @@ func msx2Chunks(stream []byte) ([][]byte, error) {
 // how many pixels it came from, so the engine knows when it has them all.
 func msx2DataChunk(pixels int, payload []byte) []byte {
 	out := msx2Header(msx2ChunkCommandData, 3, len(payload))
-	out = append(out, msx2CompressionZX0)
+	out = append(out, msx2CompressionRLE)
 	out = binary.LittleEndian.AppendUint16(out, uint16(pixels))
 
 	return append(out, payload...)
@@ -342,4 +335,79 @@ func msx2DataChunk(pixels int, payload []byte) []byte {
 // number over the three digits.
 func msx2PictureName(number int) string {
 	return fmt.Sprintf("%03d%s", number, msx2PictureSuffix)
+}
+
+// msx2RLE compresses a run of pixels the way the engine reads one.
+//
+// The scheme carries its own escape byte, which is the first byte of the
+// stream: a mark, then a count and a value, is a run; anything else is itself.
+// A run of three or fewer is written out as itself, because coding it would
+// take as many bytes or more.
+//
+// The stream ends with the mark and a count of zero, which is a run that
+// cannot occur and so says there are no more.
+func msx2RLE(data []byte) []byte {
+	mark := msx2Mark(data)
+
+	out := make([]byte, 0, len(data)+2)
+	out = append(out, mark)
+
+	for at := 0; at < len(data); {
+		value := data[at]
+
+		run := 0
+		for at+run < len(data) && data[at+run] == value {
+			run++
+		}
+
+		// A value that is the mark has to be coded however short its run is,
+		// or a reader would take it for an escape.
+		if run > 3 || value == mark {
+			run = min(run, 255)
+			out = append(out, mark, byte(run), value)
+			at += run
+
+			continue
+		}
+
+		out = append(out, value)
+		at++
+	}
+
+	return append(out, mark, 0)
+}
+
+// msx2Mark picks the escape byte: the rarest value in what is being
+// compressed, because every one of it has to be coded as a run of its own.
+//
+// Where several are equally rare the lowest wins, which is nothing but what
+// the reference's array_search does with the first key holding the minimum —
+// and it is worth keeping, because the whole stream shifts if the two ends
+// disagree about one byte.
+//
+// 255 is a candidate only if it occurs. The reference counts into an array of
+// 255 zeroes, so the entry for 255 exists only once something has incremented
+// it, and a value that never appears cannot be the rarest. It is a quirk of
+// writing the counts that way rather than a decision, and it decides the mark
+// for any chunk that uses all of the other 255 values.
+func msx2Mark(data []byte) byte {
+	var count [256]int
+
+	for _, b := range data {
+		count[b]++
+	}
+
+	mark, least := 0, count[0]
+
+	for value := 1; value < 255; value++ {
+		if count[value] < least {
+			mark, least = value, count[value]
+		}
+	}
+
+	if count[255] > 0 && count[255] < least {
+		mark = 255
+	}
+
+	return byte(mark)
 }

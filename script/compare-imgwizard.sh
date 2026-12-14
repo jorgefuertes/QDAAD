@@ -34,13 +34,6 @@ readonly FONT_TOOL="work/daad-ready/TOOLS/imgwizard/chr2png.php"
 readonly FONT_CHARSET="work/daad-ready/ASSETS/CHARSET/AD8x6.CHR"
 readonly BUILD_DIR="tmp/compare-imgwizard"
 
-# imgwizard does not compress anything itself beyond run coding: for ZX0 it
-# shells out to a coder of that name and takes what it leaves beside the file.
-# The Linux binary msx2daad ships will not run here, so one is built out of
-# Saukas' own source — the same source compare-zx0 builds its bridge from — and
-# wrapped in the two lines the tool expects.
-readonly DCP_DIR="work/ZXDAAD128/DCP"
-readonly BRIDGE="script/zx0ref/zx0ref.c"
 
 red() { printf '\033[31m%s\033[0m\n' "$*"; }
 green() { printf '\033[32m%s\033[0m\n' "$*"; }
@@ -66,37 +59,6 @@ fi
 
 mkdir -p "${BUILD_DIR}"
 
-for part in compress.c optimize.c memory.c zx0.h; do
-	if [[ ! -f ${DCP_DIR}/${part} ]]; then
-		yellow "${DCP_DIR}/${part} is not in the checkout: skipping."
-		exit 0
-	fi
-	cp "${DCP_DIR}/${part}" "${BUILD_DIR}/"
-done
-
-cp "${BRIDGE}" "${BUILD_DIR}/"
-
-if ! command -v cc >/dev/null 2>&1; then
-	yellow "cc is not installed: the ZX0 coder cannot be built, skipping."
-	exit 0
-fi
-
-if ! (cd "${BUILD_DIR}" && cc -O2 -o zx0ref zx0ref.c compress.c optimize.c memory.c) \
-	>"${BUILD_DIR}/cc.log" 2>&1; then
-	red "the reference coder would not build:"
-	sed -e 's/^/       /' "${BUILD_DIR}/cc.log"
-	exit 1
-fi
-
-# "zx0 <file>" leaving "<file>.zx0", in the mode the engine's decoder reads:
-# dzx0 in msx2daad is Saukas' standard decoder, the one that counts a new
-# offset up from 0xFE, which is the same format our Spectrum and Amstrad
-# interpreters take. zx0ref calls that 1.
-cat >"${BUILD_DIR}/zx0" <<'SHIM'
-#!/bin/sh
-exec "$(dirname "$0")/zx0ref" 1 "$1" "$1.zx0"
-SHIM
-chmod +x "${BUILD_DIR}/zx0"
 
 # The character set's own tool is optional here: it lives in DAAD READY rather
 # than in msx2daad, so a checkout with one and not the other still checks the
@@ -105,7 +67,6 @@ chr2png=""
 [[ -f ${FONT_TOOL} && -f ${FONT_CHARSET} ]] && chr2png="$(pwd)/${FONT_TOOL}"
 
 if IMGWIZARD="$(pwd)/${WIZARD}" CHR2PNG="${chr2png}" CHARSET="$(pwd)/${FONT_CHARSET}" \
-	ZX0DIR="$(pwd)/${BUILD_DIR}" \
 	go test -tags compare -count 1 -timeout 600s -v -run 'MSX2|Imgwizard|WholeScreen|Chr2png' \
 	./internal/pack/ >"${BUILD_DIR}/test.log" 2>&1; then
 	sed -n -e 's/^ *msx2compare_test\.go:[0-9]*: /       /p' "${BUILD_DIR}/test.log"
