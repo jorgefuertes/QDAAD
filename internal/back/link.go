@@ -13,6 +13,7 @@ package back
 import (
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/jorgefuertes/QDAAD/internal/charset"
@@ -312,7 +313,7 @@ func (l *linker) pad() {
 func (l *linker) header() {
 	l.writeByte(l.opts.Version)
 	l.writeByte(l.opts.Machine.ID()<<4 | l.languageBit())
-	l.writeByte(l.db.NullWord)
+	l.writeByte(l.nullWordOrSubtarget())
 	l.writeByte(byte(l.db.Objects().Len()))
 	l.writeByte(byte(l.db.Locations().Len()))
 	l.writeByte(byte(l.count(ddb.UserMessage)))
@@ -340,6 +341,48 @@ func (l *linker) languageBit() byte {
 	}
 
 	return 0
+}
+
+// nullWordOrSubtarget is byte 2 of the header, and which of the two it is
+// depends on the machine.
+//
+// Everywhere else it is the null character — the one /CTL declares, an
+// underscore unless a source says otherwise — and since no source ever does,
+// every classic database carries 95 there and no interpreter has ever read it.
+// A byte nobody reads is a byte going spare, and msx2daad took it: on an MSX2
+// it carries the subtarget, which is the screen mode the adventure was built
+// for and how wide its characters are.
+//
+// It has to be right. The engine reads it to find out which of its six screens
+// it is being asked for, so a database carrying 95 is asking for screen 100 —
+// and what that looks like is an interpreter that starts, sets up a screen and
+// goes straight back to the command line without a word. See
+// getSubMachineIDByTarget, drb.php:1246, and the comment above its caller,
+// which is where this was finally read.
+func (l *linker) nullWordOrSubtarget() byte {
+	if l.opts.Machine != arch.MSX2 {
+		return l.db.NullWord
+	}
+
+	// Screen 5 is zero and the rest count up from it, which leaves gaps where
+	// the V9938 has no screen: there is no 9 and no 11, so 10 is five and 12
+	// is seven. The high bit is the wider of the two character sets.
+	mode, width, found := strings.Cut(l.opts.Subtarget, "_")
+	if !found {
+		return l.db.NullWord
+	}
+
+	number, err := strconv.Atoi(mode)
+	if err != nil {
+		return l.db.NullWord
+	}
+
+	out := byte(number - 5)
+	if width == "8" {
+		out |= 0x80
+	}
+
+	return out
 }
 
 func (l *linker) fillHeader() error {
