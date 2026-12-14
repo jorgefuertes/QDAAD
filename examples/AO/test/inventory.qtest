@@ -1,0 +1,73 @@
+; The inventory, which is one word and two ways of writing it.
+;
+; It has its own script because it is the command most easily lost and the
+; least likely to be noticed: a walkthrough never types it — it has no reason
+; to — so the whole of part one can be played from start to finish with the
+; inventory broken and every test green. That is how it was found, by hand, on
+; an MSX2.
+;
+; What it pins is three separate things, any one of which breaks it:
+;
+;   the vocabulary     I and INVEN have to be there, and share a word number
+;   the response table the entries that answer that word
+;   the parser         a noun under twenty with no verb in front of it is a
+;                      verb, which is how "i" and "norte" work alone
+;
+; The third is the one worth naming. The number is twenty, from the manual:
+; "la mínima frase es un verbo, o un nombre convertible a verbo (los nombres
+; con valor menor de 20…)". I and INVEN are fourteen, so they live inside that
+; rule and not outside it, and an interpreter that gets the rule wrong answers
+; "no puedes hacerlo" to a command the database does answer.
+;
+;   qdaad compile -i examples/AO/PC/part1/game.sce -m pc -s vga -f ddb -o tmp/inv
+;   qrun -i tmp/inv.ddb -T examples/AO/test/inventory.qtest
+
+TEST "El inventario"
+
+SEED 1989
+
+; Three keys and almost nothing expected of the screen, so that this runs
+; against any tree. The opening differs between them more than it looks: the
+; Spectrum's presentation says "LA RESPUESTA DEPENDE DE TU VALOR" and the
+; 16-bit editions' does not, and the first location is "Estás en el bosque"
+; in one and "Estás justo en la frontera" in the other. The credits are the
+; one line they share, and the inventory is the same command in both.
+STEP "Hasta la primera localidad"
+  EXPECT "?"
+  KEY    SPACE
+
+  EXPECT "AVENTURA ORIGINAL"
+  KEY    SPACE
+  KEY    SPACE
+END
+
+; Empty-handed, which is the answer the second of the two entries gives: the
+; first asks NOTZERO 1 — flag 1 is what the interpreter counts carried objects
+; in — and falls through to this one when nothing is held.
+STEP "Con las manos vacías"
+  INPUT  I
+  EXPECT "No tienes nada."
+
+  INPUT  INVENTARIO
+  EXPECT "No tienes nada."
+END
+
+; And carrying something, which is the other entry: the system message that
+; introduces the list, and then the list itself through LISTAT 254.
+;
+; The bottle is four moves south and is what the walkthrough picks up first,
+; so this is the shortest way to have anything in hand at all.
+STEP "Con la botella en la mano"
+  INPUT  S
+  INPUT  S
+  INPUT  S
+  INPUT  S
+  INPUT  COGER BOTELLA
+  EXPECT "Has cogido la botella"
+
+  INPUT  I
+  EXPECT "botella"
+
+  INPUT  INVENTARIO
+  EXPECT "botella"
+END
