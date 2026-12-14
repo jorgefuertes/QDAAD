@@ -24,8 +24,9 @@ far as anybody has got. See [its README](examples/AO/README.md).
 
 ## What is checked, and against what
 
-Four of these compare our output with the reference tooling's. The reference is
-DAAD Reborn by Uto — see [Thanks](#thanks).
+Five of these compare our output with the reference tooling's. The reference is
+DAAD Reborn by Uto, except for the MSX2's pictures, where it is msx2daad by
+Natalia Pujol — see [Thanks](#thanks).
 
 | `make` | | |
 |---|---|---|
@@ -33,18 +34,19 @@ DAAD Reborn by Uto — see [Thanks](#thanks).
 | `recompile-all` | hands every decompilation to the reference compiler | **66 accepted** |
 | `compile-all` | converts every edition to version 3 and compiles it back | **66 compiled, 0 failed** |
 | `compare-drf` | reads every source with both front ends and compares what each understood | **70 agree, 0 differ** |
-| `compare-drb` | links every source with both back ends and compares the databases and the .XMB | **199 agree, 0 differ** |
+| `compare-drb` | links every source with both back ends and compares the databases and the .XMB | **267 agree, 0 differ** |
 | `compare-daadmaker` | packs every source into each of the three Spectrum tapes with both packagers | **189 agree, 0 differ** |
+| `compare-imgwizard` | converts the same screens and the same character set with msx2daad's own tools | **6 agree, 0 differ** |
 | `compare-zx0` | compresses every screen with Einar Saukas' own ZX0 coder and reads it back | **1450 blocks, 0 differ** |
 
-`compare-drb` covers three targets per source so that the byte order and the
-padding are both exercised, and `compare-daadmaker` three tapes — the 48K, the
-128K and esxDOS, which are three interpreters behind the same loader. What the
-first skips is what the reference will not link at all; what the second skips
-is sources in languages its compiler does not speak, and ones too big for a 48K
-Spectrum.
+`compare-drb` covers four targets per source so that the byte order, the
+padding and the MSX2's own header byte are all exercised, and
+`compare-daadmaker` three tapes — the 48K, the 128K and esxDOS, which are three
+interpreters behind the same loader. What the first skips is what the reference
+will not link at all; what the second skips is sources in languages its
+compiler does not speak, and ones too big for a 48K Spectrum.
 
-**None of the seven runs on a clone.** They all read `work/`, which is the
+**None of the eight runs on a clone.** They all read `work/`, which is the
 original games and the reference tooling's own checkouts — gigabytes of
 somebody else's, and not in this repository. So they are a thing you run here,
 with `work/` in place, and what runs on every push is the rest:
@@ -563,6 +565,91 @@ other way round: a `.ZX` has no palette and no compression, and its one
 difficulty is that a Spectrum interleaves its pixel rows and the file does not.
 A stride read wrong gives a picture that is all there with its eighths
 shuffled, so the fixtures are screens whose every byte says where it came from.
+
+An **MSX2 disk** is a 720K floppy of loose files, and the machine is the
+surprise of this packager: an MSX of 1985 wrote FAT12 disks, the same ones a PC
+wrote, with the same tables and the same eight-and-three names. So there is no
+format to work out and nothing of the loaders and blocks the eight-bit machines
+need — the interpreter is a `.COM`, the adventure is a file beside it, and
+MSX-DOS finds both by name.
+
+Three numbers and one sector separate it from the Atari's floppy, which the
+same writer makes: 112 names in the root where the Atari has 224, `0xF9` as the
+media descriptor where a PC writes `0xF0`, and a first sector that belongs to
+the machine rather than to MS-DOS. That last one bites. The parameter block an
+MSX reads is the one MS-DOS had in 1983 and it ends at byte 29; the fields DOS
+added later fall on byte 30, which is where an MSX boot sector keeps the code
+that starts the disk. Writing them is writing over what boots it.
+
+The interpreter is not DAAD's either. It is **msx2daad**, by Natalia Pujol,
+which is DAAD written again in C — the one `internal/vm` follows condact by
+condact — and everything about the release is its own. The pictures especially:
+every other machine here is handed pixels, and this one is handed a *recording
+of the video chip being told to draw*. An `.IM8` is a V9938 command and then
+the pixels that command is to be fed, cut into pieces that fit the engine's
+buffer. Two things in it are not guessable and `make compare-imgwizard` is what
+pins them: the first pixel does not travel with the others — it is preloaded
+into the chip's colour register, and sending it twice moves every row along by
+one — and where each piece is cut is decided by a search that shrinks its bite
+by a twentieth at a time, so a chunk one pixel out is a file that differs from
+there to the end.
+
+The pieces go in **ZX0** and the kit's own target uses run coding, which is the
+one place this deliberately writes a different file. These drawings are the
+16-bit editions' artwork, dithered, and runs are the wrong tool for it: over
+the twenty-nine of part one, run coding gets 564,992 bytes of pixels down to
+257,159 and ZX0 to 167,269. That is bytes read off a 720K floppy by a machine
+whose interpreter caches nothing — the build it ships has no RAM mapper — so it
+is a third off the wait every time a location is entered. The engine reads both;
+`internal/zx0` is the coder, and the one thing it has to get right is the
+variant, because msx2daad's decompressor is Saukas' standard one and wants the
+same format our Spectrum and Amstrad interpreters do.
+
+One limit comes with it and is enforced here rather than by the reference: ZX0
+is decompressed into a strip of video memory 11,264 bytes long, and a chunk
+asking for more than that overruns it. `imgwizard` caps that for Pletter and
+not for ZX0, so a drawing that compresses very well — a flat one, most of all —
+comes out of the reference as a file the engine cannot read. Four of the five
+fixtures in the harness are in that case, and what they check is that ours
+stopped.
+
+The character set is a picture too, because the engine draws text by copying
+glyphs out of video memory. It goes in two halves: the first thirty-two rows at
+the top of video memory and the other forty at y=256, below anything a screen
+212 rows tall can show. What moves the second half down is `GLUE.IM8`, thirteen
+bytes of which nine are a chunk that sets an offset and carries no pixels.
+Building one means the kit's own three-tool pipeline, reproduced: the glyphs
+drawn into a 256 by 72 bitmap with the control codes left out and the two
+halves rotated sixteen places in opposite directions, each wrapping into the
+row above or below. `compare-imgwizard` holds that bitmap against `chr2png`'s,
+pixel for pixel, because two of the kit's three tools no longer run — `scrconv`
+is of the PHP 5 era and stops at a static call into a class that is not static.
+
+Plain, the disk is one to read: the player boots their own MSX-DOS and types
+`MSX2DAAD`, which is how a PCW release is played off a CP/M disk and for the
+same reason — the system is not ours to hand out. `--boot` is the other answer,
+and then MSX-DOS, its command interpreter and a startup file go on in front of
+the adventure and the first sector gets the code that loads them.
+
+Two condacts of DAAD's 128 stop this interpreter rather than being ignored, and
+an adventure written for any other machine can carry them without anybody ever
+noticing. `MOUSE` is one and `CALL` the other: msx2daad has neither and puts up
+**Game Error 5, "Illegal CondAct"**, where every interpreter of 1989 reads them
+and does nothing — which is what `internal/vm` does too, deliberately and on a
+list. La Aventura Original has a `MOUSE 2` in the second entry of its opening
+process, so a straight port of it stops on this machine after the title text.
+Taking the condact out is the port's job and not the packager's: it does
+nothing anywhere, and a compiler that silently dropped what a source asked for
+would be a worse thing than an error.
+
+One byte of the database is this machine's alone, and it is worth knowing about
+because nothing says when it is wrong. Byte 2 of a DAAD header is the null
+character of `/CTL` — an underscore, 95, in every database ever made, and read
+by no interpreter — so msx2daad took it for the subtarget: which of its six
+screens the adventure was built for and how wide its characters are. A database
+carrying 95 there is asking for screen 100, and what that looks like is an
+interpreter that starts, sets up a screen and goes back to the command line
+without a word. `compare-drb` builds for the MSX2 now for that byte alone.
 
 An **Atari ST release** is loose files again, and the same reasoning gets there
 from the other direction: a 68000 machine with a FAT12 floppy and TOS on top of

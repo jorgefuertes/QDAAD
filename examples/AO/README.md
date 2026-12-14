@@ -343,7 +343,27 @@ release, so they are converted from the PC edition's. All eighty-six of them
 fit, thirty on one disk and fifty-six on the other. See
 [its README](Amstrad/PCW/README.md).
 
-## What is still not right
+### The one machine with no tree
+
+There is no MSX2 tree, and it is not because the target is unfinished: `qpack`
+writes an MSX2 disk, it boots, and the adventure plays on it. What is missing
+is the **drawings**, and they are missing in a way no packager can fix.
+
+Every other tree here carries artwork of the machine it is for — the Amstrad
+tree has the Amstrad edition's own pictures, the Spectrum trees the Spectrum
+edition's. There was never an MSX2 edition of La Aventura Original, so there is
+nothing to decompile: a screen 8 is 256 colours at 256 by 212 and the Spectrum's
+drawings are two colours to a cell of 8 by 8. Converting them is five minutes
+of arithmetic and the result is a Spectrum picture with its attributes spread
+out, which is not an MSX2 edition and should not be shipped as one.
+
+A tree without drawings is worse than none for this adventure, and the reason
+is version 3's own: `PICTURE` is a condition there, so a drawing that is not on
+the disk fails it and takes the rest of the entry with it — the location's text
+and the window it prints in. That is the +3's rule and it applies here.
+
+So the MSX2 target is tested by `compare-imgwizard`, `compare-drb` and the unit
+tests, and what it would take to make a tree is somebody drawing for a V9938.
 
 - **A stray full stop** turns up in the text window in some locations, on a line
   of its own under the input and without anything being typed.
