@@ -1,4 +1,4 @@
-.PHONY: version dist build test qtest doc compiler decompiler packager decomp-all decomp-ao recompile-all compile-all compare-drf compare-drb compare-daadmaker compare-scrmaker compare-img2daad compare-dmg compare-dsk compare-zx0 example-ao
+.PHONY: version dist build test qtest doc compiler decompiler packager decomp-all decomp-ao recompile-all compile-all compare-drf compare-drb compare-daadmaker compare-scrmaker compare-img2daad compare-dmg compare-dsk compare-imgwizard compare-zx0 example-ao
 
 # The release this is, which is the tag git last saw and not a number written
 # anywhere in the source. A tree with no tags at all still builds, and says so:
@@ -218,6 +218,12 @@ compare-img2daad:
 # Needs ADP in work/, a C++ compiler, SDL2 and libpng; says so and skips.
 compare-dmg:
 	@script/compare-dmg.sh
+
+# Holds our MSX2 pictures against imgwizard's, over the same screen dumps: the
+# chunking, the escape byte of each run and the fifteen bytes of the command.
+# Needs php with gd and work/msx2daad; says so and skips.
+compare-imgwizard:
+	@script/compare-imgwizard.sh
 
 compare-zx0:
 	@script/compare-zx0.sh
