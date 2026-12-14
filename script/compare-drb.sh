@@ -39,7 +39,7 @@ readonly QDAAD="${BUILD_DIR}/qdaad"
 # runs that straddle midnight disagree about a database they built the same.
 readonly WHEN="${WHEN:-2026-01-01}"
 
-# What to build for. Three targets rather than one, because a Spectrum build
+# What to build for. Four targets rather than one, because a Spectrum build
 # exercises the least of this: it is little-endian and unaligned, so a ZX-only
 # comparison never runs the padding or the big-endian path at all.
 #
@@ -47,7 +47,16 @@ readonly WHEN="${WHEN:-2026-01-01}"
 #   ZX      48K        little      none       0x8400
 #   PC      VGA        little      word       0x0000
 #   ST      -          big         word       0x0000
-readonly TARGETS=("ZX 48K" "PC VGA" "ST -")
+#   MSX2    8_6        little      none       0x0000
+#
+# The MSX2 is here for one byte. Everywhere else byte 2 of the header is the
+# null character of /CTL, which is an underscore in every database ever made
+# and which no interpreter reads; msx2daad took the byte for itself and puts
+# the subtarget there — which screen the adventure was built for, and how wide
+# its characters are. Getting it wrong is an interpreter that starts, sets up a
+# screen and goes back to the command line without a word, so it is worth a
+# target of its own. See drb.php:1246 and nullWordOrSubtarget.
+readonly TARGETS=("ZX 48K" "PC VGA" "ST -" "MSX2 8_6")
 
 red() { printf '\033[31m%s\033[0m\n' "$*"; }
 green() { printf '\033[32m%s\033[0m\n' "$*"; }
