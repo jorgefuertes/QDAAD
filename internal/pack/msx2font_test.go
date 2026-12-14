@@ -139,7 +139,7 @@ func indexBytes(haystack, needle []byte) int {
 // under that name and the right one.
 func TestAReleaseCarriesItsFont(t *testing.T) {
 	release, err := MSX2Release(someDatabase(), Options{
-		Language: language.LanguageSpanish, Name: "AO",
+		Language: language.LanguageSpanish, Name: "AO", Subtarget: msx2Subtarget,
 	})
 	require.NoError(t, err)
 
@@ -149,4 +149,23 @@ func TestAReleaseCarriesItsFont(t *testing.T) {
 	}
 
 	require.Equal(t, []string{msx2Interpreter, msx2Database, msx2Font}, names)
+}
+
+// The other eleven screens compile and do not package, and the whole point of
+// saying so here is that the alternative is silent: the files would come out
+// named for screen 8 and the header would ask for another one, which is an
+// interpreter that starts and stops without printing anything.
+func TestAReleaseIsOneScreenOnly(t *testing.T) {
+	for _, sub := range []string{"", "5_6", "8_8", "12_8"} {
+		_, err := MSX2Release(someDatabase(), Options{
+			Language: language.LanguageSpanish, Name: "AO", Subtarget: sub,
+		})
+		require.ErrorContains(t, err, "-s "+msx2Subtarget, "subtarget %q", sub)
+	}
+
+	// And the one that does, however it was spelled on the command line.
+	_, err := MSX2Release(someDatabase(), Options{
+		Language: language.LanguageSpanish, Name: "AO", Subtarget: "8_6",
+	})
+	require.NoError(t, err)
 }

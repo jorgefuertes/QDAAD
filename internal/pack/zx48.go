@@ -90,6 +90,10 @@ type Options struct {
 	// Language picks the interpreter. The Spectrum's carries its own system
 	// messages, so there is one per language and they are not interchangeable.
 	Language language.Language
+	// Subtarget is the variant the database was compiled for, as the compiler
+	// was given it. Only the MSX2 reads it here, and it reads it to refuse:
+	// that machine has twelve and we build one of them. See msx2Subtarget.
+	Subtarget string
 	// Name goes in the block headers, where the ROM shows it while loading.
 	// Ten characters, upper case, and the tenth is taken for a letter saying
 	// which part this is.

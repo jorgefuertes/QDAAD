@@ -3,6 +3,7 @@ package pack
 import (
 	"fmt"
 	"sort"
+	"strings"
 
 	"github.com/jorgefuertes/QDAAD/internal/media"
 	"github.com/jorgefuertes/QDAAD/internal/runtime"
@@ -46,9 +47,35 @@ const (
 	msx2Command = "COMMAND.COM"
 )
 
+// msx2Subtarget is the one of the twelve this packager builds: screen 8, six
+// pixels to the character.
+//
+// The compiler takes all twelve because DRF does, and a database for any of
+// them is a correct database — the mode is one byte of its header. A release
+// is not: the screen mode is in the interpreter, which is a separate binary per
+// screen in msx2daad's own build, and in the extension of every file it opens,
+// .IM8 here. We embed the SC8 pair and convert the pictures to screen 8, so a
+// build for screen 5 would come out as screen 8 files with a header asking for
+// screen 5 — a disk that starts and returns to the command line without a word,
+// which is the one failure on this machine with nothing on screen to explain
+// it. DAAD READY has the same single answer and hardcodes it: MSX2.BAT:76 and
+// :84 pass 8_6 to both DRF and DRB whatever else is asked for.
+const msx2Subtarget = "8_6"
+
 // MSX2Release gathers an MSX2 build: the interpreter, the adventure, the font
 // and the pictures, each one a file under the name the engine opens.
 func MSX2Release(database []byte, opts Options) (*Release, error) {
+	if !strings.EqualFold(opts.Subtarget, msx2Subtarget) {
+		named := opts.Subtarget
+		if named == "" {
+			named = "none, so the header carries the null character instead of a screen"
+		}
+
+		return nil, fmt.Errorf(
+			"an MSX2 release is screen %s and this build asks for %s: compile it "+
+				"with -s %s", msx2Subtarget, named, msx2Subtarget)
+	}
+
 	_, interpreter, err := runtime.Interpreter(runtime.MSX2, opts.Language)
 	if err != nil {
 		return nil, err

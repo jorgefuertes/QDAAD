@@ -461,7 +461,7 @@ func assemble(
 	}
 
 	opts := pack.Options{
-		Language: b.Language, Name: name,
+		Language: b.Language, Subtarget: b.Subtarget, Name: name,
 		Charset: b.Charset, Images: b.Images, Palettes: b.Palettes, Loading: b.Loading,
 		Sounds: b.Sounds,
 		// Only the desktop formats share one, and handing it to anything else
