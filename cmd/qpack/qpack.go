@@ -532,6 +532,11 @@ func assemble(
 		// way round and three names changed. See pack.AmigaRelease.
 		case arch.AMIGA:
 			return pack.AmigaRelease(b.Database, opts)
+		// The MSX2 makes it seven, and it is the oldest machine here with a
+		// filesystem: an MSX wrote the same FAT12 floppies a PC did, so its
+		// release is loose files with MS-DOS names. See pack.MSX2Release.
+		case arch.MSX2:
+			return pack.MSX2Release(b.Database, opts)
 		default:
 			return nil, notPackaged(b.Machine)
 		}
@@ -668,6 +673,15 @@ func assemble(
 
 			if opts.Boot {
 				note = "180K PCW disk with CP/M on it: it starts the adventure on its own"
+			}
+		// The MSX's floppy is a FAT12 one, which is the same disk the Atari
+		// writes with a different directory and a different first sector.
+		case arch.MSX2:
+			body, err = pack.MSX2Disk(b.Database, opts)
+			note = "720K MSX-DOS disk: boot MSX-DOS, then type MSX2DAAD"
+
+			if opts.Boot {
+				note = "720K MSX-DOS disk with the system on it: it starts the adventure on its own"
 			}
 		// The PC is packaged, and not into a disk image. It has a filesystem
 		// and DAAD's answer for it is loose files, so there is no container to
@@ -819,8 +833,8 @@ func notPackaged(machine arch.Machine) error {
 	}
 
 	return fmt.Errorf(
-		"only the Spectrum, the CPC, the PCW, the PC, the Next, the Atari ST and "+
-			"the Amiga are packaged so far, not the %s", machine)
+		"only the Spectrum, the CPC, the PCW, the PC, the Next, the Atari ST, "+
+			"the Amiga and the MSX2 are packaged so far, not the %s", machine)
 }
 
 // noContainer is the answer for a machine whose release is loose files, asked
