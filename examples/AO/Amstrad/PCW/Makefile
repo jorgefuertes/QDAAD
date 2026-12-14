@@ -34,7 +34,11 @@ TESTS := ../../test
 # leave no room for CP/M, so it would have to be swapped in from the A> prompt
 # anyway, and getting back to that prompt would mean quitting the adventure
 # first. One rule for both disks is worth more than saving one word of typing.
-dist: build
+# Nothing is packaged for a machine until the adventure has been played
+# through here first. A release is slow to check by hand and a database is
+# not: qrun plays the same source this is about to build, so a tree that
+# cannot be played is a tree that does not get written.
+dist: test build
 	@mkdir -p dist
 	@for part in 1 2; do \
 		$(QPACK) -f dsk -o dist/AO$$part --name AO$$part \
@@ -60,6 +64,7 @@ test:
 			-T $(TESTS)/part$$part-extended.qtest \
 			-T $(TESTS)/part$$part-death-extended.qtest || exit 1; \
 	done
+	@$(QRUN) -i tmp/qtest-part1.ddb -T $(TESTS)/inventory.qtest
 
 clean:
 	@rm -rf tmp dist

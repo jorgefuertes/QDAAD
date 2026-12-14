@@ -31,7 +31,11 @@ TESTS := ../../test
 # Each one holds AOn.NEX and a DATA folder with the rest, so the contents of
 # dist/ go to the root of a card and each part gets its own folder with one
 # thing in it to launch.
-dist: build
+# Nothing is packaged for a machine until the adventure has been played
+# through here first. A release is slow to check by hand and a database is
+# not: qrun plays the same source this is about to build, so a tree that
+# cannot be played is a tree that does not get written.
+dist: test build
 	@mkdir -p dist
 	@for part in 1 2; do \
 		$(QPACK) -f dir --compress -o dist/AO$$part --name AO$$part \
@@ -56,6 +60,7 @@ test:
 			-T $(TESTS)/part$$part-extended.qtest \
 			-T $(TESTS)/part$$part-death-extended.qtest || exit 1; \
 	done
+	@$(QRUN) -i tmp/qtest-part1.ddb -T $(TESTS)/inventory.qtest
 
 clean:
 	@rm -rf tmp dist

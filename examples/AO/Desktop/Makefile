@@ -10,11 +10,12 @@
 # QDAAD and QPACK are overridable, so an installed build is one assignment
 # away:  make dist QDAAD=qdaad QPACK=qpack
 
-.PHONY: dist build clean
+.PHONY: dist build clean test
 
 ROOT  := ../../..
 QDAAD ?= go run $(ROOT)/cmd/qdaad
 QPACK ?= go run $(ROOT)/cmd/qpack
+QRUN  ?= go run $(ROOT)/cmd/qrun
 
 # This tree holds two .sce and no assets at all. The tables and the text are
 # the PC's, because a desktop release is a PC build — DAAD READY's three
@@ -25,6 +26,9 @@ QPACK ?= go run $(ROOT)/cmd/qpack
 # edition's are four colours of CGA and the 68000 editions' are sixteen, and
 # this is the one release of the three that has 256 to spend. See README.md.
 SOURCES := .
+
+# The walkthroughs, shared with every other tree.
+TESTS := ../test
 
 # No --lines, which is the PC tree's answer and not the Atari's.
 #
@@ -49,7 +53,11 @@ SOURCES := .
 # dist/AO1-win, dist/AO1-macos and dist/AO1-linux.
 SYSTEMS := win,macos,linux
 
-dist: build
+# Nothing is packaged for a machine until the adventure has been played
+# through here first. A release is slow to check by hand and a database is
+# not: qrun plays the same source this is about to build, so a tree that
+# cannot be played is a tree that does not get written.
+dist: test build
 	@mkdir -p dist
 	@for part in 1 2; do \
 		$(QPACK) -f $(SYSTEMS) -o dist/AO$$part --name AO$$part \
@@ -62,6 +70,24 @@ build:
 		$(QDAAD) compile -i $(SOURCES)/part$$part/game.sce -o tmp/build-part$$part \
 			-f build -m pc -s vga256 -v 3 --part $$part || exit 1; \
 	done
+
+# Played through before anything is packaged. The database is the same
+# adventure the release carries, so qrun answering for it is worth more than
+# a release nobody has started — and it costs seconds where looking costs an
+# emulator.
+#
+# Compiled for the PC because qrun plays a database and not a release, and
+# this tree's sources are the PC's: see SOURCES above.
+test:
+	@mkdir -p tmp
+	@for part in 1 2; do \
+		$(QDAAD) compile -i $(SOURCES)/part$$part/game.sce -o tmp/qtest-part$$part \
+			-f ddb -m pc -s vga256 -v 3 --part $$part || exit 1; \
+		$(QRUN) -i tmp/qtest-part$$part.ddb \
+			-T $(TESTS)/part$$part-extended.qtest \
+			-T $(TESTS)/part$$part-death-extended.qtest || exit 1; \
+	done
+	@$(QRUN) -i tmp/qtest-part1.ddb -T $(TESTS)/inventory.qtest
 
 clean:
 	@rm -rf tmp dist

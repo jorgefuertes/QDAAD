@@ -24,7 +24,11 @@ QRUN  ?= go run $(ROOT)/cmd/qrun
 # -extended ones, which are the same walkthroughs quoting the long texts.
 TESTS := ../../test
 
-dist: dsk cdt cdt128
+# Nothing is packaged for a machine until the adventure has been played
+# through here first. A release is slow to check by hand and a database is
+# not: qrun plays the same source this is about to build, so a tree that
+# cannot be played is a tree that does not get written.
+dist: test dsk cdt cdt128
 
 # GENERIC is the picture that stands in for the ones that do not fit, and it is
 # the adventure's own: the one it puts up for a location with no drawing. The
@@ -98,6 +102,7 @@ test:
 			-T $(TESTS)/part$$part-extended.qtest \
 			-T $(TESTS)/part$$part-death-extended.qtest || exit 1; \
 	done
+	@$(QRUN) -i tmp/qtest-part1.ddb -T $(TESTS)/inventory.qtest
 
 clean:
 	@rm -rf tmp dist

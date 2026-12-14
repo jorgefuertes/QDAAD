@@ -22,7 +22,11 @@ TESTS := ../../test
 
 # Both tape formats, because they are the same blocks and the choice is the
 # loader's: the TZX is the TAP with a signature and a pause after each block.
-dist:
+# Nothing is packaged for a machine until the adventure has been played
+# through here first. A release is slow to check by hand and a database is
+# not: qrun plays the same source this is about to build, so a tree that
+# cannot be played is a tree that does not get written.
+dist: test
 	@mkdir -p tmp dist
 	@for part in 1 2; do \
 		$(QDAAD) compile -i part$$part/game.sce -o tmp/build-part$$part \
@@ -43,6 +47,7 @@ test:
 			-T $(TESTS)/part$$part.qtest \
 			-T $(TESTS)/part$$part-death.qtest || exit 1; \
 	done
+	@$(QRUN) -i tmp/qtest-part1.ddb -T $(TESTS)/inventory.qtest
 
 clean:
 	@rm -rf tmp dist
