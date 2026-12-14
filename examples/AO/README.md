@@ -104,10 +104,13 @@ reference's own tool, because its way of doing it cannot work on this art.
 
 ## What to look at on a new machine
 
-Five things came out wrong, and none of them failed a test: every one is the
-adventure looking wrong rather than the build breaking. They are fixed in the
-trees that are 53 columns wide — the PC's, and the three that include it — and
-the list stays here because the next machine has to be looked at for them.
+Seven things came out wrong, and none of them failed a test: every one is the
+adventure looking wrong rather than the build breaking. The first five are
+fixed in the trees that are 53 columns wide — the PC's, and the three that
+include it — and the last two are not defects of any tree here at all but of
+how a new one is put together, which is why they were found the day an MSX2
+was tried. The list stays because the next machine has to be looked at for all
+of them.
 
 **1. The prompt was not centred.** The `ANYKEY` of the start screen puts its
 cursor with a `PRINTAT`, and the column was 20, which is the middle of forty.
@@ -189,14 +192,44 @@ What it deliberately does not ask is that a line be centred on the *screen*. The
 Spectrum's own text of 1989 is centred for about thirty of its forty-two
 columns, and that is how the adventure looked.
 
+**6. The three declarations travel together, and two of them fail silently.**
+A source names its character set, its drawings and its loading screen:
+
+```text
+; qdaad: charset=gfx/chr/udg.chr
+; qdaad: images=gfx/scr
+; qdaad: loading=gfx/loading.pcx
+```
+
+Only the middle one is missed when it is gone. Without `loading=` there is no
+title picture and nothing says so. Without `charset=` the build falls back on
+the stock AD8x6.CHR and **the objects lose their icons** — the little drawing
+after "Una botella" is `#g`, two characters and `#t` in the object's text, and
+those two characters live in the upper half of the adventure's own `.chr`. With
+the stock set they come out as whatever happens to sit at those codes, which
+reads as line noise and looks like a text bug rather than a missing file.
+
+**7. The drawings and the sources are a pair, and so is the loading screen.**
+A tree's artwork is numbered the way its own edition numbers it. The Spectrum
+has drawings 002, 026, 029, 030 and 044; no 16-bit edition has any of them, and
+the 16-bit editions have 200, the death screen, which the Spectrum has not.
+Build one tree's sources against another's artwork and the misses are silent:
+`PICTURE` is a condition in version 3, so each one that is not there abandons
+the rest of its entry. The way it shows is a drawing coming up and then the
+generic AD logo painting over it, which is flag 40 never being set — see the
++3 notes for what that flag is and who sets it.
+
+The loading screens differ the same way and more plainly: the PC's is four
+colours and the Amiga's and the Atari's are sixteen.
+
 **And what still has to be looked at by eye.** A new machine goes in the table
 in that test, which is the moment to think about it; then run it and look at the
-start screen, the opening text, a location description and a death.
+start screen, the opening text, a location description, an object with an icon,
+and a death.
 
 Each tree has a `Makefile` of its own — `dist`, `test` and `clean`, run from
 the tree's own directory, writing into a `dist/` and a `tmp/` beside the
 sources — and a README with the commands it stands for. From the root,
-
 
 The Amstrad tree is the +3 Extended one with its pictures swapped: same text,
 and everything drawn taken out of the Amstrad edition of 1989 instead of the
