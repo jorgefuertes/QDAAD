@@ -594,24 +594,23 @@ one — and where each piece is cut is decided by a search that shrinks its bite
 by a twentieth at a time, so a chunk one pixel out is a file that differs from
 there to the end.
 
-The pieces go in **ZX0** and the kit's own target uses run coding, which is the
-one place this deliberately writes a different file. These drawings are the
-16-bit editions' artwork, dithered, and runs are the wrong tool for it: over
-the twenty-nine of part one, run coding gets 564,992 bytes of pixels down to
-257,159 and ZX0 to 167,269. That is bytes read off a 720K floppy by a machine
-whose interpreter caches nothing — the build it ships has no RAM mapper — so it
-is a third off the wait every time a location is entered. The engine reads both;
-`internal/zx0` is the coder, and the one thing it has to get right is the
-variant, because msx2daad's decompressor is Saukas' standard one and wants the
-same format our Spectrum and Amstrad interpreters do.
+The pieces go in **run coding**, which is what the kit's target uses, and that
+is a speed decision rather than a size one. The engine reads raw, run coding
+and ZX0, and the three were timed on a Philips NMS 8250 over the same drawing,
+counting the machine's own jiffies inside the interpreter:
 
-One limit comes with it and is enforced here rather than by the reference: ZX0
-is decompressed into a strip of video memory 11,264 bytes long, and a chunk
-asking for more than that overruns it. `imgwizard` caps that for Pletter and
-not for ZX0, so a drawing that compresses very well — a flat one, most of all —
-comes out of the reference as a file the engine cannot read. Four of the five
-fixtures in the harness are in that case, and what they check is that ours
-stopped.
+| | read | draw | total |
+|---|---|---|---|
+| run coding | 0.36 s | 0.26 s | **0.62 s** |
+| raw | 0.94 s | 0.12 s | 1.06 s |
+| ZX0 | 0.24 s | 4.28 s | 4.52 s |
+
+ZX0 makes much the smallest file — 160 KiB against 257 for the twenty-nine
+drawings of part one — and is **seven times slower to draw**, which is the
+whole lesson of this target. `unRLE_Data` and `copyCmdData` stream straight
+into the chip's data port; `dzx0Data` cannot, because it decompresses into a
+hidden strip of video memory and then copies that back out, and the round trip
+costs far more than the bytes it saved reading.
 
 The character set is a picture too, because the engine draws text by copying
 glyphs out of video memory. It goes in two halves: the first thirty-two rows at
