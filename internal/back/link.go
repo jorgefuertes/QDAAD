@@ -12,6 +12,7 @@ package back
 
 import (
 	"fmt"
+	"math"
 	"sort"
 	"strconv"
 	"strings"
@@ -938,7 +939,23 @@ func (l *linker) operand(c ddb.Condact, i int, p ddb.Param) byte {
 		return byte(p.Value)
 	}
 
-	scaled := (p.Value.Int()*noteLength(l.opts.Machine, l.opts.Subtarget) + wholeNote/2) / wholeNote
+	// In floating point, and on purpose, because the number that comes out of
+	// it is not always the number exact arithmetic would give.
+	//
+	// The reference divides first and multiplies after — round($v * ($base /
+	// 200)) — and the quotient is rarely a number a double can hold. On an
+	// MSX2 the ratio is 230/200, which comes out a hair under 1.15, so a pause
+	// of 50 is 57.49999999999999 rather than 57.5 and rounds down where whole
+	// numbers would round up. Every MSX2 database in the world carries the
+	// first answer.
+	//
+	// It is a fiftieth of a second either way and not worth a difference. What
+	// it would cost is the alarm: compare-drb goes red on thirty sources for a
+	// pause nobody can hear, and a harness that is always red is a harness
+	// nobody reads. So the arithmetic is the reference's, down to the order of
+	// the two operations. drb.php:876 and 897.
+	ratio := float64(noteLength(l.opts.Machine, l.opts.Subtarget)) / float64(wholeNote)
+	scaled := int(math.Round(float64(p.Value.Int()) * ratio))
 
 	return byte(min(scaled, maxPauseLength))
 }
