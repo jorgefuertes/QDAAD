@@ -40,7 +40,7 @@ import (
 //
 //go:embed assets/zx assets/zx48 assets/zx128 assets/zxplus3 assets/zxuno
 //go:embed assets/zxesxdos assets/cpc assets/c64 assets/cp4 assets/msx1
-//go:embed assets/msx2 assets/pcw assets/st assets/amiga assets/pc
+//go:embed assets/msx assets/msx2 assets/pcw assets/st assets/amiga assets/pc
 //go:embed assets/nextdaad
 //go:embed assets/windows assets/linux assets/macos
 var assets embed.FS
@@ -157,7 +157,23 @@ var runtimes = map[Target]Runtime{
 			language.LanguageEnglish: "msx2/msx2daad_3.0.1_EN_SC8.com",
 			language.LanguageSpanish: "msx2/msx2daad_3.0.1_ES_SC8.com",
 		},
-		companions: []string{"msx2/GLUE.IM8"},
+		// FONT.IM8 is the engine's own character set, already in the format it
+		// reads, and GLUE.IM8 is the thirteen bytes that put the second half
+		// of one off the bottom of the screen. Both are msx2daad's.
+		//
+		// And then MSX-DOS, which is nobody's here: an interpreter that is a
+		// .COM file needs an operating system to be a .COM file for, and this
+		// machine's belongs to ASCII and Microsoft. It travels for the same
+		// reason the PCW carries Amstrad's CP/M — so that --boot can write a
+		// disk that starts on its own — and for the same reason it is only
+		// written when that is asked for.
+		// AD8x6.CHR is the Spectrum's folder and the whole kit's font: DAAD
+		// READY passes it to every target as FONT6, this one included, and it
+		// is converted into FONT.IM8 at packaging time.
+		companions: []string{
+			"msx2/GLUE.IM8", "zx/AD8x6.CHR",
+			"msx/MSXBOOT.BIN", "msx/MSXDOS.SYS", "msx/COMMAND.COM",
+		},
 	},
 	PCW: {
 		interpreter: map[language.Language]string{
