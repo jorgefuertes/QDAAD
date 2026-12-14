@@ -650,6 +650,20 @@ carrying 95 there is asking for screen 100, and what that looks like is an
 interpreter that starts, sets up a screen and goes back to the command line
 without a word. `compare-drb` builds for the MSX2 now for that byte alone.
 
+The same byte is why a release here is one screen and not twelve. The compiler
+takes all of them, because a database for any of them is a correct database,
+but msx2daad builds a binary per screen and the kit ships the one for screen 8
+— so a build for screen 5 would come out as screen 8 files with a header asking
+for screen 5, which is that same silent return to the command line. `qpack`
+refuses it and names the subtarget to compile with. DAAD READY gives the same
+single answer and hardcodes it.
+
+[`examples/AO/MSX2`](examples/AO/MSX2/README.md) is the tree: the extended
+sources laid out for forty-two columns, with the Atari ST edition's drawings
+converted by `script/msx2pic` — 320 by 200 in sixteen colours into a screen
+that holds 256 — and the `MOUSE` commented where it was. There is no `CALL` in
+this adventure to take out.
+
 An **Atari ST release** is loose files again, and the same reasoning gets there
 from the other direction: a 68000 machine with a FAT12 floppy and TOS on top of
 it has a filesystem, so the release is the names the interpreter opens.

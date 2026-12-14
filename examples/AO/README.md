@@ -327,9 +327,9 @@ Everything else — the other `.sce` files, `udg.chr` and the `.scr` — comes o
 of the decompiler untouched. Left out are the `.png` and the `.plot`: they are
 derived, for looking at rather than building with.
 
-## The five trees
+## The six trees
 
-Five trees and not one with five destinations, because they do diverge for
+Six trees and not one with six destinations, because they do diverge for
 real. `48` and `+3` are the same adventure on two media and differ only in
 **how many drawings each one carries**; `+3_Extended` is the one that differs
 in what it says, and it is the reason the trees were kept apart in the first
@@ -376,27 +376,23 @@ release, so they are converted from the PC edition's. All eighty-six of them
 fit, thirty on one disk and fifty-six on the other. See
 [its README](Amstrad/PCW/README.md).
 
-### The one machine with no tree
+### The MSX2
 
-There is no MSX2 tree, and it is not because the target is unfinished: `qpack`
-writes an MSX2 disk, it boots, and the adventure plays on it. What is missing
-is the **drawings**, and they are missing in a way no packager can fix.
+`MSX2` is the extended sources laid out for forty-two columns, and the second
+tree whose drawings come from another machine: there was no MSX2 edition
+either, so they are converted from the **16-bit editions'** — 320 by 200 in
+sixteen colours into a screen 8, which holds 256 at 256 by 212. The converter
+is in the tree. All eighty-five fit, with room on both disks for MSX-DOS if a
+disk is asked to start on its own.
 
-Every other tree here carries artwork of the machine it is for — the Amstrad
-tree has the Amstrad edition's own pictures, the Spectrum trees the Spectrum
-edition's. There was never an MSX2 edition of La Aventura Original, so there is
-nothing to decompile: a screen 8 is 256 colours at 256 by 212 and the Spectrum's
-drawings are two colours to a cell of 8 by 8. Converting them is five minutes
-of arithmetic and the result is a Spectrum picture with its attributes spread
-out, which is not an MSX2 edition and should not be shipped as one.
+The interpreter is the one thing here that is not DAAD's: msx2daad, by Natalia
+Pujol, which is DAAD written again in C. Two of its differences are in this
+tree's source — `MOUSE` taken out, and the inventory written `> I _` — and
+[its README](MSX2/README.md) says what they are.
 
-A tree without drawings is worse than none for this adventure, and the reason
-is version 3's own: `PICTURE` is a condition there, so a drawing that is not on
-the disk fails it and takes the rest of the entry with it — the location's text
-and the window it prints in. That is the +3's rule and it applies here.
-
-So the MSX2 target is tested by `compare-imgwizard`, `compare-drb` and the unit
-tests, and what it would take to make a tree is somebody drawing for a V9938.
+Of the twelve screen modes the compiler accepts for this machine, a release is
+screen 8 with a six-pixel font and `qpack` refuses the rest, which is the same
+single answer DAAD READY gives.
 
 - **A stray full stop** turns up in the text window in some locations, on a line
   of its own under the input and without anything being typed.
