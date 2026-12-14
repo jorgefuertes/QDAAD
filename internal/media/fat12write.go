@@ -44,6 +44,35 @@ const (
 	Floppy720K Floppy = 1440
 )
 
+// fat12Layout is what one machine's FAT12 floppy has that another's does not.
+//
+// The geometry is most of it and the rest is the first sector. Two machines
+// read these disks and they disagree about that sector: an Atari takes an
+// MS-DOS one whole, jump instruction and signature and all, and an MSX boots by
+// loading it and running the code inside it, so there the code is the machine's
+// own and only the parameters are ours to write.
+type fat12Layout struct {
+	sectors        int
+	clusterSectors int
+	rootEntries    int
+	fatSectors     int
+	// media is the descriptor, which goes in the boot sector and again in the
+	// first entry of every table. 0xF0 is what a PC calls a 1.44M floppy and
+	// what every tool writes on a 720K one anyway; 0xF9 is what an MSX writes
+	// and what its own disks carry.
+	media byte
+	// oem is the eight bytes nothing reads and every tool fills in.
+	oem string
+	// boot is the sector to build on, for a machine that runs it. Empty leaves
+	// the parameters and nothing else, which is what a disk says when it has
+	// no system on it to start.
+	boot []byte
+	// msdos asks for the trappings an MS-DOS boot sector carries beyond the
+	// parameters: the jump, the extended fields and the signature. They are a
+	// machine's and not a format's, which is why they are a question here.
+	msdos bool
+}
+
 // FAT12Disk lays out a floppy and the files on it.
 //
 // The files go on in the order they are given, each from the first free
@@ -51,13 +80,22 @@ const (
 // the front. There are no directories: a DAAD release is a handful of files in
 // the root and nothing has ever wanted more.
 func FAT12Disk(size Floppy, files []File, when time.Time) ([]byte, error) {
-	sectors := int(size)
+	return fat12Write(fat12Layout{
+		sectors:        int(size),
+		clusterSectors: 2,
+		rootEntries:    224,
+		fatSectors:     3,
+		media:          fatMediaFloppy,
+		oem:            "MSDOS5.0",
+		msdos:          true,
+	}, files, when)
+}
 
-	const (
-		clusterSectors = 2
-		rootEntries    = 224
-		fatSectors     = 3
-	)
+func fat12Write(layout fat12Layout, files []File, when time.Time) ([]byte, error) {
+	sectors := layout.sectors
+	clusterSectors := layout.clusterSectors
+	rootEntries := layout.rootEntries
+	fatSectors := layout.fatSectors
 
 	root := fatReserved + fatCopies*fatSectors
 	data := root + rootEntries*fatDirEntrySize/fatSectorSize
@@ -70,13 +108,13 @@ func FAT12Disk(size Floppy, files []File, when time.Time) ([]byte, error) {
 
 	out := make([]byte, sectors*fatSectorSize)
 
-	fatBoot(out, sectors, clusterSectors, rootEntries, fatSectors)
+	fatBoot(out, layout)
 
 	// The first two entries of a table are not clusters: they hold the media
 	// descriptor and a pair of end markers, which is how a reader tells a
 	// formatted disk from a blank one.
 	table := make([]uint16, clusters+fatFirstCluster)
-	table[0] = 0xF00 | fatMediaFloppy
+	table[0] = 0xF00 | uint16(layout.media)
 	table[1] = fatEndOfChain
 
 	next := fatFirstCluster
@@ -135,37 +173,58 @@ func FAT12Disk(size Floppy, files []File, when time.Time) ([]byte, error) {
 // fatBoot writes the BIOS parameter block, which is the whole of what a reader
 // needs and most of what the sector holds.
 //
-// The jump at the front and the 0xAA55 at the end are an x86 program's, and
-// neither machine that reads this disk is one: a 68000 ignores both and TOS
-// reads the block between them. They go in because every tool writes them and a
-// disk without them is one a PC will not touch.
-func fatBoot(out []byte, sectors, clusterSectors, rootEntries, fatSectors int) {
+// The parameters are always ours, whoever wrote the rest of the sector. A
+// machine-supplied boot sector is code with a hole in it: the code knows how to
+// find and load a system file and knows nothing about the disk it is on, so it
+// reads the geometry out of these same fields. Carrying somebody else's numbers
+// with their code would be carrying their disk.
+func fatBoot(out []byte, layout fat12Layout) {
 	boot := out[:fatSectorSize]
 
-	copy(boot, []byte{0xEB, 0x3C, 0x90})
-	copy(boot[3:], "MSDOS5.0")
+	copy(boot, layout.boot)
+
+	if layout.msdos {
+		// The jump at the front and the 0xAA55 at the end are an x86
+		// program's, and the machine that reads this disk is not one: a 68000
+		// ignores both and TOS reads the block between them. They go in
+		// because every tool writes them and a disk without them is one a PC
+		// will not touch.
+		copy(boot, []byte{0xEB, 0x3C, 0x90})
+
+		boot[36] = 0x00 // the drive: zero is a floppy
+		boot[38] = 0x29 // what says the three fields below are there
+
+		binary.LittleEndian.PutUint32(boot[39:], 0x12345678)
+		copy(boot[43:], "           ") // no label
+		copy(boot[54:], "FAT12   ")
+
+		binary.LittleEndian.PutUint16(boot[510:], fatBootSignature)
+	}
+
+	copy(boot[3:], layout.oem)
 
 	binary.LittleEndian.PutUint16(boot[11:], fatSectorSize)
-	boot[13] = byte(clusterSectors)
+	boot[13] = byte(layout.clusterSectors)
 	binary.LittleEndian.PutUint16(boot[14:], fatReserved)
 	boot[16] = fatCopies
-	binary.LittleEndian.PutUint16(boot[17:], uint16(rootEntries))
-	binary.LittleEndian.PutUint16(boot[19:], uint16(sectors))
-	boot[21] = fatMediaFloppy
-	binary.LittleEndian.PutUint16(boot[22:], uint16(fatSectors))
+	binary.LittleEndian.PutUint16(boot[17:], uint16(layout.rootEntries))
+	binary.LittleEndian.PutUint16(boot[19:], uint16(layout.sectors))
+	boot[21] = layout.media
+	binary.LittleEndian.PutUint16(boot[22:], uint16(layout.fatSectors))
 	binary.LittleEndian.PutUint16(boot[24:], 9) // sectors to a track
 	binary.LittleEndian.PutUint16(boot[26:], 2) // and two sides
-	binary.LittleEndian.PutUint32(boot[28:], 0) // nothing hidden in front
-	binary.LittleEndian.PutUint32(boot[32:], 0) // and the count fits in a word
+	binary.LittleEndian.PutUint16(boot[28:], 0) // nothing hidden in front
 
-	boot[36] = 0x00 // the drive: zero is a floppy
-	boot[38] = 0x29 // what says the three fields below are there
-
-	binary.LittleEndian.PutUint32(boot[39:], 0x12345678)
-	copy(boot[43:], "           ") // no label
-	copy(boot[54:], "FAT12   ")
-
-	binary.LittleEndian.PutUint16(boot[510:], fatBootSignature)
+	// And there the block ends on the machine that wrote one of these first.
+	// MS-DOS grew it twice — the hidden sectors became a long word and a
+	// second count was added for disks too big for the first — and an MSX
+	// knows nothing of either: byte 30 is where its boot sector keeps its own
+	// code, so writing the later fields would be writing over the code that
+	// starts the disk.
+	if layout.msdos {
+		binary.LittleEndian.PutUint16(boot[30:], 0)
+		binary.LittleEndian.PutUint32(boot[32:], 0)
+	}
 }
 
 // fatTable packs the twelve-bit entries, which share bytes in pairs: the first
