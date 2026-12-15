@@ -104,7 +104,7 @@ reference's own tool, because its way of doing it cannot work on this art.
 
 ## What to look at on a new machine
 
-Seven things came out wrong, and none of them failed a test: every one is the
+Eight things came out wrong, and none of them failed a test: every one is the
 adventure looking wrong rather than the build breaking. The first five are
 fixed in the trees that are 53 columns wide — the PC's, and the three that
 include it — and the last two are not defects of any tree here at all but of
@@ -222,10 +222,38 @@ generic AD logo painting over it, which is flag 40 never being set — see the
 The loading screens differ the same way and more plainly: the PC's is four
 colours and the Amiga's and the Atari's are sixteen.
 
+**8. The generic covers a location whose picture is painted under another
+number.** This is defect 7's mechanism on its own, and it bites even when every
+drawing a tree needs is present, so it is worth checking separately.
+
+Flag 40 is what says "this location has a drawing of its own". The loop does
+`CLEAR 40 / PICTURE @38 / DISPLAY 0 / SET 40`, and the `SET` is reached only if
+that `PICTURE` found something — a drawing numbered after the *location*. Table
+3 then paints the generic wherever `ZERO 40`.
+
+So any location whose picture table 3 paints under a **different** number needs
+a drawing of its own number anyway. Without it the location's own picture comes
+up correctly and the generic lands on top of it a moment later, which is what it
+looks like from the chair: the right drawing, then the wrong one.
+
+Found this way, by eye, on the Commodore: location 3 of part two is the gate,
+table 3 paints 107 for it open and 106 for it closed, and there is no drawing
+003. Location 26 of part one is the same shape and is saved only because 026
+happens to exist.
+
+**It is checked mechanically**, which is what makes it a review and not a
+hunch. Pull every `AT n` entry out of `processes.sce` that carries a `PICTURE m`
+with `m` different from `n`, and ask whether the tree has a drawing numbered
+`n`. Where it has not, either guard the generic — `NOTAT n` beside the `NOTAT`
+that is already there — or give the location its own drawing. Watch for the one
+false positive: a location that paints the generic itself on purpose, as 54 of
+part two does after showing 82.
+
 **And what still has to be looked at by eye.** A new machine goes in the table
 in that test, which is the moment to think about it; then run it and look at the
 start screen, the opening text, a location description, an object with an icon,
-and a death.
+a death, and a location whose drawing changes with the state of something — the
+padlock at the cave door in part one, the gate in part two.
 
 Each tree has a `Makefile` of its own — `dist`, `test` and `clean`, run from
 the tree's own directory, writing into a `dist/` and a `tmp/` beside the
