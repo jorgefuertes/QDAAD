@@ -17,7 +17,7 @@ shipped on in 1989, and write a tape you can play**.
 The round trip is not a claim, it is a target in the Makefile.
 `examples/AO/` holds La Aventura Original decompiled, converted from version 1
 to version 3, and corrected by hand where the conversion cannot yet manage;
-`make example-ao` builds it into every medium the port has — eleven trees, each
+`make example-ao` builds it into every medium the port has — twelve trees, each
 with a Makefile of its own. Part one of
 the +3 disk has been played from start to finish in ZEsarUX, and part two as
 far as anybody has got. See [its README](examples/AO/README.md).

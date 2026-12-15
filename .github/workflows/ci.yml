@@ -81,7 +81,7 @@ jobs:
   #
   #	desktop       Desktop                            113s
   #	sixteen-bit   Atari ST, Amiga                     96s
-  #	eight-bit     Next and the seven eight-bit trees   49s
+  #	eight-bit     Next and the eight eight-bit trees   49s
   #
   # Desktop is alone because it is 113 of those 258 seconds by itself: three
   # releases of two parts, and the one target here with 256 colours to encode.
@@ -105,7 +105,7 @@ jobs:
               examples/AO/ZXSpectrum/Next examples/AO/ZXSpectrum/48
               examples/AO/ZXSpectrum/+3 examples/AO/ZXSpectrum/+3_Extended
               examples/AO/Amstrad/CPC examples/AO/Amstrad/PCW examples/AO/PC
-              examples/AO/Commodore/64
+              examples/AO/Commodore/64 examples/AO/MSX2
     steps:
       - uses: actions/checkout@v7
 

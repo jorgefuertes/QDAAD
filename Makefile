@@ -246,7 +246,7 @@ decomp-ao:
 # The building is not done here. Each tree has a Makefile of its own — dist,
 # test and clean, run from the tree's own directory — and a README with the
 # commands it stands for; this walks them, which is what CI needs and what
-# nobody wants to type ten times. See examples/AO/README.md.
+# nobody wants to type twelve times. See examples/AO/README.md.
 #
 # A tree is named rather than found with a wildcard, so that a new one is added
 # on purpose and a renamed one fails here instead of being quietly skipped.
@@ -258,6 +258,7 @@ AO_TREES := \
 	examples/AO/Amstrad/CPC \
 	examples/AO/Amstrad/PCW \
 	examples/AO/Commodore/64 \
+	examples/AO/MSX2 \
 	examples/AO/PC \
 	examples/AO/Atari/ST \
 	examples/AO/Amiga \

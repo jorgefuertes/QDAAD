@@ -83,6 +83,22 @@ go run ../../../script/msx2pic ../Atari/ST/part1/gfx/scr part1/gfx/scr
 go run ../../../script/msx2pic ../Atari/ST/part1/gfx/loading.pcx part1/gfx/loading.scr
 ```
 
+**Two of them come from the PC's tree instead**, and they are the two no 16-bit
+edition has: drawing 44 in part one, the frame the title credits are printed
+inside, and drawing 1 in part two, which is the same frame with that part's
+title in it. The Atari archive has neither — its drawings are indexed by the
+location that uses them, and those two belong to no location — so a tree built
+from it alone asks for both and has neither. A `PICTURE` that finds nothing is
+a condition that fails, and here the entry it abandons is the one that draws
+the frame, so the credits printed on a black screen and the second part had no
+cover at all. They are the PC's, 256 by 176 in CGA's four colours, through the
+same converter:
+
+```sh
+go run ../../../script/msx2pic ../PC/part1/gfx/scr/044.pcx part1/gfx/scr/044.scr
+go run ../../../script/msx2pic ../PC/part2/gfx/scr/001.pcx part2/gfx/scr/001.scr
+```
+
 320 into 256 is four fifths, so the height goes with it and 200 becomes 160,
 which keeps the proportions and leaves the rest of the screen for the text —
 and 256 is as wide as the screen gets, so the ratio is not a choice. Each pixel
