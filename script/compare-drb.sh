@@ -39,7 +39,7 @@ readonly QDAAD="${BUILD_DIR}/qdaad"
 # runs that straddle midnight disagree about a database they built the same.
 readonly WHEN="${WHEN:-2026-01-01}"
 
-# What to build for. Four targets rather than one, because a Spectrum build
+# What to build for. Five targets rather than one, because a Spectrum build
 # exercises the least of this: it is little-endian and unaligned, so a ZX-only
 # comparison never runs the padding or the big-endian path at all.
 #
@@ -48,6 +48,7 @@ readonly WHEN="${WHEN:-2026-01-01}"
 #   PC      VGA        little      word       0x0000
 #   ST      -          big         word       0x0000
 #   MSX2    8_6        little      none       0x0000
+#   C64     -          little      none       0x3880
 #
 # The MSX2 is here for one byte. Everywhere else byte 2 of the header is the
 # null character of /CTL, which is an underscore in every database ever made
@@ -56,7 +57,19 @@ readonly WHEN="${WHEN:-2026-01-01}"
 # its characters are. Getting it wrong is an interpreter that starts, sets up a
 # screen and goes back to the command line without a word, so it is worth a
 # target of its own. See drb.php:1246 and nullWordOrSubtarget.
-readonly TARGETS=("ZX 48K" "PC VGA" "ST -" "MSX2 8_6")
+#
+# The C64 is here for the base address, which is the second non-zero one in the
+# table and the only one that is not a Spectrum's: 0x3880, under an interpreter
+# that loads low. A database for it is the Spectrum's layout measured from
+# somewhere else, so a pointer written as an offset instead of an address comes
+# out wrong here and right on three of the other four.
+#
+# It is run WITHOUT -ch, which DAAD READY passes for this machine and the
+# Plus/4. That flag puts the base address in front of the database as two bytes
+# and changes nothing inside it (drb.php:1493-1509), and on this side those two
+# bytes are the packager's — see pack.c64Header. So what is compared is the
+# database, which is what this harness is for.
+readonly TARGETS=("ZX 48K" "PC VGA" "ST -" "MSX2 8_6" "C64 -")
 
 red() { printf '\033[31m%s\033[0m\n' "$*"; }
 green() { printf '\033[32m%s\033[0m\n' "$*"; }
