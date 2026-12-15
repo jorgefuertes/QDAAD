@@ -31,6 +31,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/jorgefuertes/QDAAD/internal/media"
 )
 
 // The shape of a mode 1 display, which internal/pack/cpcimages.go explains:
@@ -162,22 +164,66 @@ func run(source, destination string) error {
 }
 
 func convert(source, destination string) error {
-	screen, err := os.ReadFile(source)
+	raw, err := os.ReadFile(source)
 	if err != nil {
 		return err
 	}
 
-	inks, err := readPalette(source)
-	if err != nil {
-		return err
+	var art []byte
+
+	// A .pcx is the sixteen-bit editions' way of carrying a drawing, and this
+	// takes one for the sake of the few the Amstrad set does not have: the
+	// skull of the death screen is drawing 200, the Atari and the MSX2 have it
+	// and no eight-bit edition does. See the tree's README.
+	if strings.EqualFold(filepath.Ext(source), ".pcx") {
+		art, err = fromPCX(raw)
+	} else {
+		var inks [4]uint8
+
+		if inks, err = readPalette(source); err == nil {
+			art, err = toArt(raw, inks)
+		}
 	}
 
-	art, err := toArt(screen, inks)
 	if err != nil {
 		return fmt.Errorf("%s: %w", source, err)
 	}
 
 	return os.WriteFile(destination, art, 0o644)
+}
+
+// fromPCX converts one of the sixteen-colour drawings.
+//
+// It is the same reduction the Amstrad's gets — two inks to a cell, the two
+// commonest winning — over a palette of sixteen instead of four, and the
+// drawing is cropped rather than scaled: both are 320 wide, and the 68000
+// editions are 320 by 200 as well, so there is nothing to scale.
+func fromPCX(raw []byte) ([]byte, error) {
+	picture, err := media.ReadPCX(raw)
+	if err != nil {
+		return nil, err
+	}
+
+	if picture.Width < width {
+		return nil, fmt.Errorf("a drawing for this machine is %d wide and this one is %d",
+			width, picture.Width)
+	}
+
+	// One palette entry per index, as colours this machine has.
+	pixels := make([]uint8, width*height)
+	colours := make([][3]uint8, 256)
+
+	for i := range colours {
+		colours[i] = [3]uint8{
+			picture.Palette[i*3], picture.Palette[i*3+1], picture.Palette[i*3+2],
+		}
+	}
+
+	for y := range min(height, picture.Height) {
+		copy(pixels[y*width:(y+1)*width], picture.Pixels[y*picture.Width:])
+	}
+
+	return cells(pixels, colours), nil
 }
 
 // readPalette reads the four inks a mode 1 screen is drawn through, which do
@@ -226,8 +272,17 @@ func toArt(screen []byte, inks [4]uint8) ([]byte, error) {
 		screen = full
 	}
 
-	pixels := unpack(screen)
+	colours := make([][3]uint8, 4)
+	for i, ink := range inks {
+		colours[i] = cpcInks[ink]
+	}
 
+	return cells(unpack(screen), colours), nil
+}
+
+// cells is the conversion itself: one Art Studio screen out of a screen of
+// palette indices and the colours those indices stand for.
+func cells(pixels []uint8, colours [][3]uint8) []byte {
 	art := make([]byte, artSize)
 	art[0], art[1] = byte(artLoad&0xFF), byte(artLoad>>8)
 
@@ -236,13 +291,13 @@ func toArt(screen []byte, inks [4]uint8) ([]byte, error) {
 
 	for row := range rows {
 		for column := range columns {
-			cell(pixels, row, column, inks,
-				bitmap[(row*columns+column)*cellBytes:(row*columns+column)*cellBytes+cellBytes],
-				attrs[row*columns+column:])
+			at := row*columns + column
+			cell(pixels, row, column, colours,
+				bitmap[at*cellBytes:at*cellBytes+cellBytes], attrs[at:])
 		}
 	}
 
-	return art, nil
+	return art
 }
 
 // unpack turns a mode 1 screen into one ink index per pixel.
@@ -282,8 +337,8 @@ func unpack(screen []byte) []uint8 {
 // The commoner of the two is the background, so that a flat area is a cell of
 // zero bits and the outlines drawn over it are the ones that set bits. It makes
 // no difference to the screen and it makes the bitmap compress.
-func cell(pixels []uint8, row, column int, inks [4]uint8, bitmap, attrs []byte) {
-	var count [4]int
+func cell(pixels []uint8, row, column int, colours [][3]uint8, bitmap, attrs []byte) {
+	count := make([]int, len(colours))
 
 	for y := range cellBytes {
 		for x := range cellBytes {
@@ -293,17 +348,16 @@ func cell(pixels []uint8, row, column int, inks [4]uint8, bitmap, attrs []byte) 
 
 	background, foreground := twoCommonest(count)
 
-	// Which of the four goes to which of the two.
-	var toForeground [4]bool
+	toForeground := make([]bool, len(colours))
 
-	for ink := range 4 {
+	for ink := range colours {
 		if count[ink] == 0 || ink == background {
 			continue
 		}
 
 		toForeground[ink] = ink == foreground ||
-			distance(cpcInks[inks[ink]], cpcInks[inks[foreground]]) <=
-				distance(cpcInks[inks[ink]], cpcInks[inks[background]])
+			distance(colours[ink], colours[foreground]) <=
+				distance(colours[ink], colours[background])
 	}
 
 	for y := range cellBytes {
@@ -318,22 +372,22 @@ func cell(pixels []uint8, row, column int, inks [4]uint8, bitmap, attrs []byte) 
 		bitmap[y] = bits
 	}
 
-	attrs[0] = nearest(cpcInks[inks[foreground]])<<4 | nearest(cpcInks[inks[background]])
+	attrs[0] = nearest(colours[foreground])<<4 | nearest(colours[background])
 }
 
 // twoCommonest picks the background and the foreground: the two inks with the
 // most pixels, the commoner first. Ties go to the lower index, so that a cell
 // of one flat colour always gives the same answer.
-func twoCommonest(count [4]int) (background, foreground int) {
+func twoCommonest(count []int) (background, foreground int) {
 	background, foreground = 0, -1
 
-	for ink := 1; ink < 4; ink++ {
+	for ink := 1; ink < len(count); ink++ {
 		if count[ink] > count[background] {
 			background = ink
 		}
 	}
 
-	for ink := range 4 {
+	for ink := range count {
 		if ink == background {
 			continue
 		}

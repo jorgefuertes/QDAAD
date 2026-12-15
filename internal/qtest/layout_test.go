@@ -48,6 +48,14 @@ func TestTheExampleTreesAreMeasured(t *testing.T) {
 		{"Amstrad/PCW", arch.PCW, ""},
 		{"PC", arch.PC, "vga256"},
 		{"Atari/ST", arch.ST, ""},
+		{"Commodore/64", arch.C64, ""},
+		// MSX2 belongs here and is deliberately not in yet: added to this
+		// table it fails, on a line centred by hand for 48 columns printed on
+		// a screen of 43. That is this test working — and it is the MSX2's
+		// defect and not the Commodore's, so it is fixed where that tree is
+		// worked on rather than folded into another machine's branch. Two
+		// drawings its sources ask for are missing as well: 044 in part one
+		// and 001 in part two.
 	} {
 		t.Run(tree.path, func(t *testing.T) {
 			columns := legacy.Cols(tree.machine, tree.subtarget)

@@ -1,0 +1,65 @@
+# La Aventura Original for a Commodore 64, with the Amstrad edition's pictures.
+#
+# Run from this directory. The tools are run out of the repository rather than
+# taken from the PATH, so a fresh checkout needs nothing installed:
+#
+#   make dist    both disks, in dist/
+#   make d64     the same, without playing the walkthroughs first
+#   make test    both walkthroughs played, built in tmp/
+#   make clean   neither directory left behind
+#
+# QDAAD, QPACK and QRUN are overridable, so an installed build is one
+# assignment away:  make dist QDAAD=qdaad QPACK=qpack
+
+.PHONY: dist build d64 test clean
+
+ROOT  := ../../../..
+QDAAD ?= go run $(ROOT)/cmd/qdaad
+QPACK ?= go run $(ROOT)/cmd/qpack
+QRUN  ?= go run $(ROOT)/cmd/qrun
+
+# The tests are shared with the other trees and are not copies: these are the
+# -extended ones, which are the same walkthroughs quoting the long texts.
+TESTS := ../../test
+
+# Nothing is packaged for a machine until the adventure has been played
+# through here first. A release is slow to check by hand and a database is
+# not: qrun plays the same source this is about to build, so a tree that
+# cannot be played is a tree that does not get written.
+dist: test d64
+
+# A 1541 disk, and there is no second format: this machine's releases are
+# disks. A tape exists on real hardware and DAAD READY does not build one.
+#
+# The release is not written from nothing. qpack starts from the C64_<LANG>.D64
+# the kit ships, which already carries the boot loader the player types
+# LOAD"DAAD",8 for, and writes the adventure into it. See docs/plan/plan-c64.md.
+d64: build
+	@for part in 1 2; do \
+		$(QPACK) -f d64 \
+			-o dist/AO$$part --name AO$$part tmp/build-part$$part || exit 1; \
+	done
+
+build:
+	@mkdir -p tmp dist
+	@for part in 1 2; do \
+		$(QDAAD) compile -i part$$part/game.sce -o tmp/build-part$$part \
+			-f build -m c64 -v 3 --part $$part || exit 1; \
+	done
+
+# Built for the PC rather than the Commodore because qrun plays a database and
+# not a disk: the adventure is the same one either way, and this is the target
+# with no packaging in front of it.
+test:
+	@mkdir -p tmp
+	@for part in 1 2; do \
+		$(QDAAD) compile -i part$$part/game.sce -o tmp/qtest-part$$part \
+			-f ddb -m pc -s vga -v 3 --part $$part || exit 1; \
+		$(QRUN) -i tmp/qtest-part$$part.ddb \
+			-T $(TESTS)/part$$part-extended.qtest \
+			-T $(TESTS)/part$$part-death-extended.qtest || exit 1; \
+	done
+	@$(QRUN) -i tmp/qtest-part1.ddb -T $(TESTS)/inventory.qtest
+
+clean:
+	@rm -rf tmp dist
