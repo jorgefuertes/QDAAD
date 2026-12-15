@@ -148,24 +148,77 @@ func laidOut(t *testing.T, where string, columns, widest int) {
 	}
 
 	for _, m := range quoted.FindAllStringSubmatch(string(body), -1) {
-		for _, line := range strings.Split(m[1], `#n`) {
+		for _, line := range screenLines(m[1]) {
 			text := strings.TrimRight(line, " ")
 			bare := strings.TrimLeft(text, " ")
 
-			indent := len(text) - len(bare)
+			indent := len([]rune(text)) - len([]rune(bare))
 			if indent < leastIndent || bare == "" {
 				continue
 			}
 
-			require.LessOrEqual(t, len(text), widest,
+			width := len([]rune(text))
+
+			require.LessOrEqual(t, width, widest,
 				"%s has a line of %d characters and the widest window is %d: "+
 					"it will wrap under itself — %q",
-				filepath.Base(filepath.Dir(where)), len(text), widest, text)
+				filepath.Base(filepath.Dir(where)), width, widest, text)
 
 			// One over the screen is an odd width rounding down.
-			require.LessOrEqual(t, indent*2+len(bare), columns+1,
+			require.LessOrEqual(t, indent*2+len([]rune(bare)), columns+1,
 				"%s centres a line for %d columns and the machine has %d: %q",
-				filepath.Base(filepath.Dir(where)), indent*2+len(bare), columns, text)
+				filepath.Base(filepath.Dir(where)), indent*2+len([]rune(bare)), columns, text)
 		}
 	}
+}
+
+// screenLines turns a message into the lines it puts on the screen, with every
+// character standing for one cell.
+//
+// Measuring the source instead is what this test did at first, and it is wrong
+// twice over. A source is UTF-8 and Go counts bytes, so "¡¡¡FELICIDADES!!!"
+// measured 20 where the screen shows 17; and the escapes are not text. The
+// rules are the interpreter's own — see expand in internal/vm/condacts.go:571,
+// which is where they are read out of the five Aventuras AD adventures:
+//
+//	#n #r   a new line, which is where one of these ends
+//	#f #s   a forced space: one cell, and the thing a line is indented with
+//	        when the author did not use literal spaces
+//	#g #t   the graphics font on and off: no cell at all
+//
+// Anything else keeps its #, which is what the interpreter does with it.
+func screenLines(text string) []string {
+	var (
+		out  []string
+		line strings.Builder
+	)
+
+	runes := []rune(text)
+
+	for at := 0; at < len(runes); {
+		if runes[at] != '#' || at+1 >= len(runes) {
+			line.WriteRune(runes[at])
+			at++
+
+			continue
+		}
+
+		switch runes[at+1] {
+		case 'n', 'r':
+			out = append(out, line.String())
+			line.Reset()
+		case 'f', 's':
+			line.WriteByte(' ')
+		case 'g', 't':
+		default:
+			line.WriteRune('#')
+			at++
+
+			continue
+		}
+
+		at += 2
+	}
+
+	return append(out, line.String())
 }
