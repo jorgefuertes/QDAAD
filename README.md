@@ -17,7 +17,7 @@ shipped on in 1989, and write a tape you can play**.
 The round trip is not a claim, it is a target in the Makefile.
 `examples/AO/` holds La Aventura Original decompiled, converted from version 1
 to version 3, and corrected by hand where the conversion cannot yet manage;
-`make example-ao` builds it into every medium the port has — ten trees, each
+`make example-ao` builds it into every medium the port has — eleven trees, each
 with a Makefile of its own. Part one of
 the +3 disk has been played from start to finish in ZEsarUX, and part two as
 far as anybody has got. See [its README](examples/AO/README.md).
@@ -178,7 +178,7 @@ hardly ever a contiguous run of bytes on the original medium:
 |---|---|
 | Amiga `.ADF` | OFS (with a header in every data block) and FFS |
 | Atari ST and MSX `.ST`, `.DSK` | FAT12; the MSX files are BLOAD images |
-| Commodore `.d64` | CBM DOS, linked sectors |
+| Commodore `.d64` | CBM DOS, linked sectors — and written as well as read |
 | Amstrad and Spectrum `.DSK` | CPCEMU, both the original and extended variants |
 | Amstrad CPC, PCW and Spectrum +3 | CP/M, where the disk carries a directory |
 | `.TZX` and `.CDT` tapes | all 25 block types of the format |
@@ -663,6 +663,51 @@ sources laid out for forty-two columns, with the Atari ST edition's drawings
 converted by `script/msx2pic` — 320 by 200 in sixteen colours into a screen
 that holds 256 — and the `MOUSE` commented where it was. There is no `CALL` in
 this adventure to take out.
+
+A **Commodore 64 release** is the one container here that is not built but
+**filled**. DAAD READY starts from its own `C64_<LANG>.D64` and writes into it
+with VICE's `c1541`, and that template is not a blank disk: it already carries
+the 214-byte loader the player types `LOAD"DAAD",8,1` and `SYS 384` for, and
+tracks 1-7 and 28-35 are full of another disk's leftovers in blocks the map
+says are free. `qpack` does the same and keeps them, because that is what makes
+a release comparable to a real one at all — `Barron_C64.d64` and the template it
+was made from differ in exactly 236 sectors, and every one of those belongs to a
+written file or to the directory.
+
+So `media.D64Write` had to place blocks the way the drive does, and the
+allocation is derived from that disk rather than looked up: the first block of a
+file goes to the nearest track to the directory, searched outward and
+alternating below then above — 17, 19, 16, 20 — and after that the file stays on
+its track and skips ten sectors a block, moving one track further out when it
+fills. Directory sectors go three apart on track 18, and a scratched slot is
+reused: both templates carry a deleted `LS2` where a real release's `APART1`
+sits. It predicts all eighteen of Barron's files block for block.
+
+The files are five names and the pictures: `APART1`, the character set spliced
+into the kit's own `apart1.prg`; `BPART1`, the adventure behind the two bytes of
+load address that are DRB's `-ch`; `EDI` or `SDI`, the interpreter under the
+name the loader ends with; the texts as `00`, `01` and so on, with no extension
+because a 1541 name has none to give them; and `NNN64` for each drawing.
+
+The drawings are the one place where the interpreter and the reference tooling
+**disagree**. `SCRMAKER.PAS` documents two mark bytes and a block-repeat coding;
+`dc64ief3.prg` reads one mark and no block repeat, and a second marker would be
+eaten as a literal and shift the whole stream. There is no byte comparison to
+settle it — the tool that writes these is a Windows binary with no source and
+there is not one `NNN64` anywhere in `work/` — so it was settled by building a
+picture by hand and looking at it under VICE: a diagonal of solid cells, white
+on blue, which is what came out.
+
+[`examples/AO/Commodore/64`](examples/AO/Commodore/64/README.md) is the tree:
+the Amstrad's sources at forty columns with the Amstrad's own drawings through
+`script/c64pic` — mode 1's four inks anywhere on the screen reduced to this
+machine's two in every cell of eight by eight, which costs the third ink in 16%
+of the cells that have any detail at all. It is the Amstrad's set and not the
+prettier sixteen-bit one because **a tree's drawings and its sources are a
+pair**: these sources ask for the padlock at the cave door and the frame the
+credits are printed inside, and no sixteen-bit set has either. It has one
+drawing the Amstrad never had, the skull of the death screen, and an entry to
+put it up that the Amstrad tree never got.
 
 An **Atari ST release** is loose files again, and the same reasoning gets there
 from the other direction: a 68000 machine with a FAT12 floppy and TOS on top of
