@@ -91,9 +91,12 @@ type MachineData struct {
 }
 
 var machines = map[Machine]MachineData{
-	PC:    {name: "PC", baseAddress: 0x0000, wordAligned: true, bits: 16, textRows: 25, textCols: 53},
-	ZX:    {name: "ZX", baseAddress: 0x8400, bits: 8, textRows: 24, textCols: 42},
-	C64:   {name: "C64", baseAddress: 0x3880, bits: 8},
+	PC: {name: "PC", baseAddress: 0x0000, wordAligned: true, bits: 16, textRows: 25, textCols: 53},
+	ZX: {name: "ZX", baseAddress: 0x8400, bits: 8, textRows: 24, textCols: 42},
+	// Forty columns of eight pixels, which is the VIC's text screen and the
+	// reason this machine takes the eight-pixel font where every other one
+	// takes the six. legacy.Cols says forty too.
+	C64:   {name: "C64", baseAddress: 0x3880, bits: 8, textRows: 25, textCols: 40},
 	CPC:   {name: "CPC", baseAddress: 0x2880, bits: 8},
 	MSX:   {name: "MSX", baseAddress: 0x0100, bits: 8},
 	ST:    {name: "ST", baseAddress: 0x0000, bigEndian: true, wordAligned: true, bits: 16},

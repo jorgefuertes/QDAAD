@@ -25,7 +25,13 @@ func TestAContainerIsRefusedForTheWrongMachine(t *testing.T) {
 		{"a TZX for a CPC", formatTZX, arch.CPC, "a TZX is a Spectrum tape"},
 		{"a CDT for a Spectrum", formatCDT, arch.ZX, "a CDT is an Amstrad tape"},
 		{"a disk for a PC", formatDSK, arch.PC, "a directory of files and not a disk image"},
-		{"a disk for a C64", formatDSK, arch.C64, "are packaged so far, not the C64"},
+		// The Commodore is packaged and its floppy has a name of its own, so
+		// asking for a .dsk is the Amstrad's habit and gets pointed at the
+		// right flag rather than told the machine is not done.
+		{"a disk for a C64", formatDSK, arch.C64, "a .d64 and not a .dsk"},
+		{"a d64 for a Spectrum", formatD64, arch.ZX, "a .d64 is a Commodore floppy"},
+		{"a d64 for a Plus/4", formatD64, arch.CP4, "a .d64 is a Commodore floppy"},
+		{"a disk for a Plus/4", formatDSK, arch.CP4, "are packaged so far, not the CP4"},
 		// The Atari is packaged and its floppy is not written, which is neither
 		// of the other two answers: "not packaged" would be wrong about the
 		// machine and "not a container" wrong about the format.

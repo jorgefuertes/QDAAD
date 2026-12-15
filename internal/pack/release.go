@@ -424,6 +424,26 @@ func (r *Release) AsADF(name, label string) (*Release, error) {
 	}), nil
 }
 
+// AsD64 writes a release into a 1541 disk image.
+//
+// It takes the image rather than making one, which is this machine's whole
+// difference from the two above: a Commodore release is DAAD READY's own
+// template with the files written into it, leftovers in the free blocks and
+// all. See runtime.Template and media.D64Write.
+//
+// And unlike its two neighbours it does not sort. On a 1541 the order the files
+// are handed over is the layout of the disk, because the drive allocates from
+// wherever the last one left off — so sorting here would not tidy a directory,
+// it would move every block.
+func (r *Release) AsD64(template []byte) ([]byte, error) {
+	files := make([]media.File, 0, len(r.files))
+	for _, f := range r.files {
+		files = append(files, media.File{Name: f.Name, Data: f.Body})
+	}
+
+	return media.D64Write(template, files, "")
+}
+
 // AsFloppy writes a release onto a 720K floppy, which is what an Atari reads.
 //
 // It is a conversion and not a second way of building, the way AsTZX is: the

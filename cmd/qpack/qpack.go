@@ -50,6 +50,7 @@ const (
 	formatDSK     = "dsk"
 	formatST      = "st"
 	formatADF     = "adf"
+	formatD64     = "d64"
 	formatQRun    = "qrun"
 	formatWindows = "win"
 	formatMacOS   = "macos"
@@ -69,7 +70,8 @@ func main() {
 				Value:   formatDir,
 				Usage: "What to write: " + formatDir + " for everything the machine " +
 					"needs as files, " + formatTAP + ", " + formatTZX + " or " +
-					formatCDT + " for a tape, " + formatDSK + ", " + formatST + " or " + formatADF + " for a disk, " +
+					formatCDT + " for a tape, " + formatDSK + ", " + formatST + ", " +
+					formatADF + " or " + formatD64 + " for a disk, " +
 					formatWindows + ", " + formatMacOS + " or " + formatLinux +
 					" for a PC build around ADP, which runs here, or " + formatQRun +
 					" for a container our own interpreter reads without guessing " +
@@ -537,6 +539,14 @@ func assemble(
 		// release is loose files with MS-DOS names. See pack.MSX2Release.
 		case arch.MSX2:
 			return pack.MSX2Release(b.Database, opts)
+		// And the Commodore, where a directory means less than it does for any
+		// of the others and is still worth having. Its files only exist inside
+		// a disk image — nothing on a C64 reads a folder — so what this writes
+		// is the eighteen files as c1541 was handed them, for looking at and
+		// for feeding another tool, and not something an emulator will run.
+		// The release is --format d64. See pack.C64Release.
+		case arch.C64:
+			return pack.C64Release(b.Database, opts)
 		default:
 			return nil, notPackaged(b.Machine)
 		}
@@ -630,6 +640,25 @@ func assemble(
 
 		return release.AsFloppy(name + ".st")
 
+	// The Commodore's floppy, which is the one container here that is not
+	// built but filled: DAAD READY's own template with the files written into
+	// it. See pack.C64Disk.
+	case formatD64:
+		if b.Machine != arch.C64 {
+			return nil, fmt.Errorf(
+				"a .d64 is a Commodore floppy, and this build is for a %s", b.Machine)
+		}
+
+		body, err := pack.C64Disk(b.Database, opts)
+		if err != nil {
+			return nil, err
+		}
+
+		return pack.NewRelease(pack.File{
+			Name: name + ".d64", Body: body,
+			Note: `170K 1541 disk: LOAD"DAAD",8 and then RUN`,
+		}), nil
+
 	// ADP built for the computer this runs on. The three are one release in
 	// three wrappers, and all three want a PC build: see pack.WindowsRelease.
 	case formatWindows:
@@ -697,6 +726,12 @@ func assemble(
 		// The Atari's floppy is neither a .dsk nor written yet.
 		case arch.ST:
 			return nil, noFloppyYet(b.Machine, ".ST")
+		// And the Commodore's is written, under its own name: a 1541 image is
+		// not a .dsk and never was.
+		case arch.C64:
+			return nil, fmt.Errorf(
+				"a Commodore floppy is a .d64 and not a .dsk: --format %s",
+				formatD64)
 		default:
 			return nil, notPackaged(b.Machine)
 		}
@@ -709,9 +744,9 @@ func assemble(
 
 	default:
 		return nil, fmt.Errorf(
-			"%q is not a format: it is %s, %s, %s, %s, %s, %s, %s, %s, %s, %s or %s",
+			"%q is not a format: it is %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s or %s",
 			format, formatDir, formatTAP, formatTZX, formatCDT, formatDSK, formatST,
-			formatADF, formatWindows, formatMacOS, formatLinux, formatQRun)
+			formatADF, formatD64, formatWindows, formatMacOS, formatLinux, formatQRun)
 	}
 }
 
@@ -834,7 +869,8 @@ func notPackaged(machine arch.Machine) error {
 
 	return fmt.Errorf(
 		"only the Spectrum, the CPC, the PCW, the PC, the Next, the Atari ST, "+
-			"the Amiga and the MSX2 are packaged so far, not the %s", machine)
+			"the Amiga, the MSX2 and the Commodore 64 are packaged so far, "+
+			"not the %s", machine)
 }
 
 // noContainer is the answer for a machine whose release is loose files, asked
