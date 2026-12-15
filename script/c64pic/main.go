@@ -27,6 +27,7 @@
 package main
 
 import (
+	"flag"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -116,16 +117,64 @@ var c64Inks = [16][3]uint8{
 }
 
 func main() {
-	if len(os.Args) != 3 {
+	cover := flag.Bool("cover", false,
+		"read an Amstrad mode 0 screen and write a multicolour cover")
+
+	flag.Parse()
+
+	if flag.NArg() != 2 {
 		fmt.Fprintln(os.Stderr,
-			"usage: c64pic <source .scr or directory> <destination .scr or directory>")
+			"usage: c64pic [-cover] <source .scr or directory> <destination .scr or directory>")
 		os.Exit(2)
 	}
 
-	if err := run(os.Args[1], os.Args[2]); err != nil {
+	run := run
+	if *cover {
+		run = coverOnly
+	}
+
+	if err := run(flag.Arg(0), flag.Arg(1)); err != nil {
 		fmt.Fprintln(os.Stderr, "c64pic:", err)
 		os.Exit(1)
 	}
+}
+
+// coverOnly converts one presentation screen, which is a different job from
+// the drawings beside it and gets its own flag rather than being guessed at.
+//
+// The drawings of La Aventura Original are mode 1 — four inks over 320 pixels,
+// line art with flat fills — and they go to the high resolution screen with
+// two inks to a cell of eight by eight, losing the third in 16% of the cells
+// that have any detail. The presentation screen is mode 0: 160 pixels wide,
+// all sixteen inks at once and no limit per cell, and it is painted rather
+// than drawn. Held to the same two inks a cell it loses colour in **71%** of
+// them, with one cell carrying thirteen.
+//
+// So it goes to the multicolour screen instead, which is 160 by 200 — the
+// source's own resolution, so again nothing is scaled — with three inks a cell
+// over one background shared by the whole screen. That takes the loss to 33%.
+//
+// It is only for the cover. The drawings cannot follow it there: what paints
+// them is the interpreter's own routine and that one reads high resolution,
+// while the cover is put up by a loader of ours that programs the chip itself.
+// See internal/pack/c64loader.go.
+func coverOnly(source, destination string) error {
+	screen, err := os.ReadFile(source)
+	if err != nil {
+		return err
+	}
+
+	inks, err := readCoverPalette(source)
+	if err != nil {
+		return err
+	}
+
+	cover, err := toCover(screen, inks)
+	if err != nil {
+		return fmt.Errorf("%s: %w", source, err)
+	}
+
+	return os.WriteFile(destination, cover, 0o644)
 }
 
 func run(source, destination string) error {
@@ -422,4 +471,228 @@ func distance(a, b [3]uint8) int {
 	blue := int(a[2]) - int(b[2])
 
 	return 299*red*red + 587*green*green + 114*blue*blue
+}
+
+// The multicolour screen, which is the cover's and nothing else's.
+//
+// Half the horizontal resolution of the other mode and twice the colour: two
+// bits to a pixel rather than one, so 160 pixels over the same 320, and the
+// four values they take are the background shared by the whole screen and
+// three more chosen per cell of four pixels by eight.
+const (
+	coverWidth  = 160
+	coverHeight = 200
+	coverCells  = columns * rows
+	// What a cover file holds, in the order a loader puts it away: the bitmap
+	// where the chip reads pixels, the screen where it reads two of the three
+	// inks, the colour where it reads the third, and the background.
+	coverBitmap = coverCells * cellBytes
+	coverScreen = coverCells
+	coverColour = coverCells
+	coverSize   = coverBitmap + coverScreen + coverColour + 1
+)
+
+// The shape of a mode 0 display. The bands and the rows are the other mode's —
+// it is the same video memory — and what changes is the byte: two pixels of
+// four bits, and the bits of each are not next to each other either.
+const cpcMode0Pixels = 2
+
+// readCoverPalette reads the sixteen inks a mode 0 screen is drawn through.
+// Mode 1 uses four of the same sixteen; this one uses them all, which is why
+// the cover cannot go where the drawings go.
+func readCoverPalette(source string) ([16]uint8, error) {
+	var inks [16]uint8
+
+	name := strings.TrimSuffix(source, filepath.Ext(source)) + ".pal"
+
+	raw, err := os.ReadFile(name)
+	if err != nil {
+		return inks, fmt.Errorf(
+			"%s: a mode 0 screen says nothing about its own colours, so the"+
+				" .pal beside it is not optional: %w", source, err)
+	}
+
+	if len(raw) < len(inks) {
+		return inks, fmt.Errorf("%s: %d inks, and mode 0 uses sixteen", name, len(raw))
+	}
+
+	for i := range inks {
+		if int(raw[i]) >= len(cpcInks) {
+			return inks, fmt.Errorf("%s: ink %d is %d and the firmware has %d",
+				name, i, raw[i], len(cpcInks))
+		}
+
+		inks[i] = raw[i]
+	}
+
+	return inks, nil
+}
+
+// toCover converts one mode 0 screen into a multicolour one.
+func toCover(screen []byte, inks [16]uint8) ([]byte, error) {
+	if len(screen) > cpcScreen {
+		return nil, fmt.Errorf("a mode 0 screen is at most %d bytes and this is %d",
+			cpcScreen, len(screen))
+	}
+
+	if len(screen) < cpcScreen {
+		full := make([]byte, cpcScreen)
+		copy(full, screen)
+		screen = full
+	}
+
+	pixels := unpackMode0(screen)
+
+	// Every pen as a colour this machine has, so that the counting below is
+	// counting what will actually be on screen and not what the Amstrad had.
+	colours := make([]byte, len(inks))
+	for i, ink := range inks {
+		colours[i] = nearest(cpcInks[ink])
+	}
+
+	background := commonest(pixels, colours)
+
+	out := make([]byte, coverSize)
+	bitmap := out[:coverBitmap]
+	text := out[coverBitmap : coverBitmap+coverScreen]
+	colour := out[coverBitmap+coverScreen : coverBitmap+coverScreen+coverColour]
+	out[coverSize-1] = background
+
+	for row := range rows {
+		for column := range columns {
+			at := row*columns + column
+			coverCell(pixels, colours, background, row, column,
+				bitmap[at*cellBytes:at*cellBytes+cellBytes], text[at:], colour[at:])
+		}
+	}
+
+	// The first two cells are left as background, and that is a memory map and
+	// not a decision about the picture. A cover goes to the screen the
+	// interpreter uses — bitmap at 0xE000, text at 0xCC00 — because nothing
+	// loaded during the adventure's eighty seconds reaches there. Nothing but
+	// apart1: it loads at 0xC3CE and is 2100 bytes, so it ends at 0xCC01 and
+	// writes over the first two bytes of the text screen. Those two bytes are
+	// the inks of these two cells, and a cell whose pixels are all 00 takes its
+	// colour from the background register instead, so whatever apart1 leaves
+	// there cannot show.
+	for i := range 2 * cellBytes {
+		bitmap[i] = 0
+	}
+
+	return out, nil
+}
+
+// unpackMode0 turns a mode 0 screen into one pen per pixel.
+//
+// Two pixels to a byte and four bits each, scattered the way the Amstrad's
+// shift register wants them: the first pixel is bits 7, 3, 5 and 1 from its
+// low bit up, and the second is 6, 2, 4 and 0.
+func unpackMode0(screen []byte) []uint8 {
+	out := make([]uint8, coverWidth*coverHeight)
+
+	for row := range cpcRows {
+		for band := range cpcBands {
+			y := row*cpcBands + band
+			at := band*cpcBandSize + row*cpcBytesRow
+
+			for x := range cpcBytesRow {
+				b := screen[at+x]
+
+				out[y*coverWidth+x*cpcMode0Pixels] = b>>7&1 | b>>2&2 | b>>3&4 | b<<2&8
+				out[y*coverWidth+x*cpcMode0Pixels+1] = b>>6&1 | b>>1&2 | b>>2&4 | b<<3&8
+			}
+		}
+	}
+
+	return out
+}
+
+// commonest is the colour to spend the shared background on: the one most of
+// the screen is already made of, so that the three a cell chooses are spent on
+// what differs from it.
+func commonest(pixels []uint8, colours []byte) byte {
+	var count [16]int
+
+	for _, p := range pixels {
+		count[colours[p]]++
+	}
+
+	best := 0
+	for c := 1; c < len(count); c++ {
+		if count[c] > count[best] {
+			best = c
+		}
+	}
+
+	return byte(best)
+}
+
+// coverCell reduces one cell of four pixels by eight to the four values a
+// multicolour cell can hold.
+//
+// 00 is the background, which the whole screen shares; 01 and 10 are the two
+// nibbles of the screen byte and 11 is the colour byte. So three are the
+// cell's own, and anything beyond them goes to whichever of the four it is
+// nearest.
+func coverCell(pixels []uint8, colours []byte, background byte,
+	row, column int, bitmap, text, colour []byte,
+) {
+	var count [16]int
+
+	for y := range cellBytes {
+		for x := range cpcMode0Pixels * 2 {
+			count[colours[pixels[(row*cellBytes+y)*coverWidth+column*4+x]]]++
+		}
+	}
+
+	count[background] = 0
+
+	// The three commonest that are not the background, in order, so that a
+	// cell of one colour always gives the same answer.
+	var chosen [3]byte
+
+	for i := range chosen {
+		best := -1
+		for c := range count {
+			if count[c] > 0 && (best < 0 || count[c] > count[best]) {
+				best = c
+			}
+		}
+
+		if best < 0 {
+			break
+		}
+
+		chosen[i] = byte(best)
+		count[best] = 0
+	}
+
+	pairs := [4]byte{background, chosen[0], chosen[1], chosen[2]}
+
+	for y := range cellBytes {
+		var bits byte
+
+		for x := range cpcMode0Pixels * 2 {
+			want := colours[pixels[(row*cellBytes+y)*coverWidth+column*4+x]]
+			bits |= nearestOf(want, pairs) << (6 - 2*x)
+		}
+
+		bitmap[y] = bits
+	}
+
+	text[0] = chosen[0]<<4 | chosen[1]
+	colour[0] = chosen[2]
+}
+
+// nearestOf is which of a cell's four values a colour becomes.
+func nearestOf(want byte, pairs [4]byte) byte {
+	best, least := 0, distance(c64Inks[want], c64Inks[pairs[0]])
+
+	for i := 1; i < len(pairs); i++ {
+		if d := distance(c64Inks[want], c64Inks[pairs[i]]); d < least {
+			best, least = i, d
+		}
+	}
+
+	return byte(best)
 }

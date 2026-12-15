@@ -36,7 +36,7 @@ dist: test d64
 # LOAD"DAAD",8 for, and writes the adventure into it. See docs/plan/plan-c64.md.
 d64: build
 	@for part in 1 2; do \
-		$(QPACK) -f d64 \
+		$(QPACK) -f d64 --loading part$$part/gfx/loading.scr \
 			-o dist/AO$$part --name AO$$part tmp/build-part$$part || exit 1; \
 	done
 

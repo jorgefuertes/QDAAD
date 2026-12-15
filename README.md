@@ -689,6 +689,32 @@ load address that are DRB's `-ch`; `EDI` or `SDI`, the interpreter under the
 name the loader ends with; the texts as `00`, `01` and so on, with no extension
 because a 1541 name has none to give them; and `NNN64` for each drawing.
 
+A release starts with a **BASIC program of its own**, which is the one piece
+here that is written rather than converted. The kit has none: the player types
+`LOAD"DAAD",8,1` and `SYS 384` and the screen is black for the eighty seconds
+the files take off a 1541. This one is named after the release, so it is
+`LOAD"AO1",8` and `RUN`, and with `--loading` it puts a cover up first.
+
+That a cover is possible at all is one fact about the memory map: the bitmap
+the interpreter uses is at `$E000`, under the KERNAL, and nothing the adventure
+loads reaches there — the interpreter is at `$0801`, the database at `$3880`,
+`apart1` at `$C3CE`. So a picture put there before the loading starts survives
+all of it, and what takes it away is the interpreter drawing its first screen.
+
+The cover is also the one picture on this machine in **multicolour**, 160 by
+200 with three inks to a cell. The drawings cannot be: they are painted by the
+interpreter's own routine, which reads high resolution only. The cover is put
+up by a loader of ours, so the mode is ours — and the Amstrad's presentation
+screen needs it, being a painted mode 0 that loses colour in 71% of its cells
+at two inks against 33% at four.
+
+Writing that program turned up the two mistakes a generated BASIC makes and
+neither of which shows in a listing. `=` and `+` are **tokens**, 0xB2 and 0xAA,
+and a line holding the characters instead LISTs exactly right and stops with
+?SYNTAX ERROR when it runs. And a LOAD inside a program **restarts the
+program**, so a straight list of loads runs its first one for ever; every load
+is a stage of its own and `ON A GOTO` picks up where the restart left off.
+
 The drawings are the one place where the interpreter and the reference tooling
 **disagree**. `SCRMAKER.PAS` documents two mark bytes and a block-repeat coding;
 `dc64ief3.prg` reads one mark and no block repeat, and a second marker would be
@@ -705,9 +731,9 @@ machine's two in every cell of eight by eight, which costs the third ink in 16%
 of the cells that have any detail at all. It is the Amstrad's set and not the
 prettier sixteen-bit one because **a tree's drawings and its sources are a
 pair**: these sources ask for the padlock at the cave door and the frame the
-credits are printed inside, and no sixteen-bit set has either. It has one
-drawing the Amstrad never had, the skull of the death screen, and an entry to
-put it up that the Amstrad tree never got.
+credits are printed inside, and no sixteen-bit set has either. Every drawing in it is the
+Amstrad's, the death screen included — that edition numbers it after the
+location it belongs to, so the loop puts it up without being asked.
 
 An **Atari ST release** is loose files again, and the same reasoning gets there
 from the other direction: a 68000 machine with a FAT12 floppy and TOS on top of

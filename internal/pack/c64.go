@@ -63,32 +63,48 @@ func C64Release(database []byte, opts Options) (*Release, error) {
 		player = c64PlayerEnglish
 	}
 
-	release := NewRelease(
-		File{
-			Name: c64Code, Body: code,
-			Note: "the character set and the code that puts it where the VIC can see it",
-		},
-		File{
-			Name: c64Database, Body: c64Header(database),
-			Note: "the adventure, behind its load address",
-		},
-		File{
-			Name: player, Body: interpreter,
-			Note: "the interpreter, under the name the boot loader loads",
-		},
-	)
+	// The BASIC program the player runs, and the cover it puts up, both of
+	// which are ours and neither of which DAAD READY has.
+	//
+	// The kit's loader goes straight from LOAD to APART1 and leaves the screen
+	// black for the eighty seconds the three files take off a 1541. What makes
+	// a cover possible is that the chip's bitmap lives at 0xE000 and nothing
+	// the adventure loads reaches there, so a picture put up first is still
+	// there when the loading ends. See c64loader.go.
+	//
+	// They go on first so that the directory reads in the order the player
+	// needs it: the name to type is the second line of the listing, and the
+	// three parts of the cover are the first thing the drive reaches for.
+	background := byte(0)
 
-	// This machine shows nothing while it loads. DAAD READY converts a cover
-	// for every target that has one and has no step for this one at all — no
-	// DAAD.ART anywhere in C64.BAT, where PC.BAT:127 converts its DAAD.PCX —
-	// and the boot loader goes straight from LOAD to APART1. Said rather than
-	// dropped: a tree that declares a loading screen and gets no warning is a
-	// tree whose author thinks it has one.
+	var cover []File
+
 	if len(opts.Loading) > 0 {
-		opts.Note.say(NoticeLeftOut,
-			"the loading screen is left out: this machine's loader shows nothing"+
-				" before the adventure, and DAAD READY converts no cover for it")
+		parts, err := c64Cover(opts.Loading)
+		if err != nil {
+			return nil, err
+		}
+
+		cover = parts
+		background = opts.Loading[len(opts.Loading)-1]
 	}
+
+	release := NewRelease(File{
+		Name: c64LoaderName(opts.Name),
+		Body: c64LoaderProgram(background, len(cover) > 0),
+		Note: `the program the player runs: LOAD"` + c64LoaderName(opts.Name) + `",8 and RUN`,
+	})
+
+	for _, f := range cover {
+		release.Add(f.Name, f.Note, f.Body)
+	}
+
+	// And then the kit's own files, in the kit's own order, which is what a
+	// release is held against. See c64_test.go.
+	release.Add(c64Code,
+		"the character set and the code that puts it where the VIC can see it", code)
+	release.Add(c64Database, "the adventure, behind its load address", c64Header(database))
+	release.Add(player, "the interpreter, under the name the boot loader loads", interpreter)
 
 	// The pictures, ascending, which is the order DAAD READY writes them in
 	// and therefore the order they lie on the disk.

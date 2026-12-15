@@ -56,37 +56,97 @@ machine's high resolution screen is two to a cell of eight by eight. Over the
 twenty-eight drawings of part one, 8755 cells have any detail in them at all
 and 1392 of those — 16% — hold more than two inks and lose their third.
 
-**Drawing 200 is the exception** and the one thing here that does not come from
-the Amstrad: the skull of the death screen. No eight-bit edition has it. It is
-the Atari's, through the same converter's `.pcx` path.
+**Every drawing is the Amstrad's**, including the death screen: that edition
+numbers it 029 in part one and 092 in part two, after the locations they belong
+to, and the loop puts them up by the location's own number without being asked.
+The 16-bit editions keep their skull under 200 instead; importing it here only
+covered the Amstrad's own.
+
+The one picture that is not where its own edition had it is the title frame of
+part one. The Amstrad's drawing 044 is a plain double rule and its part-two
+frame, 001, is an ornate one; this tree uses the ornate one for both, which is
+a deliberate departure and not a correction.
 
 ## What is different from the Amstrad tree
 
-Two things, both in `processes.sce`, and both of them one of the defects
-`../../README.md` lists under "What to look at on a new machine":
+Four things, all of them one of the defects `../../README.md` lists under "What
+to look at on a new machine":
 
-- **The death screen.** The Amstrad's entry is `AT 29 / CLS / PROCESS 21 / END`
-  and that is all, so what comes up when the game is over is the AD logotype
-  among the trees. Here the skull is drawn first, in an entry of its own so
-  that a missing drawing would cost that entry and nothing else.
-- **The generic is guarded.** The two entries that put drawing 27 up wherever a
-  location has none now ask `NOTAT 29` first, because the death location has
-  none either and would otherwise have the logotype land on top of the skull.
+- **The window of the opening text** goes back to the corner before it is
+  resized. Without the `WINAT`, `WINSIZE 25 40` makes it forty columns wide
+  starting at the column the credits left it in, and the screen clamps that
+  back to thirty-six.
+- **The text is re-measured for forty columns.** The Amstrad's hand-centred
+  lines are centred for 35 to 37.
+- **The text window starts at row 15**, one lower than every other tree here.
+  This machine's interpreter clears one row past a picture, and with drawings
+  fourteen rows tall that stray row was the first row of text — which showed at
+  the cave door, where the padlock is repainted after the description is
+  already on screen.
+- **The generic is guarded at the gate.** Location 3 of part two paints 106 or
+  107 depending on the gate, and there is no drawing 003, so flag 40 stayed
+  clear and the generic cave landed on top. `NOTAT 3` beside the `NOTAT 91`
+  that was already there.
 
-## There is no loading screen
+## The cover, and the loader that puts it up
 
-This machine shows nothing before the adventure. The boot loader goes straight
-from `LOAD` to `APART1`, and DAAD READY converts no cover for this target —
-`C64.BAT` has no step for one, where `PC.BAT:127` converts its `DAAD.PCX`.
-`qpack` says so rather than dropping one quietly if a build offers it.
+DAAD READY has neither. Its C64 target writes the kit's own 214-byte loader,
+the player types `LOAD"DAAD",8,1` and `SYS 384`, and the screen is black for
+the eighty seconds the three files take off a 1541 — there is nowhere in that
+loader to put a picture.
+
+So this release starts with a BASIC program of its own, named after it:
+
+```text
+LOAD"AO1",8
+RUN
+```
+
+It programs the chip, loads the cover, and then chains to the kit's loader.
+What makes it possible is one fact about the memory map: the bitmap the
+interpreter uses lives at `$E000`, under the KERNAL, and **nothing the
+adventure loads goes near it** — the interpreter sits at `$0801`, the database
+at `$3880` and `apart1` at `$C3CE`. So a picture put there before the loading
+starts is still there when the loading ends, and what takes it away is the
+interpreter drawing its own first screen.
+
+`--loading` is what asks for one, and without it the same program is two lines
+doing what the player would have typed.
+
+The cover is the **Amstrad edition's own presentation screen**, J.A.DARDER's,
+and it is the one picture here in **multicolour**: 160 by 200 with three inks
+to a cell over one shared background. The drawings cannot follow it there —
+they are painted by the interpreter's own routine, which reads high resolution
+only — but the cover is put up by a loader of ours, so the mode is ours to
+choose. It matters: the source is a painted mode 0 with all sixteen inks at
+once, and held to two inks a cell it loses colour in 71% of the cells with any
+detail against 33% here.
+
+```sh
+go run ../../../script/c64pic -cover \
+  ../Amstrad/CPC/part1/gfx/loading.scr part1/gfx/loading.scr
+```
+
+Two details worth knowing. `apart1` ends at `$CC01` and the text screen starts
+at `$CC00`, so it writes over the inks of the first two cells; the converter
+leaves those two cells as background, where a cell takes its colour from the
+background register instead and nothing can show. And the three parts go on the
+disk as three program files — `PICBITMAP`, `PICTEXT` and `PICCOLOUR` — each
+with its own load address, so the drive puts every one where the chip is
+already looking and the loader copies nothing.
 
 ## Playing it
 
 VICE, which is `brew install vice`:
 
 ```fish
-x64sc -autostart dist/AO1.d64:daad
+x64sc -autostart dist/AO1.d64:ao1
 ```
+
+It takes about **eighty seconds** to the first prompt, with the cover up the
+whole time: 103 blocks of interpreter, font and database read with the KERNAL's
+own routine, which has no turbo in it. `-warp` while it loads, and the `warp:`
+box in the status bar turns it off.
 
 Without a screen, driven from the keyboard buffer. The `LOAD` and the `SYS` go
 in as a BASIC program rather than as two direct commands, which is what keeps

@@ -73,11 +73,15 @@ func TestTheRealCommodoreReleaseAgrees(t *testing.T) {
 		"08", "09", "10", "11", "12", "13", "14",
 	}, theirs)
 
+	// Ours carries two things the kit's does not: the BASIC program the player
+	// runs and, where a build has one, the cover it puts up. Both go in front.
+	// What is held against Barron is what follows them.
+	require.Equal(t, "START", ours[0], "the loader, named after the release")
 	require.Equal(t, []string{
 		"APART1", "BPART1", "EDI",
 		"00", "01", "02", "03", "04", "05", "06", "07",
 		"08", "09", "10", "11", "12", "13", "14",
-	}, ours, "the names and the order the kit writes them in")
+	}, ours[1:], "the names and the order the kit writes them in")
 
 	// The font, which is the one file of the two releases built the same way.
 	require.Equal(t, c64FileFrom(t, raw, "APART1"), bodyOf(t, release, "APART1"))
@@ -130,29 +134,82 @@ func TestTheCommodoreInterpreterTakesTheLoadersName(t *testing.T) {
 			names = append(names, f.Name)
 		}
 
-		require.Equal(t, []string{"APART1", "BPART1", want}, names, "%s", lang)
+		require.Equal(t, []string{"START", "APART1", "BPART1", want}, names, "%s", lang)
 	}
 }
 
 // A cover is not dropped in silence. This machine shows nothing before the
 // adventure and DAAD READY converts no picture for it, so a tree that declares
 // one has to hear about it.
-func TestTheCommodoreSaysItHasNoLoadingScreen(t *testing.T) {
-	var said []string
-
-	opts := c64Options()
-	opts.Loading = make([]byte, 9009)
-	opts.Note = func(level Notice, text string) {
-		if level == NoticeLeftOut {
-			said = append(said, text)
-		}
+func TestTheCommodoreCoverGoesWhereNothingElseLoads(t *testing.T) {
+	cover := make([]byte, c64CoverSize)
+	for i := range cover {
+		cover[i] = byte(i)
 	}
 
-	_, err := C64Release([]byte{1}, opts)
+	cover[len(cover)-1] = 6 // the background the loader pokes
+
+	opts := c64Options()
+	opts.Loading = cover
+	opts.Name = "AO1"
+
+	release, err := C64Release([]byte{1}, opts)
 	require.NoError(t, err)
 
-	require.Len(t, said, 1)
-	require.Contains(t, said[0], "loading screen is left out")
+	byName := map[string][]byte{}
+	for _, f := range release.Files() {
+		byName[f.Name] = f.Body
+	}
+
+	// Three files, each a program with its own load address, so the drive puts
+	// every part where the chip is already looking and the loader copies
+	// nothing. The addresses are the interpreter's own — SCRMAKER.PAS:38-40.
+	for name, want := range map[string]int{
+		c64CoverBitmap: c64CoverBitmapAt,
+		c64CoverText:   c64CoverTextAt,
+		c64CoverColour: c64CoverColourAt,
+	} {
+		body, there := byName[name]
+		require.True(t, there, "%s", name)
+		require.Equal(t, want, int(body[0])|int(body[1])<<8, "%s loads at", name)
+	}
+
+	require.Len(t, byName[c64CoverBitmap], c64CoverBitmapSize+2)
+	require.Len(t, byName[c64CoverText], c64CoverTextSize+2)
+	require.Len(t, byName[c64CoverColour], c64CoverColourSize+2)
+
+	// And the program that puts it up, which is BASIC at 0x0801 and names all
+	// three.
+	loader := byName["AO1"]
+	require.Equal(t, 0x0801, int(loader[0])|int(loader[1])<<8)
+
+	for _, name := range []string{c64CoverBitmap, c64CoverText, c64CoverColour, "DAAD"} {
+		require.Contains(t, string(loader), name, "the loader loads %s", name)
+	}
+}
+
+// Without a cover the same program is three lines doing what the player would
+// have typed, and nothing is said about a screen this machine never had.
+func TestTheCommodoreLoaderWithoutACover(t *testing.T) {
+	release, err := C64Release([]byte{1}, c64Options())
+	require.NoError(t, err)
+
+	loader := release.Files()[0]
+	require.Equal(t, "START", loader.Name)
+	require.Contains(t, string(loader.Body), "DAAD")
+	require.NotContains(t, string(loader.Body), c64CoverBitmap)
+
+	// 0x97 is POKE, and with no cover there is no chip to set up.
+	require.NotContains(t, loader.Body, byte(0x97))
+}
+
+// A cover that is not one is refused rather than cut into three wrong files.
+func TestTheCommodoreRefusesACoverItCannotCut(t *testing.T) {
+	opts := c64Options()
+	opts.Loading = make([]byte, 9009)
+
+	_, err := C64Release([]byte{1}, opts)
+	require.ErrorContains(t, err, "script/c64pic -cover")
 }
 
 // The texts are named in two digits with no extension, because a 1541 name has
@@ -169,7 +226,7 @@ func TestTheCommodoreTextsAreNamedInTwoDigits(t *testing.T) {
 		names = append(names, f.Name)
 	}
 
-	require.Equal(t, []string{"APART1", "BPART1", "EDI", "00", "01", "02"}, names)
+	require.Equal(t, []string{"START", "APART1", "BPART1", "EDI", "00", "01", "02"}, names)
 
 	// And they run out where the offset in a condact does, not where the name
 	// would.
@@ -199,7 +256,7 @@ func TestTheCommodoreDiskIsTheTemplateFilled(t *testing.T) {
 	}
 
 	// The loader was already there, twice, and is still there.
-	require.Equal(t, []string{"DAAD", "APART1", "DAAD", "BPART1", "EDI"}, names)
+	require.Equal(t, []string{"DAAD", "START", "DAAD", "APART1", "BPART1", "EDI"}, names)
 
 	for _, f := range files {
 		if f.Name == "BPART1" {
