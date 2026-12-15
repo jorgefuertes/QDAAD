@@ -87,6 +87,10 @@ type Runtime struct {
 	// Companions travel beside the interpreter: loaders, fonts, the graphics
 	// stub. They do not depend on the language.
 	companions []string
+	// Templates is the container a release is written into, for the machine
+	// whose disk comes with the kit rather than being made here. Per language,
+	// because what is already on it names the interpreter.
+	templates map[language.Language]string
 	// ADP is the newer player, where one exists. It is a separate program and
 	// not a drop-in replacement, so a caller has to ask for it.
 	adp string
@@ -136,7 +140,19 @@ var runtimes = map[Target]Runtime{
 			language.LanguageEnglish: "c64/dc64ief3.prg",
 			language.LanguageSpanish: "c64/dc64isf3.prg",
 		},
-		companions: []string{"c64/apart1.prg"},
+		// apart1.prg is the code the boot loader pulls in first, and the
+		// character set lives inside it: the release splices C64bold.CHR into
+		// its middle. That font is not the kit's usual one — DAAD READY passes
+		// AD8x6.CHR to every other target as FONT6 and this one alone gets
+		// FONTB, which is eight pixels wide because forty columns of a 320-pixel
+		// screen leave no room for anything cleverer. CONFIG.BAT:5,7.
+		companions: []string{"c64/apart1.prg", "c64/C64bold.CHR"},
+		// And the disk itself, which on this machine is a thing we are given
+		// rather than a thing we make. See Template.
+		templates: map[language.Language]string{
+			language.LanguageEnglish: "c64/C64_EN.D64",
+			language.LanguageSpanish: "c64/C64_ES.D64",
+		},
 	},
 	CP4: {
 		interpreter: map[language.Language]string{
@@ -322,6 +338,32 @@ func Companions(t Target) (map[string][]byte, error) {
 	}
 
 	return out, nil
+}
+
+// Template returns the disk a release of this target is written into.
+//
+// Only the Commodores have one, and it is not a convenience: DAAD READY starts
+// from ASSETS\C64\C64_<LANG>.D64 and writes into it with c1541 (C64.BAT:49),
+// and those images are not blank. Tracks 1-7 and 28-35 hold another disk's
+// leftovers in blocks the map says are free, and the 214-byte boot loader the
+// release needs is already on them — twice on the English one, which is a wart
+// of how the kit's copy was made and is kept because a real release carries it.
+//
+// The language chooses the image because the loader does: its last nine bytes
+// are APART1EDI on one and APART1SDI on the other, which is the LOAD it ends
+// with. Between them the two differ in 235 bytes and nothing else.
+func Template(t Target, lang language.Language) (name string, body []byte, err error) {
+	r, known := runtimes[t]
+	if !known {
+		return "", nil, fmt.Errorf("no runtime is built in for %q", t)
+	}
+
+	path, ok := r.templates[lang]
+	if !ok {
+		return "", nil, fmt.Errorf("%s has no disk template in %s", t, lang)
+	}
+
+	return read(path)
 }
 
 // ADP returns the newer player, for the targets that have one. It is a program

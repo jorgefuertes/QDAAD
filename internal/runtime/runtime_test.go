@@ -39,6 +39,9 @@ func TestCompanions(t *testing.T) {
 	require.Contains(t, got, "apart1.prg")
 	require.NotEmpty(t, got["apart1.prg"])
 
+	require.Contains(t, got, "C64bold.CHR", "the one target that is not given AD8x6")
+	require.Len(t, got["C64bold.CHR"], 2048, "256 glyphs of eight rows")
+
 	got, err = runtime.Companions(runtime.MSX1)
 	require.NoError(t, err)
 	require.Len(t, got, 2, "the MSX needs its graphics database and its loader")
@@ -50,6 +53,35 @@ func TestCompanions(t *testing.T) {
 	require.NoError(t, err)
 	require.Contains(t, got, "DAAD.SDG")
 	require.NotEmpty(t, got["DAAD.SDG"])
+}
+
+// The Commodore is the one machine here whose disk is given rather than made,
+// and the two images it is given differ only in the interpreter their loader
+// names. Everything else on them — including the leftovers in the blocks the
+// map calls free — is what makes a release comparable to DAAD READY's own.
+func TestTheCommodoreDiskTemplates(t *testing.T) {
+	en, english, err := runtime.Template(runtime.C64, language.LanguageEnglish)
+	require.NoError(t, err)
+	require.Equal(t, "C64_EN.D64", en)
+	require.Len(t, english, 174848, "35 tracks of a 1541")
+
+	es, spanish, err := runtime.Template(runtime.C64, language.LanguageSpanish)
+	require.NoError(t, err)
+	require.Equal(t, "C64_ES.D64", es)
+	require.Len(t, spanish, len(english))
+
+	var differ int
+
+	for i := range english {
+		if english[i] != spanish[i] {
+			differ++
+		}
+	}
+
+	require.Equal(t, 235, differ, "the loader's LOAD, and the English copy of it")
+
+	_, _, err = runtime.Template(runtime.ZX48, language.LanguageEnglish)
+	require.ErrorContains(t, err, "no disk template")
 }
 
 // Only the two 68000 machines have a player of the newer kind.
