@@ -87,13 +87,23 @@
                 ABSENT  0
                 SET     28
 
+; The text window starts at row 15 and not 14, which is one row lower than
+; every other tree in this port, and it is this machine's interpreter that
+; asks for it: the routine that paints a picture clears **one row past** the
+; picture's own height. The drawings here are fourteen rows, so that stray row
+; is row 14 — and at the cave door, where table 3 repaints the padlock after
+; the description is already on screen, it took the first characters of the
+; text with it. Measured: at thirteen rows the description comes out whole and
+; at fourteen it does not. Moving the window costs one row of text and leaves
+; every drawing its full height, where cropping them to thirteen would have
+; taken the bottom off the title frame as well.
 > _       _     NOTAT   0
                 ZERO    28
                 PICTURE @38
                 DISPLAY 0
                 SET     40
-                WINAT   14 0
-                WINSIZE 10 40
+                WINAT   15 0
+                WINSIZE 9 40
 
 ; And if this location has no drawing of its own the window drops all the same,
 ; because the adventure is going to paint its generic picture up there — table
@@ -107,8 +117,8 @@
 ; that row 11 does not exist and the "?" ended up wherever it could.
 > _       _     NOTAT   0
                 ZERO    40
-                WINAT   14 0
-                WINSIZE 10 40
+                WINAT   15 0
+                WINSIZE 9 40
 
 > _       _     NOTZERO 28
                 SYSMESS 0

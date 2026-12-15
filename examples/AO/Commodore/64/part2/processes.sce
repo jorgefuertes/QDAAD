@@ -67,17 +67,6 @@
 
 ; The death screen, and see 11.4 of docs/DAAD_v2_v3_Research/07-daad-v3.md:
 ; without the END the player stays here for ever.
-;
-; The skull is in an entry of its own because PICTURE is a condition: one that
-; finds nothing abandons the rest of the entry it is in, and what follows is
-; the turn report and the key that waits for it.
-> _        _        AT 92
-                    WINDOW 0
-                    CLS
-                    PICTURE 200
-                    DISPLAY 0
-                    WINDOW 1
-
 > _        _        AT 92
                     PROCESS 25
                     END
@@ -128,9 +117,22 @@
                     WINDOW 1
                     MES 148
 
+; NOTAT 3 beside the NOTAT 91 that was already here, and for the same reason.
+;
+; Flag 40 is what says "this location has a drawing of its own": the loop does
+; CLEAR 40, PICTURE @38, DISPLAY 0, SET 40, and the SET is only reached if that
+; PICTURE found something. So a location whose picture is painted by this table
+; under *another* number still needs a drawing of its own number, or flag 40
+; stays clear and the generic lands on top of what was just painted.
+;
+; Location 3 is the gate. The entries above paint 107 for it open and 106 for
+; it closed, and there is no drawing 003 — so the gate came up correctly and
+; the generic cave covered it a moment later. Location 26 of part one is the
+; same shape and is saved only because 026 happens to exist.
 > _        _        ATGT 2
                     NEWLINE
                     NOTAT 91
+                    NOTAT 3
                     ZERO 0
                     LISTOBJ
                     ZERO 40
@@ -140,6 +142,7 @@
                     WINDOW 1
 
 > _        _        NOTAT 91
+                    NOTAT 3
                     ATGT 2
                     NOTZERO 0
                     PRESENT 0
@@ -151,6 +154,7 @@
                     WINDOW 1
 
 > _        _        NOTAT 91
+                    NOTAT 3
                     ATGT 2
                     NOTZERO 0
                     ABSENT 0
@@ -170,7 +174,7 @@
                     TIME 30 1
                     INPUT 0 4
                     WINDOW 1
-                    WINAT 14 0
+                    WINAT 15 0
 
 > _        _        AT 2
                     WINDOW 0

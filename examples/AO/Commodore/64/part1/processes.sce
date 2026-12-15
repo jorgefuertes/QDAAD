@@ -70,7 +70,14 @@
                     CLS
                     WINDOW 5
 
+; The window goes back to the corner before it is resized, and leaving that out
+; is why the opening text came out shifted and wrapping short. The entry above
+; put window 5 at column 4 so that the credits would sit inside their frame;
+; WINSIZE alone makes it forty columns wide *starting there*, which the screen
+; clamps back to thirty-six. The PC's tree and the MSX2's both say WINAT here
+; and the Amstrad's, which this one came from, does not.
 > _        _        AT 1
+                    WINAT 0 0
                     WINSIZE 25 40
                     CLS
                     MES 99
@@ -85,7 +92,7 @@
 > _        _        AT 2
                     ABILITY 5 255
                     LET 53 64
-                    WINAT 14 0
+                    WINAT 15 0
 
 > _        _        AT 2
                     MOUSE 2 0   ; the old MOUSE takes 1, so the last 1 is padding and not in the database
@@ -250,8 +257,9 @@
                     END
 
 ; The AD logotype among the trees, which stands in wherever a location has no
-; drawing of its own. NOTAT 29 keeps it off the death screen, which is a
-; location with no drawing of its own and has the skull instead.
+; drawing of its own. NOTAT 29 keeps it off the death screen: the Amstrad
+; edition has its own drawing for location 29 and the loop puts it up by the
+; location's own number, so the generic has no business there.
 > _        _        NEWLINE
                     ZERO 0
                     ABSENT 0
@@ -275,17 +283,6 @@
 ; The death screen. In 1989 the turn report came out of the interpreter and
 ; the table ended here, which under v3 leaves the player in 29 for ever:
 ; see 11.4 of docs/DAAD_v2_v3_Research/07-daad-v3.md.
-;
-; The skull is in an entry of its own because PICTURE is a condition: one that
-; finds nothing abandons the rest of the entry it is in, and what follows is
-; the turn report and the key that waits for it.
-> _        _        AT 29
-                    WINDOW 0
-                    CLS
-                    PICTURE 200
-                    DISPLAY 0
-                    WINDOW 1
-
 > _        _        AT 29
                     CLS
                     PROCESS 21
