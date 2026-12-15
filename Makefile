@@ -257,6 +257,7 @@ AO_TREES := \
 	examples/AO/ZXSpectrum/Next \
 	examples/AO/Amstrad/CPC \
 	examples/AO/Amstrad/PCW \
+	examples/AO/MSX2 \
 	examples/AO/PC \
 	examples/AO/Atari/ST \
 	examples/AO/Amiga \

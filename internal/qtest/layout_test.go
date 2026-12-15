@@ -48,6 +48,7 @@ func TestTheExampleTreesAreMeasured(t *testing.T) {
 		{"Amstrad/PCW", arch.PCW, ""},
 		{"PC", arch.PC, "vga256"},
 		{"Atari/ST", arch.ST, ""},
+		{"MSX2", arch.MSX2, "8_6"},
 	} {
 		t.Run(tree.path, func(t *testing.T) {
 			columns := legacy.Cols(tree.machine, tree.subtarget)

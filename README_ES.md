@@ -11,7 +11,7 @@ Cuatro herramientas, y entre ellas un viaje de ida y vuelta: **leer una aventura
 | `qpack` | empaqueta una compilación en la cinta, el disco o los ficheros que carga cada máquina |
 | `qrun` | ejecuta una base de datos aquí, sin emulador |
 
-El viaje de ida y vuelta no es una afirmación, es un objetivo del Makefile. En `examples/AO/` está La Aventura Original descompilada, convertida de la versión 1 a la 3 y corregida a mano donde la conversión todavía no llega; `make example-ao` la construye en todos los medios que tiene el port: diez árboles, cada uno con su Makefile. La parte 1 del disco se ha jugado entera en ZEsarUX, y la 2 hasta donde se ha llegado. Ver [su README](examples/AO/README.md), en inglés.
+El viaje de ida y vuelta no es una afirmación, es un objetivo del Makefile. En `examples/AO/` está La Aventura Original descompilada, convertida de la versión 1 a la 3 y corregida a mano donde la conversión todavía no llega; `make example-ao` la construye en todos los medios que tiene el port: once árboles, cada uno con su Makefile. La parte 1 del disco se ha jugado entera en ZEsarUX, y la 2 hasta donde se ha llegado. Ver [su README](examples/AO/README.md), en inglés.
 
 ## Qué se comprueba, y contra qué
 
