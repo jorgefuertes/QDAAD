@@ -2,6 +2,7 @@ package pack
 
 import (
 	"fmt"
+	"sort"
 
 	"github.com/jorgefuertes/QDAAD/internal/definitions/arch"
 	"github.com/jorgefuertes/QDAAD/internal/definitions/language"
@@ -89,6 +90,24 @@ func C64Release(database []byte, opts Options) (*Release, error) {
 				" before the adventure, and DAAD READY converts no cover for it")
 	}
 
+	// The pictures, ascending, which is the order DAAD READY writes them in
+	// and therefore the order they lie on the disk.
+	numbers := make([]int, 0, len(opts.Images))
+	for n := range opts.Images {
+		numbers = append(numbers, n)
+	}
+
+	sort.Ints(numbers)
+
+	for _, n := range numbers {
+		picture, err := c64Picture(opts.Images[n], opts.Lines)
+		if err != nil {
+			return nil, fmt.Errorf("picture %d: %w", n, err)
+		}
+
+		release.Add(c64PictureName(n), fmt.Sprintf("picture %d", n), picture)
+	}
+
 	texts, err := c64XMessageFiles(opts)
 	if err != nil {
 		return nil, err
@@ -98,7 +117,11 @@ func C64Release(database []byte, opts Options) (*Release, error) {
 		release.Add(f.Name, f.Note, f.Body)
 	}
 
-	release.Owns(c64Code, c64Database, c64PlayerEnglish, c64PlayerSpanish)
+	// What a rebuild clears. A picture left behind from a build that had it is
+	// opened as readily as a fresh one, and the saved games beside it are not
+	// ours to remove.
+	release.Owns("*"+c64PictureSuffix, c64Code, c64Database,
+		c64PlayerEnglish, c64PlayerSpanish)
 
 	return release, nil
 }
