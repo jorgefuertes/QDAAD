@@ -28,6 +28,12 @@ Amstrad/CPC/             README.md, part1/, part2/   two disks and two tapes,
 Amstrad/PCW/             README.md, part1/, part2/   two disks, with the PC
                                                      edition's drawings as
                                                      monochrome bitmaps
+Commodore/64/            README.md, part1/, part2/   two 1541 disks with a
+                                                     cover, the Amstrad's own
+                                                     drawings in two inks a cell
+MSX2/                    README.md, part1/, part2/   two 720K disks, with the
+                                                     Atari edition's drawings
+                                                     in 256 colours
 PC/                      README.md, part1/, part2/   two directories, with the
                                                      PC edition's own drawings
 Atari/ST/                README.md, part1/, part2/   two directories and two

@@ -34,13 +34,14 @@ Natalia Pujol — see [Thanks](#thanks).
 | `recompile-all` | hands every decompilation to the reference compiler | **66 accepted** |
 | `compile-all` | converts every edition to version 3 and compiles it back | **66 compiled, 0 failed** |
 | `compare-drf` | reads every source with both front ends and compares what each understood | **70 agree, 0 differ** |
-| `compare-drb` | links every source with both back ends and compares the databases and the .XMB | **267 agree, 0 differ** |
+| `compare-drb` | links every source with both back ends and compares the databases and the .XMB | **335 agree, 0 differ** |
 | `compare-daadmaker` | packs every source into each of the three Spectrum tapes with both packagers | **189 agree, 0 differ** |
 | `compare-imgwizard` | converts the same screens and the same character set with msx2daad's own tools | **6 agree, 0 differ** |
 | `compare-zx0` | compresses every screen with Einar Saukas' own ZX0 coder and reads it back | **1450 blocks, 0 differ** |
 
-`compare-drb` covers four targets per source so that the byte order, the
-padding and the MSX2's own header byte are all exercised, and
+`compare-drb` covers five targets per source so that the byte order, the
+padding, the MSX2's own header byte and the Commodore's base address are all
+exercised, and
 `compare-daadmaker` three tapes — the 48K, the 128K and esxDOS, which are three
 interpreters behind the same loader. What the first skips is what the reference
 will not link at all; what the second skips is sources in languages its
@@ -279,7 +280,7 @@ The two were one command and were split because they are two jobs. Compiling is
 about one source and gives a database; packaging is about a **release**, which
 is about a machine. `qpack` writes `tap`, `tzx`, `dsk`, `dir` — everything the
 machine needs as loose files — `cdt` for an Amstrad tape, `st` and `adf` for the
-two 68000 floppies, `win`, `macos` and `linux` for a PC build around ADP that
+two 68000 floppies, `d64` for a Commodore one, `win`, `macos` and `linux` for a PC build around ADP that
 runs on the machine you are sitting at, and `qrun`, our own container.
 
 What goes into a release beyond the database is declared by the source, so the
