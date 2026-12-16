@@ -5,8 +5,8 @@ Atari ST editions — worked over for a screen of forty-two columns, with those
 editions' drawings converted to MSX screen 8.
 
 ```sh
-make dist    # one disk per part, in dist/
-make boot    # the same two, starting the adventure by themselves
+make dist    # every disk: one per part, and the two that boot by themselves
+make boot    # the self-booting two only
 make test    # both walkthroughs played
 make clean
 ```
@@ -23,12 +23,15 @@ by Natalia Pujol, which is DAAD written again in C, and the files on these disks
 are the ones it opens by name: `MSX2DAAD.COM`, `DAAD.DDB`, `FONT.IM8`,
 `LOADING.IM8` and `NNN.IM8`.
 
-`make dist` writes a disk of files and nothing else: the player boots MSX-DOS
-from their own disk, puts this one in and types `MSX2DAAD`. `make boot` writes
-the same two with MSX-DOS and an `AUTOEXEC.BAT` on them, which start the
-adventure on their own and cost the room the system takes. Both fit on both
-parts; `dist` is the plain one for the reason the PCW's tree gives, that two
-disks used the same way are worth more than saving a word of typing.
+Each part comes two ways. `AO1.dsk` is a disk of files and nothing else: the
+player boots MSX-DOS from their own disk, puts this one in and types
+`MSX2DAAD`. `AO1-boot.dsk` carries MSX-DOS and an `AUTOEXEC.BAT` as well, so it
+starts the adventure on its own at the cost of the room the system takes. Both
+fit on both parts.
+
+`make dist` writes all four. It used to write only the plain pair, with the
+booting one behind a target of its own, and that is how a disk goes stale while
+nobody notices — the `-boot` pair is the one an emulator gets pointed at.
 
 ```sh
 openmsx -machine Philips_NMS_8250 -diska dist/AO1.dsk

@@ -54,7 +54,13 @@
                     PRINTAT 14 13
                     MES 77
                     PRINTAT 15 9
-                    PRINTAT 17 10
+; Row 15 and not 17, which is where every other tree in this port puts this
+; line. The frame is the PC's, 176 lines tall, and script/msx2pic scales a
+; drawing to 160 so that there is screen left for text — so the frame came
+; down to twenty character rows and its inner box ends at row 15, while the
+; text it holds did not move with it. At 17 the copyright printed on the
+; frame's bottom border.
+                    PRINTAT 15 10
                     MES 83
                     PRINTAT 9 16
                     MES 140
@@ -127,9 +133,13 @@
                     WINDOW 1
                     MES 148
 
+; NOTAT 3 beside the NOTAT 91, for the reason defect 8 of ../../README.md
+; gives: location 3 is the gate, this table paints 106 or 107 for it, and
+; there is no drawing 003 to set flag 40 — so the generic covered it.
 > _        _        ATGT 2
                     NEWLINE
                     NOTAT 91
+                    NOTAT 3
                     ZERO 0
                     LISTOBJ
                     NOTAT 92
@@ -140,6 +150,7 @@
                     WINDOW 1
 
 > _        _        NOTAT 91
+                    NOTAT 3
                     ATGT 2
                     NOTZERO 0
                     PRESENT 0
@@ -152,6 +163,7 @@
                     WINDOW 1
 
 > _        _        NOTAT 91
+                    NOTAT 3
                     ATGT 2
                     NOTZERO 0
                     ABSENT 0
