@@ -80,7 +80,13 @@
                     MES 92
                     PRINTAT 14 21
                     MES 93
-                    PRINTAT 17 10
+; Row 15 and not 17, which is where every other tree in this port puts this
+; line. The frame is the PC's, 176 lines tall, and script/msx2pic scales a
+; drawing to 160 so that there is screen left for text — so the frame came
+; down to twenty character rows and its inner box ends at row 15, while the
+; text it holds did not move with it. At 17 the copyright printed on the
+; frame's bottom border.
+                    PRINTAT 15 10
                     MES 94
                     ANYKEY
                     WINDOW 7

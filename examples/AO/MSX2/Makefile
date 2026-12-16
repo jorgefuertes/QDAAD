@@ -3,8 +3,8 @@
 # Run from this directory. The tools are run out of the repository rather than
 # taken from the PATH, so a fresh checkout needs nothing installed:
 #
-#   make dist    one disk per part, in dist/
-#   make boot    the same two, starting the adventure by themselves
+#   make dist    every disk: one per part, and the two that boot by themselves
+#   make boot    the self-booting two only
 #   make test    both walkthroughs played, built in tmp/
 #   make clean   neither directory left behind
 #
@@ -30,7 +30,10 @@ SUBTARGET := 8_6
 # through here first. A release is slow to check by hand and a database is
 # not: qrun plays the same source this is about to build, so a tree that
 # cannot be played is a tree that does not get written.
-dist: test build
+# dist writes both kinds, which is not a convenience: a disk that is built by
+# a target of its own is a disk that goes stale while nobody notices, and the
+# -boot pair is the one an emulator is pointed at.
+dist: test build boot
 	@mkdir -p dist
 	@for part in 1 2; do \
 		$(QPACK) -f dsk -o dist/AO$$part --name AO$$part \
