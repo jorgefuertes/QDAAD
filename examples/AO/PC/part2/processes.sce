@@ -127,9 +127,13 @@
                     WINDOW 1
                     MES 148
 
+; NOTAT 3 beside the NOTAT 91, for the reason defect 8 of ../../README.md
+; gives: location 3 is the gate, this table paints 106 or 107 for it, and
+; there is no drawing 003 to set flag 40 — so the generic covered it.
 > _        _        ATGT 2
                     NEWLINE
                     NOTAT 91
+                    NOTAT 3
                     ZERO 0
                     LISTOBJ
                     NOTAT 92
@@ -140,6 +144,7 @@
                     WINDOW 1
 
 > _        _        NOTAT 91
+                    NOTAT 3
                     ATGT 2
                     NOTZERO 0
                     PRESENT 0
@@ -152,6 +157,7 @@
                     WINDOW 1
 
 > _        _        NOTAT 91
+                    NOTAT 3
                     ATGT 2
                     NOTZERO 0
                     ABSENT 0
