@@ -423,11 +423,15 @@ as it reads it. The 28 pictures of the first part of La Aventura Original fit
 with room over, and the disk is read once and never again. The release will not
 run on a 464 or a 664, which is the whole of the price.
 
-And `--generic` is what the ones that still do not fit on a tape show: the
-picture the adventure already puts up for a location with no drawing of its
-own. It is worth a flag for the same reason the 64K disk is gone — a `PICTURE`
-that fails takes the rest of its entry with it — and pointed at a stand-in,
-every one of them succeeds and the only thing missing is the drawing.
+A tape with the other 64K carries them the same way. A plain one has only what
+is left above the game, which on La Aventura Original is nine drawings of
+twenty-eight — and that is an **error** and not a release: `qpack` names the
+ones that do not fit and stops. There was a `--generic` for a while that
+pointed them at the drawing the adventure already puts up for a location with
+no drawing of its own, so that every `PICTURE` succeeded and only the drawing
+was lost. It is gone. Which drawings travel is the author's to decide, and a
+release carrying nine of twenty-eight looks exactly like one carrying them all
+until somebody walks into the tenth room.
 
 A **PCW disk** is the plainest release here, and the reason is that nothing has
 to be glued. The other Amstrad runs CP/M, CP/M has files, and the interpreter

@@ -117,9 +117,6 @@ type cpcBank struct {
 	// carried and left are which pictures are in memory and which are not.
 	carried []int
 	left    []int
-	// standIn is the picture the ones in left are pointed at, or zero when
-	// there is none and they are simply not there.
-	standIn int
 	// onDisc are the ones that did not fit in memory and went on the disk
 	// instead, compressed, to be read into a buffer when they are asked for;
 	// read is where that buffer is. A tape has neither.
@@ -223,8 +220,8 @@ func cpcPictureBank(opts Options, gameEnd int, onDisc bool) (cpcBank, error) {
 	// The stand-in goes first when there is one. It is the picture every other
 	// one falls back on, so it is the one picture that must not be the one that
 	// does not fit.
-	for _, i := range cpcStandInFirst(numbers, opts.Generic) {
-		number, entry := numbers[i], entries[i]
+	for i, number := range numbers {
+		entry := entries[i]
 
 		if seen, twice := already[string(entry)]; twice {
 			landed[number] = seen
@@ -285,44 +282,15 @@ func cpcPictureBank(opts Options, gameEnd int, onDisc bool) (cpcBank, error) {
 
 	// And the index, in number order.
 	//
-	// A picture that did not fit is named all the same and pointed at the
-	// stand-in, because the alternative is worse than a wrong drawing: PICTURE
-	// is a condition in version 3 and a picture that is not there fails it,
-	// which abandons the rest of the entry. At the grate of La Aventura
-	// Original that entry goes on to say what is on the grate, and in the
-	// adventure's own loop it goes on to put the text window back where the
-	// text goes — so a picture left off a tape took a paragraph and the layout
-	// with it. Pointed here, every PICTURE succeeds and all that is lost is the
-	// drawing.
-	// Zero is no stand-in and not picture zero, which is what the flag's own
-	// default says and has to be tested for: an adventure with a picture
-	// numbered zero would otherwise have every miss fall on it quietly.
-	stand, hasStand := landed[opts.Generic]
-	hasStand = hasStand && opts.Generic != 0
-
-	switch {
-	case hasStand:
-		bank.standIn = opts.Generic
-
-	// Named one the adventure does not have, which is what asking for the
-	// first part's number while packaging the second looks like. Quietly
-	// ignoring it is how a release goes out with the flag passed and nothing
-	// standing in.
-	case opts.Generic != 0 && len(opts.Images) > 0:
-		opts.Note.say(NoticeLeftOut,
-			"--generic names picture %03d and this adventure has no such picture, "+
-				"so the ones that do not fit stand in for nothing",
-			opts.Generic)
-	}
-
+	// Every number that was declared is in it, because a picture that does not
+	// fit stops the build: there is nothing to point anywhere else. It used to
+	// name the ones that did not fit and point them at a stand-in — --generic —
+	// which is a wrong drawing instead of none, and that choice is the
+	// author's. See the error in cpc.go.
 	for _, number := range numbers {
-		where, ok := landed[number]
-		if !ok {
-			if !hasStand {
-				continue
-			}
-
-			where = stand
+		where, fitted := landed[number]
+		if !fitted {
+			continue
 		}
 
 		index = append(index,
@@ -483,36 +451,6 @@ func cpcPictureFile(number int, entry []byte, at int) (File, error) {
 		Body: append(header, entry...),
 		Note: fmt.Sprintf("picture %03d, compressed, read in when it is asked for", number),
 	}, nil
-}
-
-// cpcStandInFirst is the order the pictures are laid out in: the stand-in, if
-// there is one and it is among them, and then the rest in the order they came.
-//
-// It hands back positions and not numbers because what the caller has beside
-// each number is the compressed entry, and the two are kept in step by index.
-func cpcStandInFirst(numbers []int, standIn int) []int {
-	order := make([]int, 0, len(numbers))
-
-	first := -1
-	for i, number := range numbers {
-		if number == standIn {
-			first = i
-
-			break
-		}
-	}
-
-	if first >= 0 {
-		order = append(order, first)
-	}
-
-	for i := range numbers {
-		if i != first {
-			order = append(order, i)
-		}
-	}
-
-	return order
 }
 
 // cpcBands is the rows of a picture the adventure does not write over, band by

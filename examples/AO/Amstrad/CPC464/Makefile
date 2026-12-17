@@ -31,17 +31,10 @@ TESTS := ../../test
 # cannot be played is a tree that does not get written.
 dist: test build
 	@for part in 1 2; do \
-		case $$part in 1) generic=$(GENERIC_1);; 2) generic=$(GENERIC_2);; esac; \
-		$(QPACK) -f cdt --generic $$generic \
+		$(QPACK) -f cdt \
 			--loading part$$part/gfx/loading.scr \
 			-o dist/AO$$part --name AO$$part tmp/build-part$$part || exit 1; \
 	done
-
-# The picture the adventure puts up for a location with no drawing of its own.
-# The two parts do not agree on the number — the first uses 27, the AD logotype
-# among the trees, and the second 95 — so it is chosen per part.
-GENERIC_1 ?= 27
-GENERIC_2 ?= 95
 
 build:
 	@mkdir -p tmp dist
@@ -57,8 +50,8 @@ build:
 # Told where the drawings are, qrun fails it exactly as the interpreter does.
 # See ../README.md, defect 9.
 IMAGES ?= part$$part/gfx/scr
-# And the first part on its own, for the call outside the loop: $$part
-# is the shell loop variable and there is no loop there.
+
+IMAGES2 ?= part2/gfx/scr
 IMAGES1 ?= part1/gfx/scr
 
 # Built for the PC rather than the Amstrad because qrun plays a database and
@@ -75,6 +68,8 @@ test:
 	done
 	@$(QRUN) -i tmp/qtest-part1.ddb --images $(IMAGES1) \
 		-T $(TESTS)/inventory.qtest
+	@$(QRUN) -i tmp/qtest-part2.ddb --images $(IMAGES2) \
+		-T $(TESTS)/part2-dragon-extended.qtest
 
 clean:
 	@rm -rf tmp dist

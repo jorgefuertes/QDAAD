@@ -12,7 +12,7 @@ or, without make:
 
 ```sh
 qdaad compile -i part1/game.sce -o tmp/build-part1 -f build -m cpc -v 3 --part 1
-qpack -f cdt --generic 27 --loading part1/gfx/loading.scr \
+qpack -f cdt --loading part1/gfx/loading.scr \
       -o dist/AO1 --name AO1 tmp/build-part1
 ```
 

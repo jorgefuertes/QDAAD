@@ -18,9 +18,9 @@ or, without make:
 
 ```sh
 qdaad compile -i part1/game.sce -o tmp/build-part1 -f build -m cpc -v 3 --part 1
-qpack -f dsk --ram 128 --generic 27 --loading part1/gfx/loading.scr \
+qpack -f dsk --ram 128 --loading part1/gfx/loading.scr \
       -o dist/AO1 --name AO1 tmp/build-part1
-qpack -f cdt --ram 128 --generic 27 --loading part1/gfx/loading.scr \
+qpack -f cdt --ram 128 --loading part1/gfx/loading.scr \
       -o dist/AO1-128 --name AO1 tmp/build-part1
 ```
 
@@ -112,12 +112,12 @@ where all 28 fit and the drive is never touched again. A 464 or a 664 loads
 from tape, which is what those machines did in 1989 anyway. Asked for a disk
 without the memory for it, `qpack` says so rather than writing one.
 
-`--generic 27`, which the Makefile still passes, used to name the drawing that
-stood in for the ones that did not fit. Nothing stands in for anything now — a
-drawing that does not fit stops the build — and what it does here is lay that
-one down first, where it is cheapest to find. It is worth passing for the
-sentence `qpack` says when the number names no drawing of this part's, which is
-what asking for the first part's number while packaging the second looks like.
+There used to be a `--generic 27` here, naming the drawing that stood in for
+the ones that did not fit so that every `PICTURE` succeeded and only the
+drawing was lost. It is gone with the thing it covered: a drawing that does not
+fit stops the build, so nothing is ever left to stand in for, and which
+drawings travel is decided in this tree rather than papered over in the
+packager.
 
 ## The pictures on the tape are in the banks too
 
@@ -169,7 +169,7 @@ than two drawings missing from both.
 ## And on a 6128, all of them
 
 ```sh
-qpack -f dsk --ram 128 --generic 27 --loading part1/gfx/loading.scr \
+qpack -f dsk --ram 128 --loading part1/gfx/loading.scr \
       -o dist/AO1 --name AO1 tmp/build-part1
 ```
 

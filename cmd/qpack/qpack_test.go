@@ -50,7 +50,6 @@ func TestAContainerIsRefusedForTheWrongMachine(t *testing.T) {
 				build.Build{Machine: tc.machine},
 				"AO",
 				0,
-				0,
 				64,
 				nil,
 				false,
@@ -71,7 +70,7 @@ func TestADesktopReleaseWantsAPCBuild(t *testing.T) {
 	for _, format := range []string{formatWindows, formatMacOS, formatLinux} {
 		for _, machine := range []arch.Machine{arch.ZX, arch.CPC, arch.ST, arch.AMIGA} {
 			_, err := assemble(format, build.Build{Machine: machine},
-				"AO", 0, 0, 64, nil, false, false, false, nil)
+				"AO", 0, 64, nil, false, false, false, nil)
 			require.ErrorContains(t, err, "-m pc -s vga256",
 				"%s took a %s build", format, machine)
 		}
@@ -80,12 +79,12 @@ func TestADesktopReleaseWantsAPCBuild(t *testing.T) {
 		// READY builds for any of the three.
 		_, err := assemble(format,
 			build.Build{Machine: arch.PC, Subtarget: "EGA"},
-			"AO", 0, 0, 64, nil, false, false, false, nil)
+			"AO", 0, 64, nil, false, false, false, nil)
 		require.ErrorContains(t, err, "is the vga256 PC", "%s", format)
 
 		_, err = assemble(format,
 			build.Build{Machine: arch.PC, Subtarget: "vga256"},
-			"AO", 0, 0, 64, nil, false, false, false, nil)
+			"AO", 0, 64, nil, false, false, false, nil)
 		require.NoError(t, err, "%s", format)
 	}
 }
@@ -129,7 +128,7 @@ func TestTheSharedArchiveOnlyGoesToTheDesktopFormats(t *testing.T) {
 
 // And a format nobody has heard of names the ones there are.
 func TestAnUnknownFormatSaysWhatThereIs(t *testing.T) {
-	_, err := assemble("floppy", build.Build{Machine: arch.CPC}, "AO", 0, 0, 64, nil, false, false, false, nil)
+	_, err := assemble("floppy", build.Build{Machine: arch.CPC}, "AO", 0, 64, nil, false, false, false, nil)
 	require.ErrorContains(t, err, "is not a format")
 }
 
@@ -138,7 +137,7 @@ func TestAnUnknownFormatSaysWhatThereIs(t *testing.T) {
 // ignored it would look like a build where the compression did not work.
 func TestCompressIsRefusedForAMachineThatDoesNotReadIt(t *testing.T) {
 	for _, machine := range []arch.Machine{arch.PC, arch.ZX, arch.CPC, arch.PCW, arch.ST} {
-		_, err := assemble(formatDir, build.Build{Machine: machine}, "AO", 0, 0, 64, nil, false, true, false, nil)
+		_, err := assemble(formatDir, build.Build{Machine: machine}, "AO", 0, 64, nil, false, true, false, nil)
 		require.ErrorContains(t, err, "--compress is the Next's", "%s took it", machine)
 	}
 }
@@ -148,7 +147,7 @@ func TestCompressIsRefusedForAMachineThatDoesNotReadIt(t *testing.T) {
 // same kind of error and for the same reason: it asks for a different file.
 func TestTheClassicIsRefusedForEveryOtherMachine(t *testing.T) {
 	for _, machine := range []arch.Machine{arch.PC, arch.ZX, arch.CPC, arch.PCW, arch.NEXT} {
-		_, err := assemble(formatDir, build.Build{Machine: machine}, "AO", 0, 0, 64, nil, false, false, true, nil)
+		_, err := assemble(formatDir, build.Build{Machine: machine}, "AO", 0, 64, nil, false, false, true, nil)
 		require.ErrorContains(t, err, "--classic is the Atari ST's",
 			"%s took it", machine)
 	}
@@ -157,6 +156,6 @@ func TestTheClassicIsRefusedForEveryOtherMachine(t *testing.T) {
 	// interpreter, one per language, where ADP is one binary for both.
 	_, err := assemble(formatDir,
 		build.Build{Machine: arch.ST, Language: language.LanguageSpanish},
-		"AO", 0, 0, 64, nil, false, false, true, nil)
+		"AO", 0, 64, nil, false, false, true, nil)
 	require.NoError(t, err)
 }

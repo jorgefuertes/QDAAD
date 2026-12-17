@@ -74,18 +74,17 @@ func TestWhatDoesNotFitInMemoryGoesOnTheDisc(t *testing.T) {
 }
 
 // A tape has no disk to go and get them from, so there what does not fit is
-// what did not fit: left, and pointed at the stand-in.
+// simply left — which CPCTape then turns into an error, because a release
+// short of a drawing is not one this decides to write.
 func TestATapeHasNoDiscToFallBackOn(t *testing.T) {
 	opts := cpcBankOptions(40)
 	opts.Memory = 64
-	opts.Generic = 2
 
 	bank, err := cpcPictureBank(opts, 0x6000, false)
 	require.NoError(t, err)
 
 	require.Empty(t, bank.onDisc)
 	require.NotEmpty(t, bank.left)
-	require.Equal(t, 2, bank.standIn)
 }
 
 // The buffer a picture is read into sits between the game and the code that

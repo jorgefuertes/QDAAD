@@ -33,19 +33,6 @@ TESTS := ../../test
 # cannot be played is a tree that does not get written.
 dist: test dsk cdt128
 
-# GENERIC is the picture that stands in for the ones that do not fit, and it is
-# the adventure's own: the one it puts up for a location with no drawing. The
-# two parts do not agree on the number — the first uses 27, the AD logotype
-# among the trees, and the second 95 — so it is chosen per part below.
-#
-# It matters more than it sounds: PICTURE is a condition in version 3, so a
-# picture that is not there fails it and abandons the rest of the entry — the
-# location's own text, and the window that text is printed in. In the second
-# part the entry that fails is the one at location 2, right after the access
-# code, and what is left on screen is the CLS it got as far as.
-GENERIC_1 ?= 27
-GENERIC_2 ?= 95
-
 # The disk is a 6128 disk and no other. Every picture goes into the four spare
 # banks, compressed, so the drive is not touched again once the adventure is
 # running and nothing waits for it.
@@ -56,8 +43,7 @@ GENERIC_2 ?= 95
 # without the memory loads from tape.
 dsk: build
 	@for part in 1 2; do \
-		case $$part in 1) generic=$(GENERIC_1);; 2) generic=$(GENERIC_2);; esac; \
-		$(QPACK) -f dsk --ram 128 --generic $$generic \
+		$(QPACK) -f dsk --ram 128 \
 			--loading part$$part/gfx/loading.scr \
 			-o dist/AO$$part --name AO$$part tmp/build-part$$part || exit 1; \
 	done
@@ -80,8 +66,7 @@ build:
 # there were two more. See README.md.
 cdt128: build
 	@for part in 1 2; do \
-		case $$part in 1) generic=$(GENERIC_1);; 2) generic=$(GENERIC_2);; esac; \
-		$(QPACK) -f cdt --ram 128 --generic $$generic \
+		$(QPACK) -f cdt --ram 128 \
 			--loading part$$part/gfx/loading.scr \
 			-o dist/AO$$part-128 --name AO$$part tmp/build-part$$part || exit 1; \
 	done
@@ -93,8 +78,8 @@ cdt128: build
 # Told where the drawings are, qrun fails it exactly as the interpreter does.
 # See ../README.md, defect 9.
 IMAGES ?= part$$part/gfx/scr
-# And the first part on its own, for the call outside the loop: $$part
-# is the shell loop variable and there is no loop there.
+
+IMAGES2 ?= part2/gfx/scr
 IMAGES1 ?= part1/gfx/scr
 
 # Built for the PC rather than the Amstrad because qrun plays a database and
@@ -111,6 +96,8 @@ test:
 	done
 	@$(QRUN) -i tmp/qtest-part1.ddb --images $(IMAGES1) \
 		-T $(TESTS)/inventory.qtest
+	@$(QRUN) -i tmp/qtest-part2.ddb --images $(IMAGES2) \
+		-T $(TESTS)/part2-dragon-extended.qtest
 
 clean:
 	@rm -rf tmp dist
