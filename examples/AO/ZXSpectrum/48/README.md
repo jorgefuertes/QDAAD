@@ -64,22 +64,39 @@ Loading the last block starts the adventure, with no key in between.
 ## The pictures
 
 A 48K tape has room for neither part one's 28 nor part two's 41 — those are
-what the +3 disk carries — because about ten fit in the memory a Spectrum has
-left. So each part carries only what the game needs to make sense, and the
-generic picture covers everything else.
+what the +3 disk carries — because eleven fit in the memory a Spectrum has
+left. So each part carries the ones the game asks for by number, and the
+generic picture covers the locations that are left.
 
 | Part 1 | | Part 2 | |
 |---|---|---|---|
-| `003` | the brick cabin in the wood | `001` | the title screen, which is also the first location |
 | `027` | the generic one | `095` | the generic one |
-| `029` | the gravestone, on dying | `092` | the gravestone |
-| `044` | the frame around the credits | | |
+| `044` | the frame around the credits | `001` | the title screen, which is also the first location |
+| `046` `047` `048` | the padlock on the grate, in its three states | `043` | an ending |
+| `026` | the grate itself | `082` | the dragon's open maw |
+| `029` | the gravestone, on dying | `106` `107` | the grate open and the grate shut |
+| `002` `003` `004` `005` | the ones that still fitted | `092` | the gravestone |
+| | | `000` `002` `005` `008` | the ones that still fitted |
+
+**The six in the middle are not decoration.** `PICTURE` is a condition in
+version 3, so one naming a drawing the tape has not got fails and abandons the
+rest of its entry — and these entries go on to do more than draw. At the grate
+the rest is the sentence about the padlock and the `WINDOW 1` that puts the text
+back where text goes; in part two's table 11 it is the `MES`, the `GOTO` and the
+`RESTART` that kill the player. This tape carried none of them until it was
+checked, so the padlock said nothing and the dragon did not kill.
+
+`026` is there for a reason that is not in the source. The loop does
+`CLEAR 40 / PICTURE @38 / DISPLAY 0 / SET 40` and the generic is painted
+wherever flag 40 is clear; location 26 is painted under 046, 047 or 048, so the
+only thing that sets the flag for it is a drawing under its **own** number.
+Without it the padlock comes up and the generic lands on top of it.
 
 The generic picture standing in for the rest is not a shortcut of ours: it is
 what the adventure does, and it decides with flag 40 — "this location has a
 drawing" — which the loop puts back. To carry more, drop their `.scr` into
-`partN/gfx/scr/` and package again: `qpack` says by itself which ones did not
-fit, and never cuts one short.
+`partN/gfx/scr/` and package again: `qpack` will not write a tape that is short
+of one, so what comes back is which ones did not fit.
 
 ## Part two asks for a password
 

@@ -397,7 +397,7 @@ The drawings, which is where `48` and `+3` part company:
 | Drawings in the database | 41 | 69 |
 | Ones the adventure can ask for | 28 | 42 |
 | On the +3 disk | 28 | 41 |
-| On the 48K tape | 4 | 3 |
+| On the 48K tape | 11 | 11 |
 
 Most of what a database holds is not scenes. It is the **library**: pieces and
 backgrounds that other drawings `CALL`, which on the machine of 1989 saved the
@@ -410,11 +410,11 @@ has the rule and the test that enforces it.
 The one the +3 asks for and does not carry is part two's drawing 4, which is a
 piece parked at a location somebody visits. That one is deliberate.
 
-About ten fit on a tape, so each 48K part carries the ones the game needs to
-make sense. Nothing covers the rest: `--generic` is an Amstrad flag — only that
-machine's bank has an index to point at a stand-in — and the 48K tree is named
-by a literal `PICTURE` in seven places it has no drawing for, which is defect 9
-above and is not fixed here.
+Eleven fit on a tape, so each 48K part carries **every drawing its sources name
+by number** and whatever still fitted afterwards. Nothing covers a miss on this
+machine: `--generic` is an Amstrad flag, because only that machine's bank has an
+index to point a stand-in at. The tree carried four and three until defect 9 was
+checked, and was short of the padlock, the grate and the dragon.
 
 ### The two Amstrads
 
