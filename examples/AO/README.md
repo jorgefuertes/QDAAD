@@ -110,7 +110,7 @@ reference's own tool, because its way of doing it cannot work on this art.
 
 ## What to look at on a new machine
 
-Eight things came out wrong, and none of them failed a test: every one is the
+Nine things came out wrong, and none of them failed a test: every one is the
 adventure looking wrong rather than the build breaking. The first five are
 fixed in the trees that are 53 columns wide — the PC's, and the three that
 include it — and the last two are not defects of any tree here at all but of
@@ -247,7 +247,25 @@ table 3 paints 107 for it open and 106 for it closed, and there is no drawing
 003. Location 26 of part one is the same shape and is saved only because 026
 happens to exist.
 
-**It is checked mechanically**, which is what makes it a review and not a
+**9. A drawing the tree has not got, named by a literal `PICTURE`.** The same
+mechanism as 7 and 8 and the plainest of the three, because the number is
+written in the source: `PICTURE 82` with no 082 in `gfx/scr` abandons its entry,
+and those entries go on to do more than draw. In table 11 of part two the rest
+of the entry is `MES 96`, `GOTO 92`, `RESTART` — the dragon eats the player and
+the player walks on.
+
+It is checked by pulling every literal `PICTURE n` out of a tree's `.sce` and
+asking whether `gfx/scr` has an `n`. A tree that is short of one on purpose
+splits the entry so the `PICTURE` is alone in it, which costs the drawing and
+nothing else, and says so in its README — `Amstrad/CPC464` is the one that does.
+
+The other half of this is `qpack`, which used to carry what fitted and name the
+rest in a line of output. It does not: a drawing that does not fit stops the
+build. Which drawings travel is the author's decision, and a release carrying
+nine of twenty-eight looks exactly like one carrying them all until somebody
+walks into the tenth room.
+
+**The mechanical check for 8**, which is what makes it a review and not a
 hunch. Pull every `AT n` entry out of `processes.sce` that carries a `PICTURE m`
 with `m` different from `n`, and ask whether the tree has a drawing numbered
 `n`. Where it has not, either guard the generic — `NOTAT n` beside the `NOTAT`
@@ -393,15 +411,24 @@ The one the +3 asks for and does not carry is part two's drawing 4, which is a
 piece parked at a location somebody visits. That one is deliberate.
 
 About ten fit on a tape, so each 48K part carries the ones the game needs to
-make sense and the generic picture covers the rest, which is what the adventure
-itself does.
+make sense. Nothing covers the rest: `--generic` is an Amstrad flag — only that
+machine's bank has an index to point at a stand-in — and the 48K tree is named
+by a literal `PICTURE` in seven places it has no drawing for, which is defect 9
+above and is not fixed here.
 
 ### The two Amstrads
 
 `Amstrad/CPC` is `+3_Extended` with the Amstrad edition's own drawings and font
-decompiled into it — the same text, the Amstrad's pictures. A 6128 disk holds
-every one of them in the spare banks; a tape holds the handful that fit in
-memory. See [its README](Amstrad/CPC/README.md).
+decompiled into it — the same text, the Amstrad's pictures. It is a 6128 tree
+and nothing else: both the disk and the tape put every drawing in the four
+spare banks, which a 464 has not got. See [its README](Amstrad/CPC/README.md).
+
+`Amstrad/CPC464` is that tree for a machine with a cassette and 64K, where the
+drawings travel in what is left above the game: nine of the first part's and
+five of the second's. It is a tree of its own and not a flag, because the
+drawings and the sources are a pair — the one drawing it cannot carry is named
+by a literal `PICTURE` in two places, and both are split so that what is lost is
+the drawing and not the entry. See [its README](Amstrad/CPC464/README.md).
 
 `Amstrad/PCW` is the same tree laid out for 90 columns by 32 rows, which is
 more than twice the Spectrum's width, and it is the one tree whose drawings
