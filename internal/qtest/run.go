@@ -49,6 +49,14 @@ type Options struct {
 	// over from outside — qrun looks for it beside the database — and an XMES
 	// with none says so rather than printing nothing.
 	XMessages []byte
+
+	// Pictures is which illustrations the release carries, by number, and
+	// HasPictures whether anybody worked it out. A database says which
+	// drawings it asks for and nothing about which ones were packed, so this
+	// comes from outside — qrun's --images — and without it every PICTURE
+	// succeeds, which is what a test of the text alone wants.
+	Pictures    []int
+	HasPictures bool
 }
 
 // Resume is the line that ends a BREAKPOINT and gives the script the adventure
@@ -79,6 +87,10 @@ func Play(db *ddbfile.Reader, script *Script, o Options) error {
 	machine, err := vm.New(db, r, r)
 	if err != nil {
 		return err
+	}
+
+	if o.HasPictures {
+		machine.SetPictures(o.Pictures)
 	}
 
 	r.machine = machine

@@ -69,3 +69,29 @@ func (m *Machine) SetSeed(seed int64) { m.random = newDice(seed) }
 // than printing nothing: an adventure silently missing half its text is worse
 // than one that stops.
 func (m *Machine) SetXMessages(xmb []byte) { m.texts.xmessages = xmb }
+
+// SetPictures says which illustrations the release carries, by the numbers a
+// PICTURE names them with.
+//
+// Given rather than found, for the reason SetXMessages is: a database says
+// which drawings it asks for and nothing about which ones were packed beside
+// it. Whoever started the machine knows — for qrun that is --images, and for a
+// tree it is the directory its sources declare.
+//
+// It is what turns a missing drawing from something only a screen can show
+// into something a walkthrough can. PICTURE is a condition in version 3: one
+// naming a drawing that is not there fails and abandons the rest of its entry,
+// and those entries go on to print the location's text, to put the text window
+// back, and in one place to kill the player. Said nothing, this machine takes
+// every picture to exist and none of that can be tested.
+//
+// An empty list is not the same as saying nothing: a release that carries no
+// drawings at all fails every PICTURE, which is what the interpreter does.
+func (m *Machine) SetPictures(numbers []int) {
+	m.pictures = make(map[byte]bool, len(numbers))
+	m.knowsPictures = true
+
+	for _, n := range numbers {
+		m.pictures[byte(n)] = true
+	}
+}

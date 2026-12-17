@@ -336,9 +336,16 @@ var condacts = map[byte]func(*Machine, []byte){
 		m.setFlag(FlagTime, a[0])
 		m.setFlag(FlagTimeFlags, m.flags[FlagTimeFlags]&^optionMask|a[1]&optionMask)
 	},
-	// PICTURE: there is no screen, so nothing is drawn — but which illustration
-	// the adventure asked for is remembered, because it is the one thing about
-	// a picture that can be wrong without the text showing it. See Picture.
+	// PICTURE: there is no screen, so nothing is drawn — but the asking is
+	// said, "[PICTURE 46]" on a line of its own, and remembered. See Picture.
+	//
+	// Said and not only remembered, because where it happens is half of what
+	// is worth knowing. Picture() answers which one was asked for last and
+	// nothing about the order, and the order is where this adventure goes
+	// wrong: the drawing of a location coming up and the generic landing on
+	// top of it a moment later reads, in a transcript, as two lines in the
+	// wrong order. A walkthrough can then EXPECT it, which no amount of
+	// reading the text could.
 	//
 	// It does not fail the entry, and that is a decision rather than an
 	// omission. The C ends on "checkEntry = gfxPicturePrepare(pic)" —
@@ -350,6 +357,15 @@ var condacts = map[byte]func(*Machine, []byte){
 	// playing the adventure rather than the build.
 	84: func(m *Machine, a []byte) {
 		m.picture, m.pictured = a[0], true
+
+		if m.knowsPictures && !m.pictures[a[0]] {
+			m.console.Print(fmt.Sprintf("[PICTURE %d MISSING]\n", a[0]))
+			m.fail()
+
+			return
+		}
+
+		m.console.Print(fmt.Sprintf("[PICTURE %d]\n", a[0]))
 	},
 	86:  nothing, // MOUSE
 	87:  nothing, // GFX

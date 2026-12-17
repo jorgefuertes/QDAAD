@@ -15,6 +15,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -79,6 +80,15 @@ func command() *cli.Command {
 					"removes the limit.",
 			},
 			&cli.StringFlag{
+				Name: "images",
+				Usage: "The directory the release's illustrations are in, so that a " +
+					"PICTURE naming one that is not there fails the way it does on a " +
+					"machine — which abandons the rest of its entry, and is how a " +
+					"missing drawing takes a paragraph with it. Without this every " +
+					"picture is taken to exist. The files are read by name: 046.scr, " +
+					"046.pcx and 04664 are all drawing 46.",
+			},
+			&cli.StringFlag{
 				Name:    "trace",
 				Aliases: []string{"t"},
 				Usage: "Write a trace of every condact, flag change and process call " +
@@ -129,6 +139,15 @@ func run(_ context.Context, cmd *cli.Command) error {
 	}
 
 	machine.SetXMessages(xmb)
+
+	if cmd.IsSet("images") {
+		numbers, err := pictureNumbers(cmd.String("images"))
+		if err != nil {
+			return err
+		}
+
+		machine.SetPictures(numbers)
+	}
 
 	return machine.Run()
 }
@@ -196,6 +215,14 @@ func test(cmd *cli.Command, scripts []string, watch vm.Watcher) error {
 			options.Seed, options.HasSeed = int64(cmd.Int("seed")), true
 		}
 
+		if cmd.IsSet("images") {
+			if options.Pictures, err = pictureNumbers(cmd.String("images")); err != nil {
+				return err
+			}
+
+			options.HasPictures = true
+		}
+
 		if err := qtest.Play(db, script, options); err != nil {
 			failed++
 		}
@@ -249,6 +276,44 @@ func load(path string) (*ddbfile.Reader, []byte, error) {
 	}
 
 	return db, xmb, nil
+}
+
+// pictureNumbers is which illustrations a directory holds, by the number a
+// PICTURE names them with.
+//
+// The number is the first three digits of the name and the rest is ignored,
+// because every machine spells the rest differently: 046.scr on a Spectrum,
+// 046.pcx on a PC, 04664 on a Commodore. What they agree on is the three
+// digits, which is what the packagers write and what a condact carries.
+//
+// A directory with no numbered file in it is not an error. It is a release
+// that carries no drawings, and then every PICTURE fails — which is exactly
+// what happens on the machine.
+func pictureNumbers(dir string) ([]int, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, fmt.Errorf("the illustrations: %w", err)
+	}
+
+	seen := map[int]bool{}
+
+	var numbers []int
+
+	for _, e := range entries {
+		if e.IsDir() || len(e.Name()) < 3 {
+			continue
+		}
+
+		n, err := strconv.Atoi(e.Name()[:3])
+		if err != nil || seen[n] {
+			continue
+		}
+
+		seen[n] = true
+		numbers = append(numbers, n)
+	}
+
+	return numbers, nil
 }
 
 // transcriptTo opens where everything the adventure said is to be kept.

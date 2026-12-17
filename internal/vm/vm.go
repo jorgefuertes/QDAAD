@@ -254,6 +254,13 @@ type Machine struct {
 	picture  byte
 	pictured bool
 
+	// pictures is which illustrations the release carries, and knowsPictures
+	// whether anybody said. Told nothing, every picture is taken to exist,
+	// which is what this did before there was any way to say otherwise. See
+	// SetPictures and the PICTURE condact.
+	pictures      map[byte]bool
+	knowsPictures bool
+
 	// random is the dice, made on first use. It is the machine's own rather
 	// than the package-level one so that a run can be repeated: an adventure
 	// with a CHANCE in it gives a different game every time, and a test that
