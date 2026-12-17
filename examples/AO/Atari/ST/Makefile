@@ -60,16 +60,28 @@ build:
 #
 # Compiled for the PC because qrun plays a database and not a release, and
 # this tree's sources are the PC's: see SOURCES above.
+# --images is what makes a missing drawing fail a walkthrough instead of
+# showing up a machine later. PICTURE is a condition in version 3: one naming a
+# drawing the release has not got abandons the rest of its entry, and those
+# entries go on to print the location's text and to put the text window back.
+# Told where the drawings are, qrun fails it exactly as the interpreter does.
+# See ../README.md, defect 9.
+IMAGES ?= part$$part/gfx/scr
+# And the first part on its own, for the call outside the loop: $$part
+# is the shell loop variable and there is no loop there.
+IMAGES1 ?= part1/gfx/scr
+
 test:
 	@mkdir -p tmp
 	@for part in 1 2; do \
 		$(QDAAD) compile -i $(SOURCES)/part$$part/game.sce -o tmp/qtest-part$$part \
 			-f ddb -m pc -s vga256 -v 3 --part $$part || exit 1; \
-		$(QRUN) -i tmp/qtest-part$$part.ddb \
+		$(QRUN) -i tmp/qtest-part$$part.ddb --images $(IMAGES) \
 			-T $(TESTS)/part$$part-extended.qtest \
 			-T $(TESTS)/part$$part-death-extended.qtest || exit 1; \
 	done
-	@$(QRUN) -i tmp/qtest-part1.ddb -T $(TESTS)/inventory.qtest
+	@$(QRUN) -i tmp/qtest-part1.ddb --images $(IMAGES1) \
+		-T $(TESTS)/inventory.qtest
 
 clean:
 	@rm -rf tmp dist
