@@ -254,8 +254,16 @@ and those entries go on to do more than draw. In table 11 of part two the rest
 of the entry is `MES 96`, `GOTO 92`, `RESTART` — the dragon eats the player and
 the player walks on.
 
-It is checked by pulling every literal `PICTURE n` out of a tree's `.sce` and
-asking whether `gfx/scr` has an `n`. A tree that is short of one on purpose
+**It is checked by the walkthroughs**, which is what makes it a defect that
+cannot come back. Every tree's `test` target passes `--images` to `qrun`, so a
+`PICTURE` naming a drawing the tree has not got fails there exactly as it does
+on a machine, and the walkthrough stops at whatever the abandoned entry was
+going to say. The transcript shows `[PICTURE 46 MISSING]` where it happened.
+The 48K tape's padlock, which took an emulator and half an afternoon to see,
+now fails `EXPECT "candado abierto"` in about a second.
+
+It can also be checked by hand, by pulling every literal `PICTURE n` out of a
+tree's `.sce` and asking whether `gfx/scr` has an `n`. A tree that is short of one on purpose
 splits the entry so the `PICTURE` is alone in it, which costs the drawing and
 nothing else, and says so in its README — `Amstrad/CPC464` is the one that does.
 

@@ -325,11 +325,32 @@ first step runs whatever `CHANCE` is in the opening has already been rolled.
 | `--transcript FILE` | Everything the adventure said, kept whatever happens. The first thing to read when a step fails for a reason the report cannot show. |
 | `--seed N` | Fix the dice for the whole run. Wins over a script's own `SEED`. |
 | `--trace FILE` | The condact trace, as ever. With `TRACE` orders in the script it starts off and the script decides. |
+| `--images DIR` | Where the release's illustrations are, so a `PICTURE` naming one that is not there fails the way it does on a machine. |
+
+## Illustrations
+
+Nothing is drawn, but every `PICTURE` is **said**: `[PICTURE 46]` on a line of
+its own, in the transcript, where the adventure asked for it. `ASSERT PICTURE`
+answers which one was last, and the line answers *where* — which is the half
+that matters, because the way this adventure goes wrong is a location's drawing
+coming up and the generic landing on top of it a moment later. In a transcript
+that is two lines in the wrong order, and a script can `EXPECT` it.
+
+With `--images DIR` it goes further and a missing drawing **fails**, which is
+what the interpreter does: `PICTURE` is a condition in version 3, so one naming
+a drawing the release has not got abandons the rest of its entry — the
+location's text, the window the text goes in, and in one place of La Aventura
+Original the `RESTART` that kills the player. The line then reads
+`[PICTURE 82 MISSING]`.
+
+The directory is the one the tree's sources declare with `; qdaad: images=`,
+and the number is the first three digits of each file name, so `046.scr`,
+`046.pcx` and `04664` are all drawing 46. Without `--images` nobody has said,
+and every picture is taken to exist — which is what a test of the text alone
+wants, and what every script did before this.
 
 ## What it cannot do
 
-No pictures and no character set: `qrun` is an interpreter, not a Spectrum. It
-remembers which illustration was asked for — that is what `ASSERT PICTURE` reads
-— and draws nothing. `SAVE`, `LOAD`, `RAMSAVE` and `RAMLOAD` do nothing, so a
+No pictures and no character set: `qrun` is an interpreter, not a Spectrum. `SAVE`, `LOAD`, `RAMSAVE` and `RAMLOAD` do nothing, so a
 script cannot checkpoint and come back; a branch is a second script with the
 same `INCLUDE` at the top of it.

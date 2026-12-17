@@ -229,7 +229,16 @@ Quien imprime es `END`. Llegar hasta él significa que todo lo de dentro del pas
 | `--transcript FICHERO` | Todo lo que la aventura dijo, guardado pase lo que pase. Lo primero que hay que leer cuando un paso falla por algo que el informe no puede mostrar. |
 | `--seed N` | Fija los dados de toda la tanda. Manda sobre el `SEED` del guion. |
 | `--trace FICHERO` | La traza de condactos, como siempre. Con órdenes `TRACE` en el guion arranca apagada y decide el guion. |
+| `--images DIRECTORIO` | Dónde están las ilustraciones de la release, para que un `PICTURE` que nombre una que no está falle como falla en la máquina. |
+
+## Las ilustraciones
+
+No se dibuja nada, pero cada `PICTURE` **se dice**: `[PICTURE 46]` en una línea suya, en la transcripción, donde la aventura la pidió. `ASSERT PICTURE` contesta cuál fue la última, y la línea contesta *dónde* —que es la mitad que importa, porque la forma en que esta aventura se tuerce es que sale el dibujo de la localidad y un momento después cae la genérica encima. En una transcripción eso son dos líneas en el orden equivocado, y un guion puede hacerle `EXPECT`.
+
+Con `--images DIRECTORIO` va más allá y un dibujo que falta **falla**, que es lo que hace el intérprete: `PICTURE` es una condición en la versión 3, así que una que nombra un dibujo que la release no lleva abandona el resto de su entrada —el texto de la localidad, la ventana donde va ese texto y, en un sitio de La Aventura Original, el `RESTART` que mata al jugador. La línea pasa a ser `[PICTURE 82 MISSING]`.
+
+El directorio es el que declaran las fuentes del árbol con `; qdaad: images=`, y el número son las tres primeras cifras del nombre, así que `046.scr`, `046.pcx` y `04664` son todos el dibujo 46. Sin `--images` nadie lo ha dicho y toda imagen se da por existente, que es lo que quiere un test del texto a secas y lo que hacían todos los guiones hasta ahora.
 
 ## Lo que no puede hacer
 
-No hay imágenes ni juego de caracteres: `qrun` es un intérprete, no un Spectrum. Recuerda qué ilustración se pidió —eso es lo que lee `ASSERT PICTURE`— y no dibuja nada. `SAVE`, `LOAD`, `RAMSAVE` y `RAMLOAD` no hacen nada, así que un guion no puede guardar la partida y volver; una bifurcación es un segundo guion con el mismo `INCLUDE` en la cabecera.
+No hay imágenes ni juego de caracteres: `qrun` es un intérprete, no un Spectrum. `SAVE`, `LOAD`, `RAMSAVE` y `RAMLOAD` no hacen nada, así que un guion no puede guardar la partida y volver; una bifurcación es un segundo guion con el mismo `INCLUDE` en la cabecera.
