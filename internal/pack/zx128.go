@@ -296,9 +296,11 @@ func zx128Pages(
 
 	sort.Ints(dropped)
 
+	// See the note in zx48.go: not fitting is an error and not a remark.
 	if len(dropped) > 0 {
-		note.say(NoticeLeftOut,
-			"%d of the %d pictures did not fit in the banks and are not on this build: %s",
+		return nil, nil, nil, fmt.Errorf(
+			"%d of the %d pictures do not fit in the banks: %s."+
+				" Carry fewer of them, or build for a medium that holds them",
 			len(dropped), len(pictures), numberList(dropped))
 	}
 
@@ -336,8 +338,9 @@ func zx128Pictures(
 	sort.Ints(unreachable)
 
 	if len(unreachable) > 0 {
-		note.say(NoticeLeftOut,
-			"the index names pictures 0 to %d, so %s cannot be reached and are not on this build",
+		return nil, nil, fmt.Errorf(
+			"the index names pictures 0 to %d, so %s cannot be reached:"+
+				" number them inside that range",
 			zx128IndexPictures-1, numberList(unreachable))
 	}
 

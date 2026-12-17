@@ -62,9 +62,13 @@ func ZXDisk(database []byte, subtarget string, opts Options) ([]byte, error) {
 	for {
 		image, err := media.Plus3Disk(files)
 		if err == nil {
+			// See the note in zx48.go. This one drops the last picture and
+			// tries again until the disk closes, so reaching here with
+			// anything dropped means the release is short of drawings — which
+			// is the author's call to make, not this packager's.
 			if len(dropped) > 0 {
-				opts.Note.say(NoticeLeftOut,
-					"%d pictures did not fit on the disk and are not on it: %s",
+				return nil, fmt.Errorf(
+					"%d pictures do not fit on the disk: %s. Carry fewer of them",
 					len(dropped), strings.Join(dropped, ", "))
 			}
 

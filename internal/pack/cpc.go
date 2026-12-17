@@ -265,19 +265,17 @@ func cpcRelease(
 		on = slices.Insert(on, len(on)-1, part.File)
 	}
 
+	// A picture that does not fit stops the build. It used to be a notice and a
+	// release that went out with nine drawings of twenty-eight, which is a
+	// release nobody can tell from a whole one until they walk into the tenth
+	// room — and a stand-in does not mend it, it only makes the wrong drawing
+	// come up instead of none. What goes on the medium is the author's to
+	// decide, not this packager's.
 	if len(bank.left) > 0 {
-		// Which they show instead matters as much as which did not fit: with a
-		// stand-in they are a wrong drawing, and without one they are a PICTURE
-		// that fails and takes the rest of its entry with it.
-		instead := "and show nothing, which also costs whatever the rest of " +
-			"their entry would have said: --generic names a picture to put up in their place"
-		if bank.standIn > 0 {
-			instead = fmt.Sprintf("and show picture %03d instead", bank.standIn)
-		}
-
-		opts.Note.say(NoticeLeftOut, "%d of the %d pictures travel in memory with the game; "+
-			"%s would not fit %s",
-			len(bank.carried), len(opts.Images), cpcPictureList(bank.left), instead)
+		return nil, fmt.Errorf(
+			"%d of the %d pictures do not fit: %s."+
+				" Carry fewer of them, or build for a medium that holds them",
+			len(bank.left), len(opts.Images), cpcPictureList(bank.left))
 	}
 
 	// The texts the processes read off the disk, which go on ahead of the

@@ -186,11 +186,10 @@ func TestPicturesGoInBiggestFirst(t *testing.T) {
 		"bank 7 is full, so the big picture is the one that went into it")
 }
 
-// A picture that fits nowhere is left out and said out loud. The reference stops
-// the build instead, and that is the one place this deliberately differs: a
-// build that carries forty pictures of forty-one is an adventure somebody can
-// play, and a build that carries none is not.
-func TestAPictureThatFitsNowhereIsDroppedAndSaidOutLoud(t *testing.T) {
+// A picture that fits nowhere stops the build, which is what the reference
+// does: a release short of drawings is a release short of drawings, and which
+// of them travel is not this packager's to decide.
+func TestAPictureThatFitsNowhereStopsTheBuild(t *testing.T) {
 	// The four free banks full of xmessages and a database filling bank 0 up to
 	// the stub, which leaves bank 1 and nothing else. Four screens that will
 	// not compress do not fit in bank 1 between them.
@@ -201,37 +200,20 @@ func TestAPictureThatFitsNowhereIsDroppedAndSaidOutLoud(t *testing.T) {
 		pictures[n] = noisyScreen(uint32(n))
 	}
 
-	var said []string
+	_, _, _, err := zx128Pages(pictures, xmb, topOfMemory-zx128StubRoom, nil, nil)
 
-	note := func(level Notice, text string) {
-		if level == NoticeLeftOut {
-			said = append(said, text)
-		}
-	}
-
-	_, _, dropped, err := zx128Pages(
-		pictures, xmb, topOfMemory-zx128StubRoom, Notes(note), nil)
-	require.NoError(t, err)
-
-	require.NotEmpty(t, dropped, "bank 1 holds one of them at most")
-	require.Len(t, said, 1)
-	require.Contains(t, said[0], "did not fit")
+	require.Error(t, err, "bank 1 holds one of them at most")
+	require.Contains(t, err.Error(), "do not fit in the banks")
 }
 
 // The index names pictures 0 to 254, so one numbered 255 would be laid out in a
-// bank and then be unreachable. It is dropped where it can still be explained.
-func TestAPictureTheIndexCannotNameIsDropped(t *testing.T) {
-	var said []string
+// bank and then be unreachable. The build stops where it can still be explained.
+func TestAPictureTheIndexCannotNameStopsTheBuild(t *testing.T) {
+	_, _, _, err := zx128Pages(
+		map[int][]byte{255: blankScreen()}, nil, 0x8400, nil, nil)
 
-	note := func(_ Notice, text string) { said = append(said, text) }
-
-	_, _, dropped, err := zx128Pages(
-		map[int][]byte{255: blankScreen()}, nil, 0x8400, Notes(note), nil)
-	require.NoError(t, err)
-
-	require.Empty(t, dropped, "it never got as far as being laid out")
-	require.Len(t, said, 1)
-	require.Contains(t, said[0], "cannot be reached")
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "cannot be reached")
 }
 
 // A picture of a 128K build is a picture of a +3 build. SCRMAKER writes both

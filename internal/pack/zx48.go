@@ -223,10 +223,12 @@ type Notice uint8
 const (
 	// NoticeSaid is worth knowing and nothing was lost by it.
 	NoticeSaid Notice = iota
-	// NoticeLeftOut is something the build does not carry, and it is the one
-	// thing a packager must never do quietly: a build that silently carries
-	// four pictures of forty-one looks like a build that carries them all,
-	// until somebody plays it.
+	// NoticeLeftOut is something the build does not carry because it was not
+	// asked for properly — a loading screen on a tape built without a loader,
+	// a --generic naming a drawing that does not exist. Something that does
+	// not *fit* is an error and never a notice: a build silently carrying four
+	// pictures of forty-one looks like a build carrying them all until
+	// somebody plays it, and which of them travel is the author's to decide.
 	NoticeLeftOut
 )
 
@@ -351,9 +353,14 @@ func zxBlocks(target runtime.Target, database []byte, opts Options) (zxParts, er
 		return zxParts{}, err
 	}
 
+	// What does not fit stops the build rather than going quietly missing. A
+	// release carrying nine drawings of twenty-eight looks exactly like one
+	// carrying them all until somebody walks into the tenth room, and which
+	// ones travel is the author's decision and not this packager's.
 	if len(dropped) > 0 {
-		opts.Note.say(NoticeLeftOut,
-			"%d of the %d pictures did not fit and are not on this build: %s",
+		return zxParts{}, fmt.Errorf(
+			"%d of the %d pictures do not fit: %s."+
+				" Carry fewer of them, or build for a medium that holds them",
 			len(dropped), len(opts.Images), numberList(dropped))
 	}
 

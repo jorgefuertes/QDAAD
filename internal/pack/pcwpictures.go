@@ -314,11 +314,13 @@ func pcwPictureFile(beside map[string][]byte, database []byte, opts Options, roo
 	// What did not fit is said out loud. A release that quietly carried
 	// nineteen drawings of fifty-six looks exactly like one that carried them
 	// all, until somebody walks into the twentieth room.
+	// See the note in zx48.go. It made no difference here that none of the
+	// missing ones is asked for by number: a release short of drawings is a
+	// release short of drawings, and which ones travel is the author's call.
 	if len(left) > 0 {
-		opts.Note.say(NoticeLeftOut,
-			"%d of the %d illustrations did not fit and are not on the disk: %v. "+
-				"None of them is one the adventure asks for by number, so none of them "+
-				"breaks it — what is missing is a drawing",
+		return nil, "", fmt.Errorf(
+			"%d of the %d illustrations do not fit on the disk: %v."+
+				" Carry fewer of them",
 			len(left), len(opts.Images), left)
 	}
 

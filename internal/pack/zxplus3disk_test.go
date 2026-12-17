@@ -326,58 +326,22 @@ func TestTheBufferOnThePlus3DiskComesBackOut(t *testing.T) {
 	require.NotZero(t, seen)
 }
 
-// A disk that cannot hold every picture says which ones it left off.
+// A disk that cannot hold every picture does not get built.
 //
-// This is the packager's one place to fail quietly, and the one it must not: a
-// build that carries eight of forty drawings looks exactly like a build that
-// carries all forty until somebody plays it and reaches the ninth room. The
-// pictures are the only part that can be left out and still leave an adventure
-// anybody can play, which is what makes dropping them right and dropping them
-// silently wrong.
+// This used to be the packager's one place to fail quietly, and it was wrong
+// there too: a build carrying eight of forty drawings looks exactly like a
+// build carrying all forty until somebody plays it and reaches the ninth room.
+// Which drawings travel is the author's decision, so the build stops and says
+// what did not fit instead of choosing for them.
 //
 // Incompressible screens on purpose. The buffer cannot take them — it has
 // under 9 KB for index and pictures together — so they stay files of their
 // own, the names fit, and what runs out is the 177K.
-func TestAPlus3DiskTooFullSaysWhatCameOff(t *testing.T) {
-	pictures := incompressibleScreens(40)
+func TestAPlus3DiskTooFullRefusesToBuild(t *testing.T) {
+	built := buildPlus3(incompressibleScreens(40), nil)
 
-	var note strings.Builder
-
-	_, disk := opened(t, buildPlus3(pictures, func(_ Notice, s string) { note.WriteString(s) }))
-
-	require.Contains(t, note.String(), "did not fit",
-		"pictures left off the disk without a word")
-
-	// The ones that stayed are whole, and they are the low numbers: the last
-	// come off first, so what is left is a run from the front and not a disk
-	// with holes in it.
-	on := 0
-
-	for n := range pictures {
-		if _, ok := disk[plus3PictureName(n)]; ok {
-			on++
-		}
-	}
-
-	require.NotZero(t, on, "nothing fitted, which is not a disk anybody can play")
-	require.Less(t, on, len(pictures), "they all fitted, so this tests nothing")
-
-	for n := range on {
-		name := plus3PictureName(n)
-
-		body, ok := disk[name]
-		require.True(t, ok, "%s came off and a higher number stayed", name)
-
-		out, err := zx0.Decompress(body[plus3PictureHeader:])
-		require.NoError(t, err, "%s", name)
-		require.Equal(t, plus3Crop(pictures[n], pictureLines(pictures[n])), out)
-	}
-
-	// And the four the loader needs are still there, because a disk of
-	// pictures and no adventure is not a release.
-	for _, name := range []string{plus3Loader, plus3Interpreter, plus3Database, plus3Graphics} {
-		require.Contains(t, disk, name)
-	}
+	require.Error(t, built.err, "forty incompressible screens fitted on a 177K disk")
+	require.Contains(t, built.err.Error(), "do not fit on the disk")
 }
 
 // The interpreter that reaches the disk is the quieted one.
