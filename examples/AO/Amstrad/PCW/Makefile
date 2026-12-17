@@ -4,13 +4,14 @@
 # taken from the PATH, so a fresh checkout needs nothing installed:
 #
 #   make dist    one disk per part, in dist/
+#   make boot    the same two with CP/M on them, starting by themselves
 #   make test    both walkthroughs played, built in tmp/
 #   make clean   neither directory left behind
 #
 # QDAAD, QPACK and QRUN are overridable, so an installed build is one
 # assignment away:  make dist QDAAD=qdaad QPACK=qpack
 
-.PHONY: dist build test clean
+.PHONY: dist build boot test clean
 
 ROOT  := ../../../..
 QDAAD ?= go run $(ROOT)/cmd/qdaad
@@ -29,11 +30,15 @@ TESTS := ../../test
 # PCW editions of 1989 asked for and what DAAD READY's PCW.BAT still does.
 #
 # qpack will put CP/M on a disk and start the adventure by itself — see --boot —
-# and it fits on the first part. It is not used here, because then the two disks
-# would not be the same kind of thing: the second part's fifty-six illustrations
-# leave no room for CP/M, so it would have to be swapped in from the A> prompt
-# anyway, and getting back to that prompt would mean quitting the adventure
-# first. One rule for both disks is worth more than saving one word of typing.
+# and it fits on both parts, which is measured and not assumed: this tree's
+# illustrations travel inside PARTE001.DAT rather than as files of their own, so
+# a release is four names and CP/M's forty kilobytes go beside them with room to
+# spare. (The comment here used to say the second part had no room. It has.)
+#
+# dist still writes the plain pair, and that is the published release: a disk
+# that boots hands out Amstrad's CP/M with the adventure, which is not ours to
+# give away. The booting pair is make boot, for testing — it is what saves
+# finding a system disk before you can look at anything.
 # Nothing is packaged for a machine until the adventure has been played
 # through here first. A release is slow to check by hand and a database is
 # not: qrun plays the same source this is about to build, so a tree that
@@ -42,6 +47,16 @@ dist: test build
 	@mkdir -p dist
 	@for part in 1 2; do \
 		$(QPACK) -f dsk -o dist/AO$$part --name AO$$part \
+			tmp/build-part$$part || exit 1; \
+	done
+
+# The same two disks with CP/M and a PROFILE.SUB that runs DAAD, which start
+# without a system disk in front of them. Not part of dist, and not published:
+# see above.
+boot: build
+	@mkdir -p dist
+	@for part in 1 2; do \
+		$(QPACK) -f dsk --boot -o dist/AO$$part-boot --name AO$$part \
 			tmp/build-part$$part || exit 1; \
 	done
 

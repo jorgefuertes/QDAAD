@@ -5,6 +5,7 @@ edition's drawings converted to its monochrome bitmaps.
 
 ```sh
 make dist    # one disk per part, in dist/
+make boot    # the same two with CP/M on them, starting by themselves
 make test    # both walkthroughs played
 make clean
 ```
@@ -18,10 +19,19 @@ qpack -f dsk -o dist/AO1 --name AO1 tmp/build-part1
 
 Neither disk boots. The player starts CP/M from their own system disk, puts one
 of these in and types `DAAD`, which is what the PCW editions of 1989 asked for
-and what DAAD READY's `PCW.BAT` still does. `qpack --boot` will put CP/M on the
-disk and start the adventure by itself — it fits on the first part — but not on
-the second, whose fifty-six illustrations leave no room for it, and two disks
-used the same way are worth more than saving a word of typing.
+and what DAAD READY's `PCW.BAT` still does. That is the published release, and
+the reason is not room: a disk that boots hands out Amstrad's CP/M with the
+adventure.
+
+`make boot` writes the same two with CP/M and a `PROFILE.SUB` on them, which
+start without a system disk in front of them. It is for looking at the thing —
+finding a system disk first is most of the work of checking a change — and it
+is deliberately not part of `dist`.
+
+It fits on **both** parts, which is measured: this tree's illustrations travel
+inside `PARTE001.DAT` and not as files of their own, so a release is four names
+and CP/M's forty kilobytes go beside them with room to spare. This README used
+to say the second part had no room for it. It has.
 
 ## Ninety columns
 
