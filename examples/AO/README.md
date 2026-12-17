@@ -155,6 +155,13 @@ which under version 3 needs a `DISPLAY 0` after the `PICTURE`, and an entry of
 its own: a `PICTURE` that finds nothing is a condition that fails, and it would
 take the turn report with it.
 
+**And the number is the edition's, not 200.** The Amiga, the Atari and the Next
+file the skull under 200; the PC edition files it under the number of the
+location it comes up at — 029 in the first part and 092 in the second — and has
+no 200 at all. The PC tree asked for 200 for a year, because its sources are
+the 53-column ones and its drawings are its own, so the death came up with no
+screen. That is defect 7 in one entry, and `--images` is what finally said so.
+
 And the generic drawing flashed before the skull, because the entry that puts
 it up fires wherever a location has no picture of its own — which a death
 location has not. The second part already guarded its own with a `NOTAT 91`;
@@ -420,8 +427,8 @@ piece parked at a location somebody visits. That one is deliberate.
 
 Eleven fit on a tape, so each 48K part carries **every drawing its sources name
 by number** and whatever still fitted afterwards. Nothing covers a miss on this
-machine: `--generic` is an Amstrad flag, because only that machine's bank has an
-index to point a stand-in at. The tree carried four and three until defect 9 was
+machine: there is no stand-in anywhere any more — the Amstrad had one, and it
+went when a drawing that does not fit became an error. The tree carried four and three until defect 9 was
 checked, and was short of the padlock, the grate and the dragon.
 
 ### The two Amstrads

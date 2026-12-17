@@ -1,0 +1,71 @@
+; La Aventura Original, part two: the dragon, and the drawing behind it.
+;
+; For the trees carrying the texts of 1989, which are the 48K Spectrum's and
+; the +3's. part2-dragon-extended.qtest is the same walkthrough against the
+; long texts, and two EXPECT lines are all that differ.
+;
+; Why this one exists. Table 11 is the dragon, and the entry that runs it opens
+; with PICTURE 82: a condition in version 3, so on a tree that has no 082 it
+; fails and abandons the rest — which here is MES 96, GOTO 92 and RESTART. The
+; dragon ate the player and the player walked on, and nothing said so. The
+; trees short of that drawing split the entry in two for exactly this; see
+; ../Amstrad/CPC464/README.md.
+;
+; So this is the walkthrough for the half of the fix that the other death
+; script cannot reach: part two's own death walkthrough is the snake, which
+; asks for no drawing at all.
+;
+; The route is three orders. The wand is object 9, at location 5, and location
+; 7 is two rooms west of where the part begins; AGITA VARITA there with flag
+; 122 still clear is the shortest way to the dragon in the part.
+;
+;   qdaad compile -i examples/AO/ZXSpectrum/48/part2/game.sce -m pc -s vga -f ddb -o tmp/AO2 --part 2
+;   qrun -i tmp/AO2.ddb --images examples/AO/ZXSpectrum/48/part2/gfx/scr -T examples/AO/test/part2-dragon.qtest
+
+TEST "La Aventura Original, parte II: el dragón"
+
+SEED 1989
+TIMEOUT 1
+
+STEP "Clave de acceso"
+  EXPECT "¿Clave de acceso?"
+  INPUT "TIMACUS"
+
+  EXPECT "Con un click la puerta se cierra mágicamente..."
+  KEY    ENTER
+
+  EXPECT "Los rayos del sol iluminan la caverna"
+  ASSERT AT = 3
+END
+
+STEP "Coger la varita y bajar al pasadizo"
+  INPUT  O
+  INPUT  O
+  ASSERT AT = 5
+
+  INPUT  COGER VARITA
+  EXPECT "Has cogido"
+  ASSERT CARRIED 9
+
+  INPUT  O
+  ASSERT AT = 7
+END
+
+STEP "Agitar la varita, y el dragón"
+  INPUT  AGITAR VARITA
+
+  ; The drawing comes first and the adventure waits on it, which it does
+  ; whether the drawing was there or not: on the trees that split the entry
+  ; the ANYKEY is in the half after the PICTURE, and on the rest it is in the
+  ; same one. Either way it is one key here.
+  KEY    SPACE
+
+  EXPECT "se transforma en dragón"
+  KEY    SPACE
+
+  ; And the whole of the point: the entry went on past the drawing. A tree
+  ; that carries 082 shows it and a tree that does not carries on without it,
+  ; and either way the dragon kills.
+  EXPECT "Lo siento, estás muerto."
+  ASSERT AT = 92
+END

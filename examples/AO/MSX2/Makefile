@@ -65,8 +65,8 @@ build:
 # Told where the drawings are, qrun fails it exactly as the interpreter does.
 # See ../README.md, defect 9.
 IMAGES ?= part$$part/gfx/scr
-# And the first part on its own, for the call outside the loop: $$part
-# is the shell loop variable and there is no loop there.
+
+IMAGES2 ?= part2/gfx/scr
 IMAGES1 ?= part1/gfx/scr
 
 # Built for the PC rather than the MSX2 because qrun plays a database and not a
@@ -84,6 +84,8 @@ test:
 	done
 	@$(QRUN) -i tmp/qtest-part1.ddb --images $(IMAGES1) \
 		-T $(TESTS)/inventory.qtest
+	@$(QRUN) -i tmp/qtest-part2.ddb --images $(IMAGES2) \
+		-T $(TESTS)/part2-dragon-extended.qtest
 
 clean:
 	@rm -rf tmp dist
