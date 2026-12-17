@@ -45,6 +45,7 @@ func TestTheExampleTreesAreMeasured(t *testing.T) {
 		{"ZXSpectrum/+3_Extended", arch.ZX, "plus3"},
 		{"ZXSpectrum/Next", arch.NEXT, ""},
 		{"Amstrad/CPC", arch.CPC, ""},
+		{"Amstrad/CPC464", arch.CPC, ""},
 		{"Amstrad/PCW", arch.PCW, ""},
 		{"PC", arch.PC, "vga256"},
 		{"Atari/ST", arch.ST, ""},

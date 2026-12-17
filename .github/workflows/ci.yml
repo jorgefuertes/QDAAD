@@ -104,7 +104,8 @@ jobs:
             trees: >-
               examples/AO/ZXSpectrum/Next examples/AO/ZXSpectrum/48
               examples/AO/ZXSpectrum/+3 examples/AO/ZXSpectrum/+3_Extended
-              examples/AO/Amstrad/CPC examples/AO/Amstrad/PCW examples/AO/PC
+              examples/AO/Amstrad/CPC examples/AO/Amstrad/CPC464
+              examples/AO/Amstrad/PCW examples/AO/PC
               examples/AO/Commodore/64 examples/AO/MSX2
     steps:
       - uses: actions/checkout@v7
