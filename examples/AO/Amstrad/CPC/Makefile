@@ -1,19 +1,22 @@
-# La Aventura Original for an Amstrad CPC, with the Amstrad's own pictures.
+# La Aventura Original for an Amstrad 6128, with the Amstrad's own pictures.
+#
+# The 6128 and no other machine: both releases here want the four spare banks
+# for the drawings. A 464 loads ../CPC464, which is this tree with the drawings
+# cut to what 64K holds.
 #
 # Run from this directory. The tools are run out of the repository rather than
 # taken from the PATH, so a fresh checkout needs nothing installed:
 #
-#   make dist    every disk and every tape, in dist/
-#   make dsk     the 6128 disks only, every picture in the spare banks
-#   make cdt     the 464 tapes only
-#   make cdt128  the same tapes for a 128K machine, every picture in the banks
+#   make dist    the disks and the tapes, in dist/
+#   make dsk     the disks only, every picture in the spare banks
+#   make cdt128  the tapes only, every picture in the banks
 #   make test    both walkthroughs played, built in tmp/
 #   make clean   neither directory left behind
 #
 # QDAAD, QPACK and QRUN are overridable, so an installed build is one
 # assignment away:  make dist QDAAD=qdaad QPACK=qpack
 
-.PHONY: dist build dsk cdt cdt128 test clean
+.PHONY: dist build dsk cdt128 test clean
 
 ROOT  := ../../../..
 QDAAD ?= go run $(ROOT)/cmd/qdaad
@@ -28,7 +31,7 @@ TESTS := ../../test
 # through here first. A release is slow to check by hand and a database is
 # not: qrun plays the same source this is about to build, so a tree that
 # cannot be played is a tree that does not get written.
-dist: test dsk cdt cdt128
+dist: test dsk cdt128
 
 # GENERIC is the picture that stands in for the ones that do not fit, and it is
 # the adventure's own: the one it puts up for a location with no drawing. The
@@ -66,22 +69,15 @@ build:
 			-f build -m cpc -v 3 --part $$part || exit 1; \
 	done
 
-# The tape is the loader, which carries the picture it shows, and then the
-# game, and with it as many of the adventure's own pictures as fit in memory:
+# The tape, for a 6128 with a cassette on the port or a 464 with a memory
+# expansion. The pictures go in the four spare banks, as they do on the disk —
 # a tape is read forwards and a PICTURE asks for whatever number the player
-# walked into, so they cannot go on the tape itself. See README.md.
+# walked into, so they cannot travel on the tape itself.
 #
-cdt: build
-	@for part in 1 2; do \
-		case $$part in 1) generic=$(GENERIC_1);; 2) generic=$(GENERIC_2);; esac; \
-		$(QPACK) -f cdt --generic $$generic \
-			--loading part$$part/gfx/loading.scr \
-			-o dist/AO$$part --name AO$$part tmp/build-part$$part || exit 1; \
-	done
-
-# And the same tape for a machine with the other 64K — a 6128 with a cassette
-# on the port, or a 464 with a memory expansion. Every picture travels, where
-# the 464 tape carries the dozen that fit above the game.
+# Every picture travels, and that is a thing to keep true rather than to assume:
+# the banks hold the second part's drawings with nothing to spare, and 106 and
+# 107 — the grate open and the grate shut — were the two that came off when
+# there were two more. See README.md.
 cdt128: build
 	@for part in 1 2; do \
 		case $$part in 1) generic=$(GENERIC_1);; 2) generic=$(GENERIC_2);; esac; \

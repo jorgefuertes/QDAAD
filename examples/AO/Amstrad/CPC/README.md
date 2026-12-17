@@ -1,13 +1,16 @@
-# La Aventura Original — Amstrad CPC
+# La Aventura Original — Amstrad 6128
 
 The +3 Extended tree with the Amstrad's own drawings: the same text, the
 Amstrad's pictures, the Amstrad's font.
 
+A 6128 and no other machine. Both releases here put the drawings in the four
+spare banks, which a 464 has not got; the 464 loads [../CPC464](../CPC464),
+which is this tree with the drawings cut to what 64K holds.
+
 ```sh
-make dist    # every disk and every tape, in dist/
-make dsk     # the 6128 disks only
-make cdt     # the 464 tapes only
-make cdt128  # the same tapes for a 128K machine, every picture in the banks
+make dist    # the disks and the tapes, in dist/
+make dsk     # the disks only
+make cdt128  # the tapes only, every picture in the banks
 make test    # both walkthroughs played
 ```
 
@@ -17,12 +20,13 @@ or, without make:
 qdaad compile -i part1/game.sce -o tmp/build-part1 -f build -m cpc -v 3 --part 1
 qpack -f dsk --ram 128 --generic 27 --loading part1/gfx/loading.scr \
       -o dist/AO1 --name AO1 tmp/build-part1
-qpack -f cdt --generic 27 --loading part1/gfx/loading.scr \
-      -o dist/AO1 --name AO1 tmp/build-part1
+qpack -f cdt --ram 128 --generic 27 --loading part1/gfx/loading.scr \
+      -o dist/AO1-128 --name AO1 tmp/build-part1
 ```
 
 The disk is a 180K DATA-format `.dsk` **for a 6128**, and the game starts with
-`RUN"AO1"`. The tape is a `.cdt`, starts the same way, and runs on anything.
+`RUN"AO1"`. The tape is a `.cdt`, starts the same way, and wants the same
+128K.
 
 ## The picture it shows while it loads
 
@@ -108,19 +112,25 @@ where all 28 fit and the drive is never touched again. A 464 or a 664 loads
 from tape, which is what those machines did in 1989 anyway. Asked for a disk
 without the memory for it, `qpack` says so rather than writing one.
 
-## The pictures on the tape are in memory
+`--generic 27`, which the Makefile still passes, used to name the drawing that
+stood in for the ones that did not fit. Nothing stands in for anything now — a
+drawing that does not fit stops the build — and what it does here is lay that
+one down first, where it is cheapest to find. It is worth passing for the
+sentence `qpack` says when the number names no drawing of this part's, which is
+what asking for the first part's number while packaging the second looks like.
+
+## The pictures on the tape are in the banks too
 
 A tape cannot be asked in any order, so the pictures do not go on it: they go
 **into memory with the game**, compressed, and the interpreter is pointed at
-them.
+them. On this tape that memory is the four spare banks, the same place the disk
+puts them, because a 6128 loading from a cassette has the banks a 6128 with a
+drive has.
 
 What makes that fit is ZX0. A picture is the rows of a mode 1 screen the
 adventure does not write over, compressed one band of video memory at a time,
 and those come down to about 1900 bytes each — the 28 of the first part are 53K
-against the 245K they take as they are. What is free between the end of the
-game and the interpreter's own graphics block is around fifteen, so eight of
-the twenty-eight ride along and qpack names the rest. A 6128 loading from tape
-takes `--ram 128` and carries all of them.
+against the 245K they take as they are.
 
 Band by band and not one stream for the whole screen, which is what it was and
 which cost a quarter less: a stream that covers all sixteen kilobytes carries
@@ -132,52 +142,29 @@ description came out black on black.
 
 The interpreter is pointed at them by two patches of three bytes each, at the
 two places it calls the routine that opens a picture file: one asks whether a
-picture is there and the other puts it on the screen. It already asks before it
-draws, and it already takes no for an answer, which is what makes a picture that
-did not fit come out as no picture rather than as a crash.
+picture is there and the other puts it on the screen.
 
-## What the ones that did not fit show
+## Two drawings the second part does not carry
 
-`--generic 27`, which the Makefile passes, and it is not about looks.
+075 and 078 — the northeast side of the chasm, and the room the giant's axe and
+shield fill. The banks hold the other 37 and not those two.
 
-In version 3 `PICTURE` is a **condition**, and one that names a picture which
-is not there fails it — which abandons the rest of the entry it is in. Those
-entries go on to do more than draw. At the grate of location 26 the entry is
+They came off when `qpack` stopped choosing for itself. Before that it carried
+what fitted and said the rest in a line of output, and what it was quietly
+leaving off this tape was **106 and 107, the grate open and the grate shut** —
+the two it reached last, in number order, and two of the six the second part
+names by number. A release missing those is a release that paints the grate and
+then paints the generic cave over it, which is the defect this tree had and
+nobody could see from the build.
 
-```text
-WINDOW 0 / PICTURE 46 / DISPLAY 0 / WINDOW 1 / MES 53 / MES 55 / MES 54
-```
+Now it is an error, so which drawings travel is decided here rather than by
+whatever order the packer got to them in. 075 and 078 are the two whose rooms
+say the least without them: neither is named by a literal `PICTURE`, so neither
+takes an entry with it, and the adventure puts the generic cave up for both.
 
-so a picture left off for want of memory takes the sentence about the grate
-with it, and leaves the adventure printing in the graphics window: the prompt
-comes out at the top of the screen and the description at the bottom.
-
-So a picture that does not fit is not left out of the index. It is pointed at
-the one the adventure already puts up for a location with no drawing of its own
-— 27, the AD logotype among the trees — which is laid out first so that it is
-never the one that does not fit. Every `PICTURE` succeeds, nothing is
-abandoned, and the only thing missing is the drawing.
-
-Without it, `qpack` says so rather than letting it pass:
-
-```text
-8 of the 28 pictures travel in memory with the game; 014, 015, … would not fit
-and show nothing, which also costs whatever the rest of their entry would have
-said: --generic names a picture to put up in their place
-```
-
-It is an Amstrad flag because the bank is the one place a picture is left out
-at all: on the disk every one of them fits, and it is the tape above the game
-that runs out of room.
-
-With no pictures at all the asking is taken out altogether, so the tape plays
-through without ever stopping for a cassette. Left in, the adventure would run
-perfectly well until the first `PICTURE` and then halt with "Press PLAY then any
-key" in the middle of the Great Cavern.
-
-The bank is read into memory by the loader, which is the one thing on the tape
-that can, so a tape asked for pictures wants `--loading` as well. The Makefile
-passes it.
+The disk has room for all 39 and carries 37 all the same: one tree, one set of
+drawings, and a disk that differs from the tape in what it shows would be worse
+than two drawings missing from both.
 
 ## And on a 6128, all of them
 
@@ -193,14 +180,19 @@ from beginning to end — so the loader pages each bank into the window at
 `0x4000` as it reads it, and the routine that draws a picture pages it back for
 as long as it takes to unpack.
 
-All 28 pictures of the first part go in, and all 39 of the second. The disk is
-read once and the drive is not touched again, so nothing waits for it.
+All 28 pictures of the first part go in, and the 37 this tree carries of the
+second. The disk is read once and the drive is not touched again, so nothing
+waits for it.
 
 The price is the whole of the price: it will not run on a 464 or a 664.
 
 `--ram 128` works on a tape as well, and for the same reason — a 6128 loading
-from a cassette has the same four spare banks a 6128 with a drive has, so
-`-f cdt --ram 128` carries every picture where a plain tape carries thirteen.
+from a cassette has the same four spare banks a 6128 with a drive has — which
+is why the tape here is `-f cdt --ram 128` and not a plain one. A plain tape
+puts the drawings in what is left above the game, which on this adventure is
+room for nine of the first part's and five of the second's: that release is
+[../CPC464](../CPC464), with the sources and the drawings cut to match.
+
 Either way it takes `--loading`, because the loader is the one thing that can
 put them there, and a release asked for the banks without one is told so.
 
