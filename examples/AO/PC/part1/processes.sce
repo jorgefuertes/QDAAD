@@ -294,10 +294,14 @@
 ; The death screen. In 1989 the turn report came out of the interpreter and
 ; the table ended here, which under v3 leaves the player in 29 for ever:
 ; see 11.4 of docs/DAAD_v2_v3_Research/07-daad-v3.md.
+; The drawing is 029 and not 200: 200 is what the Amiga, the Atari and the
+; Next file the skull under, and this edition files it under the number of the
+; location it is shown at — which is this one. The archive of 1989 has no 200
+; at all, so asking for one here left the death with no screen.
 > _        _        AT 29
                     WINDOW 0
                     CLS
-                    PICTURE 200
+                    PICTURE 29
                     DISPLAY 0
                     WINDOW 1
 
