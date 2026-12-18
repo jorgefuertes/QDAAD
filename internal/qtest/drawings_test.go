@@ -63,16 +63,21 @@ var deliberate = map[string]string{
 		"see that tree's README",
 
 	// The 16-bit archives carry no frame round the credits and no cover for
-	// the second part. The entries that ask for them are split, so what is
-	// lost is the drawing and not the ten messages behind it.
-	"ZXSpectrum/Next/part1/044": "NextDAAD's archive has no frame",
-	"ZXSpectrum/Next/part2/001": "and no cover either",
-	"Atari/ST/part1/044":        "the Atari edition has no frame either",
-	"Atari/ST/part2/001":        "nor a cover for the second part",
-	"Amiga/part1/044":           "the Amiga's drawings are the Atari's",
-	"Amiga/part2/001":           "and so is what they are short of",
-	"Desktop/part1/044":         "a desktop release carries the Atari's drawings too",
-	"Desktop/part2/001":         "the same",
+	// the second part: both are indexed by location and neither 44 nor 1 is
+	// one. The entries that ask for them are split, so what is lost is the
+	// drawing and not the ten messages behind it.
+	//
+	// The Next is not in this table, and that is the difference between a
+	// drawing that is missing and one that was never going to be there. Its
+	// sources ask for neither: a NEXTDAAD picture is the 96 rows above the
+	// text, and a frame of 256 by 176 drawn round a screen of text has nowhere
+	// to go on that layout even if the archive had one.
+	"Atari/ST/part1/044": "the Atari edition has no frame round the credits",
+	"Atari/ST/part2/001": "nor a cover for the second part",
+	"Amiga/part1/044":    "the Amiga's drawings are the Atari's",
+	"Amiga/part2/001":    "and so is what they are short of",
+	"Desktop/part1/044":  "a desktop release carries the Atari's drawings too",
+	"Desktop/part2/001":  "the same",
 }
 
 var (
@@ -280,7 +285,7 @@ func named(t *testing.T, sources []string) []string {
 		body, err := os.ReadFile(path)
 		require.NoError(t, err)
 
-		for _, m := range literalPic.FindAllStringSubmatch(string(body), -1) {
+		for _, m := range literalPic.FindAllStringSubmatch(uncommented(string(body)), -1) {
 			n, err := strconv.Atoi(m[1])
 			require.NoError(t, err)
 
@@ -293,6 +298,24 @@ func named(t *testing.T, sources []string) []string {
 	}
 
 	return out
+}
+
+// uncommented is a source with its comments taken out.
+//
+// A comment can hold the name of a condact — these ones explain why a drawing
+// is or is not asked for, and say "PICTURE 44" while doing it — and reading
+// one as if it were code is how a tree that asks for nothing came out asking.
+// The compiler's rule is the whole of it: a semicolon starts a comment and it
+// runs to the end of the line.
+func uncommented(body string) string {
+	lines := strings.Split(body, "\n")
+	for i, line := range lines {
+		if at := strings.IndexByte(line, ';'); at >= 0 {
+			lines[i] = line[:at]
+		}
+	}
+
+	return strings.Join(lines, "\n")
 }
 
 // pad writes a number the way a drawing's file name does.
