@@ -77,21 +77,21 @@ packed where the others are between 1.2K and 2.3K — and it does not fit
 alongside the five above however the rest are chosen. Dropping any one of those
 five to make room costs more than the dragon does.
 
-The second part names it by number in two places, so leaving it out is not
-free. Both entries are split in two here, which is the only change these
-sources carry over the 6128 tree's:
+The second part names it by number in two places, and both are **commented
+out** here. That is the only change these sources carry over the 6128 tree's,
+and commented rather than deleted because the line is the record of what the
+6128 draws: a tape that finds the room again puts it back.
 
-```text
-> _  _  WINDOW 7 / CLS / WINDOW 2 / PICTURE 82 / DISPLAY 0
-> _  _  ANYKEY / WINDOW 6 / MODE 2 / ...
-```
+Leaving it in costs far more than the drawing. A condact list stops where a
+condition fails, and `PICTURE` is a condition: in table 11 the rest of the
+entry is `MES 96`, `GOTO 92` and `RESTART`, which is the dragon killing the
+player. With a drawing that is not there the dragon ate the player and the
+player walked on — and nothing said so. It was split in two for a while, the
+picture alone in the first half so that only it was lost; with the line
+commented there is no condition left to fail and the entry is one again.
 
-In table 11 that matters a great deal. It is the dragon eating the player, and
-the entry goes on to `MES 96`, `GOTO 92` and `RESTART`: left whole, a missing
-drawing failed the `PICTURE` and abandoned all three, so the dragon ate the
-player and the player walked on. Split, what is lost is the drawing.
-
-The other is at location 54, where the same picture comes up on the way in.
+The other is at location 54, where the same picture comes up on the way in, and
+there it only ever cost the picture.
 
 ## Everything else is the 6128 tree's
 

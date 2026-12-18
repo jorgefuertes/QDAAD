@@ -1552,16 +1552,22 @@
 ; ----------------------------------------------------------------------
 /PRO 11
 
-; The drawing is an entry of its own because this tree has not got it:
-; 082 is the dragon and it does not fit in 64K. PICTURE is a condition,
-; so left where it was it took the death with it. See README.md.
+; No dragon on the screen, because 082 does not fit in 64K — it is the densest
+; drawing of the part and the five the sources name by number leave no room for
+; it. The PICTURE is commented out rather than deleted, because it is what the
+; 6128 tree draws here and this is where that is recorded; a tape that finds
+; the room again puts it back.
+;
+; Left in, it would cost far more than the drawing. This is the dragon eating
+; the player, and the rest of the entry is the MES, the GOTO and the RESTART
+; that kill them: a condact list stops where a condition fails, so the dragon
+; ate the player and the player walked on. See README.md.
 > _        _        WINDOW 7
                     CLS
                     WINDOW 2
-                    PICTURE 82
-                    DISPLAY 0
-
-> _        _        ANYKEY
+;                   PICTURE 82
+;                   DISPLAY 0
+                    ANYKEY
                     WINDOW 6
                     MODE 2
                     WINAT 15 14
@@ -1754,16 +1760,15 @@
                     ABSENT 0
                     DONE
 
+; The same drawing at location 54, and the same reason. Here it only ever cost
+; the picture, but the entry is one again now that nothing in it can fail.
 > _        _        AT 54
                     LT 107 255
                     WINDOW 7
                     CLS
                     WINDOW 2
-                    PICTURE 82
-                    DISPLAY 0
-
-> _        _        AT 54
-                    LT 107 255
+;                   PICTURE 82
+;                   DISPLAY 0
                     ANYKEY
                     WINDOW 7
                     CLS
