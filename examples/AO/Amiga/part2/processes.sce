@@ -31,11 +31,18 @@
                     CLS
                     RESTART
 
+; No cover over the access code, for the reason part one has no frame behind
+; its credits: the sources of 1989 ask for picture 1 and this edition's archive
+; has no such drawing — its own index starts at location 4. Commented out and
+; not deleted, so that what the original asks for is still written here.
+;
+; This one cost only the drawing even in 1989: the SET 255 that the rest of the
+; entry is for runs before the PICTURE, so what came after was nothing.
 > _        _        AT 0
                     WINDOW 0
                     SET 255
-                    PICTURE 1
-                    DISPLAY 0
+;                   PICTURE 1
+;                   DISPLAY 0
 
 > _        _        AT 0
                     WINDOW 5

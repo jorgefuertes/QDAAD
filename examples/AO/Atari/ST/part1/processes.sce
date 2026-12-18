@@ -48,17 +48,24 @@
 ; An entry of its own for the PICTURE, which is the guard the death screen
 ; needed in part two and the Next tree needed here.
 ;
-; PICTURE is a condition in version 3, so a drawing that is not there abandons
-; the rest of the entry — and the rest of this one was the whole title screen,
-; ten messages and the key that waits for them. Picture 44 is the frame the
-; credits print inside: the eight-bit editions and the PC have one and no 68000
-; edition does, so on the Atari and the Amiga, which include this file, the
-; credits did not print at all. A failed condition skips quietly, which is why
-; it took a screenshot to find. See ../../README.md.
+; No frame behind the credits, because this edition never had one.
+;
+; The sources of 1989 ask for picture 44 here — the frame the eight-bit
+; editions and the PC draw the credits inside — and this edition's own archive
+; has no such drawing: 27 illustrations in the first part, serving locations 3
+; to 28 and 46, 47, 48, 200 and 255. So the PICTURE below is commented out and
+; not deleted, because it is what the original asks for and this is the only
+; place that says it did.
+;
+; What it cost in 1989 was not the frame. The ten messages of the title screen
+; were in this same entry, after the PICTURE, and a condact list stops where a
+; condition fails — so the release printed no credits at all. Samudio, González
+; and Marqués are not on the screen of the Atari or the Amiga edition. See
+; ../../README.md.
 > _        _        AT 1
                     WINDOW 0
-                    PICTURE 44
-                    DISPLAY 0
+;                   PICTURE 44
+;                   DISPLAY 0
 
 > _        _        AT 1
                     WINDOW 5
