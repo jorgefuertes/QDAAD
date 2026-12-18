@@ -293,17 +293,22 @@ now fails `EXPECT "candado abierto"` in about a second.
 **It is also checked whole**, in `internal/qtest/drawings_test.go`, which asks
 of every tree that each literal `PICTURE n` has a drawing — the half a
 walkthrough cannot reach, because a walkthrough only visits the rooms it walks
-into. A tree short of one on purpose is named in a table there with where its
-entry is split. A tree that is short of one on purpose
-splits the entry so the `PICTURE` is alone in it, which costs the drawing and
-nothing else, and says so in its README — `Amstrad/CPC464` is the one that does.
+into. **There are no exceptions to it**: a source that names a drawing nothing
+can supply is a source to fix. Four trees did, and in each the `PICTURE` is
+now commented out with the reason beside it — the line kept, because it records
+what another edition draws there, and commented because here it was a condition
+that failed every turn at one screen.
 
-A tree whose machine could never show the drawing does something else: it stops
-asking. The Next's picture area is the 96 rows above the text, so the frame the
-eight-bit editions draw round their credits — 256 by 176, a border round a
-screen of text — has nowhere to go there however it is packed. Its sources name
-neither that nor the second part's cover, and what used to be a condition
-failing every turn at two screens is now an entry that says what it does.
+- `Atari/ST`, `Amiga` and `Desktop` ask, in the sources of 1989, for the frame
+  round the credits and the second part's cover. **Their own archives have
+  neither**: 27 illustrations in the first part, serving locations 3 to 28 and
+  46, 47, 48, 200 and 255. So the editions of 1989 printed no credits at all —
+  the ten messages were in the same entry, after the `PICTURE`.
+- `ZXSpectrum/Next` takes the Amiga's drawings and is short of the same two,
+  and could not show them anyway: its picture area is the 96 rows above the
+  text, and the frame is 256 by 176 drawn round a screen of text.
+- `Amstrad/CPC464` has the dragon in its own edition and no room for it on a
+  64K tape.
 
 The other half of this is `qpack`, which used to carry what fitted and name the
 rest in a line of output. It does not: a drawing that does not fit stops the

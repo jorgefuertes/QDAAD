@@ -31,6 +31,14 @@ import (
 // qrun --images, so a missing drawing fails there as it does on a machine. What
 // is here is the half a walkthrough cannot reach, which is the whole of a tree
 // rather than the path through it.
+//
+// There is no table of exceptions, and that is on purpose. There was one for a
+// while, for the drawings a tree asks for and has not got on purpose — and
+// every line in it turned out to be a tree asking for something nothing could
+// give it: either a drawing its own edition never had, or one of another
+// edition's shape. A source that asks for a drawing nobody can supply is a
+// source to fix, so they were fixed and the table went with them. If one is
+// ever needed again, it wants the reason in the source and not here.
 
 // trees is written out rather than found with a wildcard, so that a new one is
 // added on purpose and a renamed one fails here instead of being quietly
@@ -49,35 +57,6 @@ var trees = []string{
 	"Desktop",
 	"Commodore/64",
 	"MSX2",
-}
-
-// deliberate is a drawing a tree is short of on purpose, and the reason.
-//
-// Being here is not a pardon: a tree in this table has split the entry so the
-// PICTURE falls in one of its own, which costs the drawing and nothing else.
-// Without that the entry would take its text with it. Adding a line here with
-// no split behind it moves the defect rather than fixing it, so each one names
-// where the split is.
-var deliberate = map[string]string{
-	"Amstrad/CPC464/part2/082": "the dragon does not fit in 64K; both entries are split, " +
-		"see that tree's README",
-
-	// The 16-bit archives carry no frame round the credits and no cover for
-	// the second part: both are indexed by location and neither 44 nor 1 is
-	// one. The entries that ask for them are split, so what is lost is the
-	// drawing and not the ten messages behind it.
-	//
-	// The Next is not in this table, and that is the difference between a
-	// drawing that is missing and one that was never going to be there. Its
-	// sources ask for neither: a NEXTDAAD picture is the 96 rows above the
-	// text, and a frame of 256 by 176 drawn round a screen of text has nowhere
-	// to go on that layout even if the archive had one.
-	"Atari/ST/part1/044": "the Atari edition has no frame round the credits",
-	"Atari/ST/part2/001": "nor a cover for the second part",
-	"Amiga/part1/044":    "the Amiga's drawings are the Atari's",
-	"Amiga/part2/001":    "and so is what they are short of",
-	"Desktop/part1/044":  "a desktop release carries the Atari's drawings too",
-	"Desktop/part2/001":  "the same",
 }
 
 var (
@@ -110,16 +89,6 @@ func TestEveryTreeCarriesTheDrawingsItsSourcesName(t *testing.T) {
 				carried := drawings(t, where)
 
 				for _, number := range named(t, sources) {
-					key := tree + "/" + part + "/" + number
-
-					if why, known := deliberate[key]; known {
-						require.NotContains(t, carried, number,
-							"%s is in the deliberate table and the tree has it: drop the line", key)
-						t.Logf("%s is short of %s on purpose — %s", tree, number, why)
-
-						continue
-					}
-
 					if !carried[number] {
 						missing = append(missing, part+"/"+number)
 					}
