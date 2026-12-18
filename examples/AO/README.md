@@ -82,24 +82,24 @@ had — with one thing worth knowing first: the adventure opens on an `ANYKEY`, 
 a release starts with a cursor in the middle of an empty screen and waits. See
 `Atari/ST/README.md` for how to press the key from a script.
 
-The Amiga tree is thinner still, because it borrows from the Atari's what the
-Atari's borrows from the PC's. The two editions of 1989 carry **the same
-drawings to the byte** — the decompiler reads both archives and the pictures
-that come out are identical files — so `Amiga/` holds no `gfx/scr` of its own
-and points at `Atari/ST/`. What it does hold is its own cover, which is the one
-thing the two machines do not share: the same picture quantised for four bits a
-component instead of three, one colour in common out of sixteen. The release is
-an `.adf` that boots by itself, because an AmigaDOS disk runs a script and the
-release carries it.
+The Amiga tree carries **the same drawings as the Atari's, to the byte** — the
+decompiler reads both archives and the pictures that come out are identical
+files. What it does not share is the cover, which is the same picture quantised
+for four bits a component instead of three, one colour in common out of sixteen.
+The release is an `.adf` that boots by itself, because an AmigaDOS disk runs a
+script and the release carries it.
 
-The Desktop tree is the end of that line: two `.sce` and no assets at all, the
-thinnest here. A desktop release is a PC build — all three of DAAD READY's
-desktop BATs compile `pc vga256`, the same as its PC one — so the text and the
-tables are the PC's. The drawings are not: the PC edition was drawn in the four
-colours of CGA mode 4, the 68000 editions in sixteen, and this is the one
-release of the three with 256 to spend. So it borrows its text from `PC/`, its
-drawings from `Atari/ST/` and its cover from `Amiga/`, which is the only tree
-that borrows from three.
+The Desktop tree is a PC build — all three of DAAD READY's desktop BATs compile
+`pc vga256`, the same as its PC one — so its text and tables are the PC's. The
+drawings are not: the PC edition was drawn in the four colours of CGA mode 4,
+the 68000 editions in sixteen, and this is the one release of the three with
+256 to spend, so it takes the Atari's and the Amiga's cover.
+
+**Every tree holds all of it.** Three of them used to `#include` the PC's
+tables and point at another tree's `gfx/scr`, which saved a copy and cost three
+machines their death screen the first time somebody edited the PC's for the
+PC's own reasons. A tree answers for its own files now, and what that costs is
+about three megabytes.
 
 What it gives back for that is the one release here you can play without an
 emulator: ADP, built for Windows, macOS and Linux, with the adventure beside it.
@@ -155,17 +155,33 @@ which under version 3 needs a `DISPLAY 0` after the `PICTURE`, and an entry of
 its own: a `PICTURE` that finds nothing is a condition that fails, and it would
 take the turn report with it.
 
-**And the number is the edition's, not 200.** The Amiga, the Atari and the Next
-file the skull under 200; the PC edition files it under the number of the
+**And the number is not the same in both editions.** The Amiga, the Atari and
+the Next file the skull under 200; the PC files it under the number of the
 location it comes up at — 029 in the first part and 092 in the second — and has
-no 200 at all. The PC tree asked for 200 for a year, because its sources are
-the 53-column ones and its drawings are its own, so the death came up with no
-screen. That is defect 7 in one entry, and `--images` is what finally said so.
+no 200 at all. One set of sources serves all four, so the entry names 200 and
+on the PC it simply fails, which costs nothing: the entry is its own, and the
+loop's `PICTURE @38` has already put 029 up a moment before, because on that
+machine the location's number *is* the drawing's. Changing it to 029 was tried
+and it took the skull off the three trees that have 200 and not 029.
 
 And the generic drawing flashed before the skull, because the entry that puts
 it up fires wherever a location has no picture of its own — which a death
 location has not. The second part already guarded its own with a `NOTAT 91`;
 the first guarded nothing. Both guard now.
+
+**It is checked by playing**, in `internal/qtest/death_test.go`. The five
+commands south are already a script; what it could not ask until now is what
+was on the screen, because qrun drew nothing and said nothing about it. It asks
+two things of every tree: that a drawing comes up at all, and that it is not
+the generic. Both answers are right in two different ways — on a machine whose
+edition numbers a drawing by its location the skull is 029 and the loop puts it
+up by itself, and on a 16-bit one it is 200 and the entry that names it is the
+whole of what draws — so what is asked is the outcome and not the means.
+
+It found two the day it was written. The 464 tree had been given nine drawings
+and 029 was not among them, so the AD logotype came up on death; and the PC's
+entry had just been changed to name 029 instead of 200, which took the skull
+off the three trees built from those sources that have 200 and no 029.
 
 **5. The title screen's credits did not print, and where they did they wrapped.**
 Two faults in one entry, and the second hid behind the first.
@@ -213,6 +229,11 @@ A source names its character set, its drawings and its loading screen:
 ; qdaad: images=gfx/scr
 ; qdaad: loading=gfx/loading.pcx
 ```
+
+**The first two are checked**, in `internal/qtest/drawings_test.go`: both have
+to be declared and both have to lead somewhere. `loading=` is not, because two
+trees pass it on the command line and one second part has none on purpose —
+but a `loading=` that is written down has to lead somewhere too.
 
 Only the middle one is missed when it is gone. Without `loading=` there is no
 title picture and nothing says so. Without `charset=` the build falls back on
@@ -269,8 +290,11 @@ going to say. The transcript shows `[PICTURE 46 MISSING]` where it happened.
 The 48K tape's padlock, which took an emulator and half an afternoon to see,
 now fails `EXPECT "candado abierto"` in about a second.
 
-It can also be checked by hand, by pulling every literal `PICTURE n` out of a
-tree's `.sce` and asking whether `gfx/scr` has an `n`. A tree that is short of one on purpose
+**It is also checked whole**, in `internal/qtest/drawings_test.go`, which asks
+of every tree that each literal `PICTURE n` has a drawing — the half a
+walkthrough cannot reach, because a walkthrough only visits the rooms it walks
+into. A tree short of one on purpose is named in a table there with where its
+entry is split. A tree that is short of one on purpose
 splits the entry so the `PICTURE` is alone in it, which costs the drawing and
 nothing else, and says so in its README — `Amstrad/CPC464` is the one that does.
 
@@ -280,13 +304,23 @@ build. Which drawings travel is the author's decision, and a release carrying
 nine of twenty-eight looks exactly like one carrying them all until somebody
 walks into the tenth room.
 
-**The mechanical check for 8**, which is what makes it a review and not a
-hunch. Pull every `AT n` entry out of `processes.sce` that carries a `PICTURE m`
-with `m` different from `n`, and ask whether the tree has a drawing numbered
-`n`. Where it has not, either guard the generic — `NOTAT n` beside the `NOTAT`
-that is already there — or give the location its own drawing. Watch for the one
-false positive: a location that paints the generic itself on purpose, as 54 of
-part two does after showing 82.
+**It is checked by playing**, in
+`internal/qtest/generic_test.go`. Reading the sources for it is guesswork — the
+guard may be a `NOTAT` in another entry, the location may paint the generic
+itself on purpose, an entry may set flag 40 by hand — so the test plays each
+tree's own walkthrough instead and reads the transcript, where every `PICTURE`
+says itself. Two of those lines in one turn with the generic second is the
+defect, and nothing has to be inferred.
+
+It found one the day it was written: the 48K tree had been given the grate
+drawings and not the `NOTAT 3` that goes with them, so 106 and 107 came up and
+the generic cave covered them. What the adventure covers on purpose — the three
+full-screen pictures of part two, each shown with a key-press and then the room
+put back — is a table in that file, named one by one.
+
+The fix, where it bites, is either a `NOTAT n` beside the `NOTAT` already in
+the entry that paints the generic, or a drawing of the location's own number so
+that the loop's `PICTURE @38` sets flag 40.
 
 **And what still has to be looked at by eye.** A new machine goes in the table
 in that test, which is the moment to think about it; then run it and look at the
