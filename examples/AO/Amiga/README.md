@@ -33,15 +33,16 @@ fs-uae --amiga_model=A500 --chip_memory=1024 \
 Only the cover and two `.sce` that are almost entirely `#include`.
 
 **The text is the PC's.** An Amiga declares 53 columns by 25 rows, which is the
-PC's own screen, so every window number in that tree is already measured for
-this machine. A copy would only be somewhere for it to drift. Same reasoning as
-the Atari ST tree, and the 128K tape.
+PC's own screen, so every window number there was already measured for this
+machine. They are a copy here and not an include: see the Atari ST tree's
+README for the morning that decided it.
 
-**The drawings are the Atari ST tree's**, and that is not borrowing from another
-machine: the two editions of 1989 carry *the same artwork to the byte*. The
-decompiler reads both archives and the pictures that come out of them are
-identical files — so they are kept once, in the tree that got them first, rather
-than twice under two names. The Amiga archive has one drawing more, a 16×16
+**The drawings are the Atari's, to the byte.** The two editions of 1989 carry
+the same artwork: the decompiler reads both archives and the pictures that come
+out are identical files. They were kept once for a while, in the tree that got
+them first, and they are kept twice now — a tree that reaches into another
+tree's directory is a tree that breaks when that one is edited, which is what
+happened to the tables. The Amiga archive has one drawing more, a 16×16
 square filed under location 255 which its own index calls a buffer, and that is
 not a drawing.
 

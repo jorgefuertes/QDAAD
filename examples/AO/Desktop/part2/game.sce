@@ -7,22 +7,22 @@
 ; the adventure's own drawings: see ../part1/game.sce.
 ; --------------------------------------------------------------------------
 
-; qdaad: charset=../../PC/part2/gfx/chr/udg.chr
-; qdaad: images=../../Atari/ST/part2/gfx/scr
-; qdaad: loading=../../Amiga/part1/gfx/loading.pcx
+; qdaad: charset=gfx/chr/udg.chr
+; qdaad: images=gfx/scr
+; qdaad: loading=gfx/loading.pcx
 
 /CTL
 _
 
-#include ../../PC/part2/tokens.sce
-#include ../../PC/part2/vocabulary.sce
-#include ../../PC/part2/sysmess.sce
-#include ../../PC/part2/messages.sce
-#include ../../PC/part2/object-text.sce
-#include ../../PC/part2/location-text.sce
-#include ../../PC/part2/connections.sce
-#include ../../PC/part2/objects.sce
-#include ../../PC/part2/processes.sce
-#include ../../PC/part2/v3-loop.sce
+#include tokens.sce
+#include vocabulary.sce
+#include sysmess.sce
+#include messages.sce
+#include object-text.sce
+#include location-text.sce
+#include connections.sce
+#include objects.sce
+#include processes.sce
+#include v3-loop.sce
 
 /END

@@ -36,13 +36,19 @@ hatari --memsize 1 --machine st --fast-boot 1 \
     --harddrive dist/AO1 --auto 'C:\AO1.PRG'
 ```
 
-## What is in this tree, and what is not
+## What is in this tree
 
-Only the drawings and this file. The `.sce` are included from `../../PC`, and
-that is deliberate rather than lazy: an ST declares **53 columns by 25 rows**,
-which is the PC's own screen, so every window number in that tree is already
-measured for this machine. A copy of the text would only be somewhere for it to
-drift. It is the same reasoning that gives the 128K tape no tree of its own.
+Everything it is built from. The tables and the text started as the PC's,
+because an ST declares **53 columns by 25 rows**, which is the PC's own screen,
+so every window number there was already measured for this machine — but they
+are a copy here and not an include.
+
+They used to be the include, and the day that stopped being a saving is worth
+writing down: a drawing number in the PC's death entry was changed to the one
+the PC files its skull under, which this tree has not got, and the Atari, the
+Amiga and the Desktop all lost their death screen without a word. One file, one
+machine's reasoning, three machines broken. A tree answers for its own tables
+now.
 
 ## The drawings
 

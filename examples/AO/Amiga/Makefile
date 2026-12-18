@@ -65,10 +65,10 @@ build:
 # entries go on to print the location's text and to put the text window back.
 # Told where the drawings are, qrun fails it exactly as the interpreter does.
 # See ../README.md, defect 9.
-IMAGES ?= ../Atari/ST/part$$part/gfx/scr
+IMAGES ?= part$$part/gfx/scr
 
-IMAGES2 ?= ../Atari/ST/part2/gfx/scr
-IMAGES1 ?= ../Atari/ST/part1/gfx/scr
+IMAGES2 ?= part2/gfx/scr
+IMAGES1 ?= part1/gfx/scr
 
 test:
 	@mkdir -p tmp

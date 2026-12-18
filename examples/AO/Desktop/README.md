@@ -53,9 +53,10 @@ The macOS bundle is **arm64 only**. The universal build in the kit is the older
 
 ## What is in this tree
 
-Two `.sce` and no assets at all, which makes it the thinnest tree here: the
-text, the tables and the charset are included from `../PC`, the drawings come
-from `../Atari/ST` and the cover from `../Amiga`.
+Everything it is built from, like every other tree here. The tables and the
+charset started as the PC's, the drawings as the Atari ST's and the cover as
+the Amiga's, and all of them are copies: nothing in this directory reaches into
+another machine's.
 
 The text is the PC's because a desktop release **is** a PC build: all three of
 DAAD READY's desktop BATs compile `pc vga256`, the same as its PC one, so the

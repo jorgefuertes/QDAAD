@@ -12,22 +12,22 @@
 ; 320x200 screen. See ../README.md.
 ; --------------------------------------------------------------------------
 
-; qdaad: charset=../../../PC/part1/gfx/chr/udg.chr
+; qdaad: charset=gfx/chr/udg.chr
 ; qdaad: images=gfx/scr
 ; qdaad: loading=gfx/loading.pcx
 
 /CTL
 _
 
-#include ../../../PC/part1/tokens.sce
-#include ../../../PC/part1/vocabulary.sce
-#include ../../../PC/part1/sysmess.sce
-#include ../../../PC/part1/messages.sce
-#include ../../../PC/part1/object-text.sce
-#include ../../../PC/part1/location-text.sce
-#include ../../../PC/part1/connections.sce
-#include ../../../PC/part1/objects.sce
-#include ../../../PC/part1/processes.sce
-#include ../../../PC/part1/v3-loop.sce
+#include tokens.sce
+#include vocabulary.sce
+#include sysmess.sce
+#include messages.sce
+#include object-text.sce
+#include location-text.sce
+#include connections.sce
+#include objects.sce
+#include processes.sce
+#include v3-loop.sce
 
 /END

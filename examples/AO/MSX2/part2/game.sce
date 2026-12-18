@@ -30,7 +30,7 @@
 ; See ../README.md for what differs and why.
 ; --------------------------------------------------------------------------
 
-; qdaad: charset=../../PC/part2/gfx/chr/udg.chr
+; qdaad: charset=gfx/chr/udg.chr
 ; qdaad: images=gfx/scr
 
 /CTL
