@@ -1,7 +1,7 @@
 # La Aventura Original — Amstrad 464
 
 The [6128 tree](../CPC) cut to a machine with a cassette and 64K: the same
-text, the same font, the same drawings, fourteen of them instead of sixty-five.
+text, the same font, the same drawings, fourteen of them instead of sixty-three.
 
 ```sh
 make dist    # both tapes, in dist/
@@ -43,20 +43,27 @@ fit and stops, rather than deciding for the author which of them travel.
 
 ## Which drawings these are
 
-**Part one, nine:** 002, 003, 004, 026, 027, 044, 046, 047, 048.
+**Part one, nine:** 002, 004, 026, 027, 029, 044, 046, 047, 048.
 
 Five of them are named by a literal `PICTURE` and have to be here: 027 is the
 generic the adventure puts up for a location with no drawing of its own, 044
 is the frame round the title and the credits, and 046, 047 and 048 are the
 padlock on the grate in its three states.
 
+029 is the gravestone, and it is here for the same kind of reason 026 is: the
+fall that ends the game leaves the player at location 29, and nothing in these
+sources names a drawing for it. What puts the skull up is the loop's own
+`PICTURE @38`, which asks for the drawing of the location's number. Without a
+029 the player dies to the AD logotype — this tree did, for a day.
+
 026 is here for a reason that does not show in the source. The main loop does
 `CLEAR 40 / PICTURE @38 / DISPLAY 0 / SET 40`, and table 3 paints the generic
 over whatever is there whenever flag 40 is clear. Location 26 is painted under
 046, 047 or 048 depending on the padlock, so the only thing that sets flag 40
 for it is a drawing filed under its **own** number. Without 026 the padlock is
-painted and then the generic cave is painted on top of it. The remaining three
-— 002, 003 and 004 — are the ones that still fitted afterwards.
+painted and then the generic cave is painted on top of it. The remaining two
+— 002 and 004 — are what still fitted afterwards, and 003 is what came off to
+make room for the gravestone.
 
 **Part two, five:** 001, 043, 095, 106, 107.
 
