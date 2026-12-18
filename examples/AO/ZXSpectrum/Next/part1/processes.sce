@@ -40,20 +40,19 @@
                     WINAT 4 22
                     WINSIZE 24 36
 
-; The cover drawing goes in an entry of its own, and that is the whole
-; difference from the +3 source. PICTURE is a condition under version 3, so a
-; drawing that is not there abandons the rest of its entry — and the rest of
-; this one was the nine credit messages. Here 44 is not there: the Amiga
-; edition, which is where these drawings come from, does not have it. Its
-; archive is 27 illustrations and no cover among them.
+; No frame behind the credits, and none asked for.
 ;
-; Split in two, the PICTURE falls on its own and the credits come out all the
-; same, with no drawing behind them. Together neither came out, and silently.
-> _        _        AT 1
-                    WINDOW 0
-                    PICTURE 44
-                    DISPLAY 0
-                    SET 40
+; The +3 source this came from opens the credits with PICTURE 44, the frame the
+; eight-bit editions draw round them. There is no 44 here and there cannot be:
+; these drawings are the Amiga edition's, whose archive is indexed by location
+; and 44 is not a location. Nor would it fit — it is 256 by 176, a border round
+; a screen of text, where a NEXTDAAD picture is the 96 rows above the text and
+; the credits print below them.
+;
+; The entry that asked for it is gone rather than split. Split, it kept the
+; nine credit messages that a failing PICTURE used to take with it; gone, it
+; stops asking, every turn at this location, for a drawing that was never
+; coming.
 
 > _        _        AT 1
                     WINDOW 5

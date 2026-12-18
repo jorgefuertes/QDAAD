@@ -298,6 +298,13 @@ entry is split. A tree that is short of one on purpose
 splits the entry so the `PICTURE` is alone in it, which costs the drawing and
 nothing else, and says so in its README — `Amstrad/CPC464` is the one that does.
 
+A tree whose machine could never show the drawing does something else: it stops
+asking. The Next's picture area is the 96 rows above the text, so the frame the
+eight-bit editions draw round their credits — 256 by 176, a border round a
+screen of text — has nowhere to go there however it is packed. Its sources name
+neither that nor the second part's cover, and what used to be a condition
+failing every turn at two screens is now an entry that says what it does.
+
 The other half of this is `qpack`, which used to carry what fitted and name the
 rest in a line of output. It does not: a drawing that does not fit stops the
 build. Which drawings travel is the author's decision, and a release carrying

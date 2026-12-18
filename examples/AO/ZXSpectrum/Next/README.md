@@ -177,24 +177,27 @@ it clamps to the window's height and width. So the boxes moved and the
 window nobody ever sized, and those moved because the *window* was given the
 paper area, not because their numbers were offset. One mechanism, not two.
 
-## Two drawings the Amiga never had, and one it did
+## Two drawings this tree does not ask for, and one it does
 
-`PICTURE` is a **condition** in version 3, so a picture that is not there
-abandons the rest of its entry — quietly, with the game carrying on. Two
-numbers this adventure asks for by hand have no Amiga drawing behind them,
-because they are not locations and the Amiga archive is indexed by location:
+The eight-bit editions draw a frame round the credits — picture 44 — and a
+cover over the access code of the second part — picture 1. Neither number is a
+location, so the Amiga archive these drawings come from has neither, and the
+`PICTURE` that asked for them was a **condition** that failed every turn at
+those two screens.
 
-| | Part 1 | Part 2 |
-|---|---|---|
-| Missing | 44, the credits screen | 1, over the access code |
-
-The second costs only the picture: its entry is `WINDOW 0`, `SET 255`,
-`PICTURE 1`, `DISPLAY 0`, and the `SET` runs before the `PICTURE` fails.
-
-The first cost the whole credits screen — the nine messages that name Samudio,
+It cost more than the drawing at first. The nine messages that name Samudio,
 González and Marqués sat in the same entry as the `PICTURE 44`, so none of them
-printed and nothing said why. That entry is split in two in this tree: the
-picture falls on its own and the credits print without it.
+printed and nothing said why; splitting the entry got them back. What splitting
+could not do is make the drawing appear, and here it never could: a NEXTDAAD
+picture is the **96 rows above the text**, and 44 is 256 by 176 — a border
+drawn round a screen of text on a machine that prints the credits inside it.
+On this layout the credits print below the picture area, so there is nothing
+for a frame to go round.
+
+So neither is asked for. The entries say what they do: the credits print, and
+the second part's keeps the `SET 255` that was the only thing in it still
+doing any work. Nothing is lost that this machine could have shown, and the
+tree stops failing a condition it was never going to pass.
 
 **The skull is the other way round.** The Amiga has one, 80 by 88 pixels, and
 its index files it under location 200 — a place nobody walks to, which is why

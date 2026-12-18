@@ -32,12 +32,13 @@
                     CLS
                     RESTART
 
+; No cover over the access code, for the reason part one has no frame behind
+; its credits: 1 is not a location, so the Amiga archive these drawings come
+; from has no such picture. What is left of the entry is the SET 255, which is
+; what it was always really for — the PICTURE never drew anything here.
 > _        _        AT 0
                     WINDOW 0
                     SET 255
-                    PICTURE 1
-                    DISPLAY 0
-                    SET 40
 
 > _        _        AT 0
                     WINDOW 5
