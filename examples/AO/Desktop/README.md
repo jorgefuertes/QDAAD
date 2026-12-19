@@ -5,6 +5,8 @@ release here that runs on the machine you are reading this on.
 
 ```sh
 make dist    # one release per system per part, in dist/
+make run     # one of them built and started on this machine
+make qrun    # one part compiled and played in qrun, no ADP
 make clean
 ```
 
@@ -22,6 +24,10 @@ them, and DAAD READY ships built binaries of it: **BETA0.3** is what is built
 into `qpack`, and refreshing it is a job somebody has to do by hand.
 
 ## Running one
+
+`make run` starts the release for the system it is standing on, asking which
+part to play or taking it: `make run PART=2`. It is the one tree here with no
+emulator in front of it, so that is the whole of what running means.
 
 On Linux it is an **AppDir**, which is what an AppImage is built from, so there
 are two ways:

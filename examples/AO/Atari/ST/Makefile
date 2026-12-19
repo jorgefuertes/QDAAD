@@ -5,17 +5,24 @@
 # taken from the PATH, so a fresh checkout needs nothing installed:
 #
 #   make dist    one directory per part, in dist/
+#   make run     one of them built and started in Hatari
+#   make qrun    one of them compiled and played here, no emulator
 #   make clean   neither directory left behind
 #
 # QDAAD and QPACK are overridable, so an installed build is one assignment
 # away:  make dist QDAAD=qdaad QPACK=qpack
 
-.PHONY: dist build clean test
+.PHONY: dist build clean test run qrun
 
 ROOT  := ../../../..
 QDAAD ?= go run $(ROOT)/cmd/qdaad
 QPACK ?= go run $(ROOT)/cmd/qpack
 QRUN  ?= go run $(ROOT)/cmd/qrun
+
+# Hatari, which brew installs with an EmuTOS of its own, so there is no ROM to
+# find.
+HATARI ?= hatari
+DIST   := $(abspath dist)
 
 # This tree holds the drawings and nothing else: the .sce are included from the
 # PC's, because an ST declares 53 columns by 25 rows and that is the PC's own
@@ -84,6 +91,46 @@ test:
 		-T $(TESTS)/inventory.qtest
 	@$(QRUN) -i tmp/qtest-part2.ddb --images $(IMAGES2) \
 		-T $(TESTS)/part2-dragon-extended.qtest
+
+# Built and started, which is the whole of what it takes to look at a change.
+# The part is asked for when it is not given:  make run PART=2
+#
+# dist is run from inside the recipe and not as a prerequisite, so the question
+# comes before the build rather than after it.
+#
+# The directory and not the .st, which Hatari runs as a hard disk and which
+# loads in a moment rather than at floppy speed.
+#
+# What comes up is a cursor in the middle of an empty screen, and that is the
+# adventure and not a release that failed: it opens on an ANYKEY. Press
+# something. See README.md.
+run:
+	@part="$(PART)"; \
+	while [ "$$part" != 1 ] && [ "$$part" != 2 ]; do \
+		printf 'Part to play [1/2]: '; read part || exit 1; \
+	done; \
+	$(MAKE) --no-print-directory dist || exit 1; \
+	exec $(HATARI) --memsize 1 --machine st --fast-boot 1 \
+		--harddrive $(DIST)/AO$$part --auto "C:\\AO$$part.PRG"
+
+# Played here and not on the machine: qrun reads the database this tree
+# compiles and takes what you type, which is the parser, the flags and the
+# tables with no packager and no emulator in front of them. There are no
+# pictures and no character set — that is what run is for.
+#
+# The part is asked for when it is not given:  make qrun PART=2
+#
+# --images for the reason test gives it: a PICTURE naming a drawing this tree
+# has not got fails here exactly as it does on a machine.
+qrun:
+	@part="$(PART)"; \
+	while [ "$$part" != 1 ] && [ "$$part" != 2 ]; do \
+		printf 'Part to play [1/2]: '; read part || exit 1; \
+	done; \
+	mkdir -p tmp; \
+	$(QDAAD) compile -i $(SOURCES)/part$$part/game.sce -o tmp/qrun-part$$part \
+		-f ddb -m pc -s vga256 -v 3 --part $$part || exit 1; \
+	exec $(QRUN) -i tmp/qrun-part$$part.ddb --images $(IMAGES)
 
 clean:
 	@rm -rf tmp dist

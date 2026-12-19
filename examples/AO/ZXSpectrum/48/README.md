@@ -27,8 +27,24 @@ installed — it runs the tools out of the repository:
 ```sh
 make dist     # both tapes, as TAP and as TZX, in dist/
 make test     # both walkthroughs played, built in tmp/
+make run      # one of them built and started in ZEsarUX
+make qrun     # one part compiled and played in qrun, no emulator
 make clean    # neither directory left behind
 ```
+
+`make run` asks which part to play, or takes it: `make run PART=2`. By hand it
+is
+
+```sh
+work/tools/zesarux.app/Contents/MacOS/zesarux --noconfigfile --machine 48k \
+    --realvideo --nosplash --quickexit --zoom 2 \
+    /absolute/path/to/dist/AO1.tap
+```
+
+The tape goes in as a bare argument and **not** behind `--tape`, which is what
+makes ZEsarUX SmartLoad it: it types the `LOAD ""` that a 48K otherwise waits
+for. Both paths absolute — the emulator is launched from inside its bundle and
+does not inherit the working directory.
 
 The `tap` and the `tzx` carry the same blocks: the second is the first with a
 signature and a one-second pause after each block. It loads the same and weighs

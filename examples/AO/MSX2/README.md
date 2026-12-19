@@ -8,6 +8,8 @@ editions' drawings converted to MSX screen 8.
 make dist    # every disk: one per part, and the two that boot by themselves
 make boot    # the self-booting two only
 make test    # both walkthroughs played
+make run     # one booting disk built and started in openMSX
+make qrun    # one part compiled and played in qrun, no emulator
 make clean
 ```
 
@@ -34,8 +36,13 @@ booting one behind a target of its own, and that is how a disk goes stale while
 nobody notices — the `-boot` pair is the one an emulator gets pointed at.
 
 ```sh
-openmsx -machine Philips_NMS_8250 -diska dist/AO1.dsk
+openmsx -machine Philips_NMS_8250 -diska dist/AO1-boot.dsk
 ```
+
+`make run` does that, asking which part to play or taking it:
+`make run PART=2`. It points at the booting disk, which is the whole reason
+`dist` writes both: the plain one wants an MSX-DOS of the player's own in the
+drive first.
 
 ## Screen 8, and the eleven that are not
 

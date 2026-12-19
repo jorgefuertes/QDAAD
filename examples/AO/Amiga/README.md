@@ -6,6 +6,8 @@ reason.
 
 ```sh
 make dist    # one directory and one .adf per part, in dist/
+make run     # one .adf built and started in FS-UAE
+make qrun    # one part compiled and played in qrun, no emulator
 make clean
 ```
 
@@ -27,6 +29,11 @@ fs-uae --amiga_model=A500 --chip_memory=1024 \
     --kickstart_file=/path/to/kick13.rom \
     --floppy_drive_0=dist/AO1.adf
 ```
+
+`make run` does that, asking which part to play or taking it:
+`make run PART=2`. The Kickstart is the one thing it cannot supply: it looks
+for `work/tools/amiga/kick13.rom`, which is where everything from outside goes,
+and `make run KICKSTART=/path/to/kick13.rom` points it elsewhere.
 
 ## What is in this tree, and what is not
 

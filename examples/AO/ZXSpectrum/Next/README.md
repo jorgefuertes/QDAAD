@@ -6,6 +6,8 @@ edition's drawings in sixteen colours apiece on a machine that draws 256.
 ```sh
 make dist    # one directory per part, in dist/
 make test    # both walkthroughs played
+make run     # one of them built and started in ZEsarUX
+make qrun    # one part compiled and played in qrun, no emulator
 make clean
 ```
 
@@ -246,7 +248,8 @@ work/tools/zesarux.app/Contents/MacOS/zesarux \
     /absolute/path/to/dist/AO1/AO1.NEX
 ```
 
-Absolute paths, both of them.
+Absolute paths, both of them. `make run` builds and does exactly this, asking
+which part to play or taking it: `make run PART=2`.
 
 **What that emulator cannot show you is quitting.** `FIN`, `S`, `N` — or a
 death answered with `N` — ends in `h_end`'s exit arm, which silences the audio,

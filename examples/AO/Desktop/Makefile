@@ -5,17 +5,21 @@
 # taken from the PATH, so a fresh checkout needs nothing installed:
 #
 #   make dist    one release per system per part, in dist/
+#   make run     one of them built and started on this machine
+#   make qrun    one of them compiled and played here, no ADP
 #   make clean   none of them left behind
 #
 # QDAAD and QPACK are overridable, so an installed build is one assignment
 # away:  make dist QDAAD=qdaad QPACK=qpack
 
-.PHONY: dist build clean test
+.PHONY: dist build clean test run qrun
 
 ROOT  := ../../..
 QDAAD ?= go run $(ROOT)/cmd/qdaad
 QPACK ?= go run $(ROOT)/cmd/qpack
 QRUN  ?= go run $(ROOT)/cmd/qrun
+
+DIST := $(abspath dist)
 
 # This tree holds two .sce and no assets at all. The tables and the text are
 # the PC's, because a desktop release is a PC build — DAAD READY's three
@@ -102,6 +106,47 @@ test:
 		-T $(TESTS)/inventory.qtest
 	@$(QRUN) -i tmp/qtest-part2.ddb --images $(IMAGES2) \
 		-T $(TESTS)/part2-dragon-extended.qtest
+
+# Built and started, which is the whole of what it takes to look at a change.
+# The part is asked for when it is not given:  make run PART=2
+#
+# dist is run from inside the recipe and not as a prerequisite, so the question
+# comes before the build rather than after it.
+#
+# No emulator: the release for this machine is the one that runs on it, so run
+# picks the one for the system it is standing on. Each is started the way its
+# own README says — the mac bundle through the script that clears the
+# quarantine flag and puts the executable bit back, the AppDir through AppRun.
+run:
+	@part="$(PART)"; \
+	while [ "$$part" != 1 ] && [ "$$part" != 2 ]; do \
+		printf 'Part to play [1/2]: '; read part || exit 1; \
+	done; \
+	$(MAKE) --no-print-directory dist || exit 1; \
+	case "$$(uname -s)" in \
+		Darwin) cd $(DIST)/AO$$part-macos && exec bash OPEN_ON_MAC.command ;; \
+		Linux)  exec sh $(DIST)/AO$$part-linux/RUN_ON_LINUX.sh ;; \
+		*) echo "No release here for $$(uname -s): see dist/AO$$part-win"; exit 1 ;; \
+	esac
+
+# Played here and not on the machine: qrun reads the database this tree
+# compiles and takes what you type, which is the parser, the flags and the
+# tables with no packager and no emulator in front of them. There are no
+# pictures and no character set — that is what run is for.
+#
+# The part is asked for when it is not given:  make qrun PART=2
+#
+# --images for the reason test gives it: a PICTURE naming a drawing this tree
+# has not got fails here exactly as it does on a machine.
+qrun:
+	@part="$(PART)"; \
+	while [ "$$part" != 1 ] && [ "$$part" != 2 ]; do \
+		printf 'Part to play [1/2]: '; read part || exit 1; \
+	done; \
+	mkdir -p tmp; \
+	$(QDAAD) compile -i $(SOURCES)/part$$part/game.sce -o tmp/qrun-part$$part \
+		-f ddb -m pc -s vga256 -v 3 --part $$part || exit 1; \
+	exec $(QRUN) -i tmp/qrun-part$$part.ddb --images $(IMAGES)
 
 clean:
 	@rm -rf tmp dist

@@ -32,8 +32,13 @@ installed — it runs the tools out of the repository:
 ```sh
 make dist     # both disks, in dist/
 make test     # both walkthroughs played, built in tmp/
+make run      # one disk built and started in ZEsarUX
+make qrun     # one part compiled and played in qrun, no emulator
 make clean    # neither directory left behind
 ```
+
+`make run` asks which part to play, or takes it: `make run PART=2`. It is the
++3 tree's line, spool key and all — see [its README](../+3/README.md).
 
 From the root, `make example-ao` builds these two disks along with every other tree's.
 

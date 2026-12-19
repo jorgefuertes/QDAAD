@@ -6,6 +6,8 @@ machine.
 
 ```sh
 make dist    # one directory per part, in dist/
+make run     # one of them built and started in Hatari
+make qrun    # one part compiled and played in qrun, no emulator
 make clean
 ```
 
@@ -35,6 +37,10 @@ rather than at floppy speed:
 hatari --memsize 1 --machine st --fast-boot 1 \
     --harddrive dist/AO1 --auto 'C:\AO1.PRG'
 ```
+
+That second one is what `make run` does, asking which part to play or taking
+it: `make run PART=2`. Hatari brings an EmuTOS of its own, so there is no ROM
+to find.
 
 ## What is in this tree
 

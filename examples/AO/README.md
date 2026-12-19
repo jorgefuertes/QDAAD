@@ -340,9 +340,23 @@ start screen, the opening text, a location description, an object with an icon,
 a death, and a location whose drawing changes with the state of something — the
 padlock at the cave door in part one, the gate in part two.
 
-Each tree has a `Makefile` of its own — `dist`, `test` and `clean`, run from
-the tree's own directory, writing into a `dist/` and a `tmp/` beside the
-sources — and a README with the commands it stands for. From the root,
+Each tree has a `Makefile` of its own — `dist`, `test`, `run`, `qrun` and
+`clean`, run from the tree's own directory, writing into a `dist/` and a `tmp/`
+beside the sources — and a README with the commands it stands for. **`run` is
+how that looking gets done**: it builds the release and starts it in the
+emulator its machine has, asking which part to play or taking it as
+`make run PART=2`. Every tree has one. Two want a hand afterwards — the
+Desktop's has no emulator in front of it at all, and the PCW's needs `DAAD`
+typed at the `A>` once CP/M is up — and each README says so.
+
+`qrun` is the short way round, and it answers for everything on that list but
+the screen: it compiles one part and plays it here, in the terminal, with no
+packager and no emulator in between. What it has is the parser, the flags, the
+process tables and the clock; what it has not is pictures drawn and a character
+set, so the five measurement defects above are `run`'s to show and the four
+about missing drawings are visible in either — `--images` is passed, so a
+`PICTURE` naming a drawing the tree has not got fails here the way it does on a
+machine. From the root,
 
 The Amstrad tree is the +3 Extended one with its pictures swapped: same text,
 and everything drawn taken out of the Amstrad edition of 1989 instead of the

@@ -11,17 +11,25 @@
 #   make dsk     the disks only, every picture in the spare banks
 #   make cdt128  the tapes only, every picture in the banks
 #   make test    both walkthroughs played, built in tmp/
+#   make run     one disk built and started in caprice32
+#   make qrun    one part compiled and played here, no emulator
 #   make clean   neither directory left behind
 #
 # QDAAD, QPACK and QRUN are overridable, so an installed build is one
 # assignment away:  make dist QDAAD=qdaad QPACK=qpack
 
-.PHONY: dist build dsk cdt128 test clean
+.PHONY: dist build dsk cdt128 test run qrun clean
 
 ROOT  := ../../../..
 QDAAD ?= go run $(ROOT)/cmd/qdaad
 QPACK ?= go run $(ROOT)/cmd/qpack
 QRUN  ?= go run $(ROOT)/cmd/qrun
+
+# caprice32 is the one built in the repository, and it is launched from its own
+# directory because -c cap32.cfg is not optional — without it the emulator
+# takes another configuration — and that path is relative to it.
+CAP32 ?= $(abspath $(ROOT))/work/tools/caprice32
+DIST  := $(abspath dist)
 
 # The tests are shared with the other trees and are not copies: these are the
 # -extended ones, which are the same walkthroughs quoting the long texts.
@@ -98,6 +106,48 @@ test:
 		-T $(TESTS)/inventory.qtest
 	@$(QRUN) -i tmp/qtest-part2.ddb --images $(IMAGES2) \
 		-T $(TESTS)/part2-dragon-extended.qtest
+
+# Built and started, which is the whole of what it takes to look at a change.
+# The part is asked for when it is not given:  make run PART=2
+#
+# dist is run from inside the recipe and not as a prerequisite, so the question
+# comes before the build rather than after it.
+#
+# The disk and not the tape, which is the same release read in seconds instead
+# of minutes. --autocmd types for the player: one CAP32_DELAY while the
+# firmware comes up, because a key pressed before that is lost, and then the
+# RUN" the label asks for.
+#
+# The _ and the ${keys%_} are not decoration: a command substitution eats the
+# trailing newline, and that newline is the RETURN after RUN".
+run:
+	@part="$(PART)"; \
+	while [ "$$part" != 1 ] && [ "$$part" != 2 ]; do \
+		printf 'Part to play [1/2]: '; read part || exit 1; \
+	done; \
+	$(MAKE) --no-print-directory dist || exit 1; \
+	keys="$$(printf 'CAP32_DELAY\nRUN"AO%s\n_' $$part)"; \
+	cd $(CAP32) && exec ./cap32 -c cap32.cfg -O system.model=2 \
+		-O sound.enabled=0 --autocmd="$${keys%_}" $(DIST)/AO$$part.dsk
+
+# Played here and not on the machine: qrun reads the database this tree
+# compiles and takes what you type, which is the parser, the flags and the
+# tables with no packager and no emulator in front of them. There are no
+# pictures and no character set — that is what run is for.
+#
+# The part is asked for when it is not given:  make qrun PART=2
+#
+# --images for the reason test gives it: a PICTURE naming a drawing this tree
+# has not got fails here exactly as it does on a machine.
+qrun:
+	@part="$(PART)"; \
+	while [ "$$part" != 1 ] && [ "$$part" != 2 ]; do \
+		printf 'Part to play [1/2]: '; read part || exit 1; \
+	done; \
+	mkdir -p tmp; \
+	$(QDAAD) compile -i part$$part/game.sce -o tmp/qrun-part$$part \
+		-f ddb -m pc -s vga -v 3 --part $$part || exit 1; \
+	exec $(QRUN) -i tmp/qrun-part$$part.ddb --images $(IMAGES)
 
 clean:
 	@rm -rf tmp dist

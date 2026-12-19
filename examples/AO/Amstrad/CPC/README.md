@@ -12,6 +12,8 @@ make dist    # the disks and the tapes, in dist/
 make dsk     # the disks only
 make cdt128  # the tapes only, every picture in the banks
 make test    # both walkthroughs played
+make run     # one disk built and started in caprice32
+make qrun    # one part compiled and played in qrun, no emulator
 ```
 
 or, without make:
@@ -27,6 +29,19 @@ qpack -f cdt --ram 128 --loading part1/gfx/loading.scr \
 The disk is a 180K DATA-format `.dsk` **for a 6128**, and the game starts with
 `RUN"AO1"`. The tape is a `.cdt`, starts the same way, and wants the same
 128K.
+
+`make run` asks which part to play, or takes it: `make run PART=2`. It is the
+disk and not the tape — the same release read in seconds instead of minutes —
+and `--autocmd` types the `RUN"AO1`, after one `CAP32_DELAY` because a key
+pressed before the firmware is up is lost. caprice32 is launched from its own
+directory: `-c cap32.cfg` is not optional.
+
+```sh
+cd work/tools/caprice32
+./cap32 -c cap32.cfg -O system.model=2 -O sound.enabled=0 \
+    --autocmd="$(printf 'CAP32_DELAY\nRUN"AO1\n')" \
+    /absolute/path/to/dist/AO1.dsk
+```
 
 ## The picture it shows while it loads
 

@@ -6,6 +6,8 @@ text, the same font, the same drawings, fourteen of them instead of sixty-three.
 ```sh
 make dist    # both tapes, in dist/
 make test    # both walkthroughs played
+make run     # one tape built and started in caprice32
+make qrun    # one part compiled and played in qrun, no emulator
 ```
 
 or, without make:
@@ -19,6 +21,15 @@ qpack -f cdt --loading part1/gfx/loading.scr \
 The tape is a `.cdt` and the game starts with `RUN"AO1"`. It runs on a 464, a
 664 and a 6128 alike, which is the whole point of it: the 6128 releases put the
 drawings in the four spare banks and a 464 has not got them.
+
+`make run` asks which part to play, or takes it: `make run PART=2`. It is a 464
+and its cassette, which is what this tree is for, so the emulator is told
+`system.model=0` where its configuration file says 6128, and `--autocmd` types
+the `RUN"AO1` and presses PLAY.
+
+**A tape that stops at `Found AO1.GAM block n` wants F9**, which is the speed
+limit: loading one by `--autocmd` alone has been seen to stall there, and by
+hand it loads.
 
 ## Why a tree of its own
 

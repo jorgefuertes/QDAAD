@@ -5,6 +5,8 @@ The +3 Extended tree measured for a PC, with the PC edition's **own** drawings.
 ```sh
 make dist    # one directory per part, in dist/
 make test    # both walkthroughs played
+make run     # one of them built and started in DOSBox-X
+make qrun    # one part compiled and played in qrun, no emulator
 make clean
 ```
 
@@ -20,7 +22,16 @@ files with the names the interpreter opens, and the directory `qpack` writes is
 the release: mount it in whatever DOS you have and type `AO1`.
 
 DOSBox is not in it. DAAD READY's PC build carries `dosbox.exe` and two SDL
-DLLs, which is a Windows program for running a DOS program.
+DLLs, which is a Windows program for running a DOS program. What `make run`
+starts is the one on this machine, with the release directory as C: and the
+name the player would type:
+
+```sh
+dosbox-x -fastlaunch -c "MOUNT C /absolute/path/to/dist/AO1" -c "C:" -c "AO1"
+```
+
+It asks which part to play, or takes it: `make run PART=2`. When the adventure
+ends it drops to the `C:\>` prompt rather than closing.
 
 ## Fifty-three columns
 

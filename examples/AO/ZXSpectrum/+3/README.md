@@ -30,8 +30,27 @@ installed — it runs the tools out of the repository:
 ```sh
 make dist     # both disks, both 128K tapes and both esxDOS cards, in dist/
 make test     # both walkthroughs played, built in tmp/
+make run      # one disk built and started in ZEsarUX
+make qrun     # one part compiled and played in qrun, no emulator
 make clean    # neither directory left behind
 ```
+
+`make run` asks which part to play, or takes it: `make run PART=2`. By hand it
+is
+
+```sh
+printf '\n' > tmp/loader.keys
+work/tools/zesarux.app/Contents/MacOS/zesarux --noconfigfile --machine P3S \
+    --realvideo --nosplash --quickexit --zoom 2 \
+    --enable-dsk --dsk-write-protection \
+    --dsk-file /absolute/path/to/dist/AO1.dsk \
+    --sendtextkeystrokes-file /absolute/path/to/tmp/loader.keys \
+    --sendtextkeystrokes-play
+```
+
+A +3 does not boot a disk on its own: it comes up on its menu with Loader
+already selected and waits for the key that chooses it. That key is the spool
+file, which `--sendtextkeystrokes-play` types into the machine as it starts.
 
 The loader has to be called `DISK`, with no extension, which is what a +3 looks
 for when it boots a disk from its menu. `qpack` sees to that.

@@ -7,6 +7,8 @@ forty columns, the same font, and the Commodore's two inks to a cell.
 make dist    # both disks, in dist/
 make d64     # the same, without playing the walkthroughs first
 make test    # both walkthroughs played
+make run     # one disk built and started in VICE
+make qrun    # one part compiled and played in qrun, no emulator
 ```
 
 or, without make:
@@ -147,6 +149,12 @@ It takes about **eighty seconds** to the first prompt, with the cover up the
 whole time: 103 blocks of interpreter, font and database read with the KERNAL's
 own routine, which has no turbo in it. `-warp` while it loads, and the `warp:`
 box in the status bar turns it off.
+
+That line is what `make run` does, asking which part to play or taking it:
+`make run PART=2`, with the `GSETTINGS_SCHEMA_DIR` below in front of it. What
+`-autostart` runs is the release's own BASIC loader, named after the release
+and not `DAAD`: that one is the kit's, already on the template, and a 1541
+directory finds the first of two files sharing a name.
 
 Without a screen, driven from the keyboard buffer. The `LOAD` and the `SYS` go
 in as a BASIC program rather than as two direct commands, which is what keeps

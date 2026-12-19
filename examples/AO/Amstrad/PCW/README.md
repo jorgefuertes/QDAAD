@@ -7,6 +7,8 @@ edition's drawings converted to its monochrome bitmaps.
 make dist    # one disk per part, in dist/
 make boot    # the same two with CP/M on them, starting by themselves
 make test    # both walkthroughs played
+make run     # one disk built and started in ZEsarUX
+make qrun    # one part compiled and played in qrun, no emulator
 make clean
 ```
 
@@ -32,6 +34,23 @@ It fits on **both** parts, which is measured: this tree's illustrations travel
 inside `PARTE001.DAT` and not as files of their own, so a release is four names
 and CP/M's forty kilobytes go beside them with room to spare. This README used
 to say the second part had no room for it. It has.
+
+`make run` asks which part to play, or takes it: `make run PART=2`. It is the
+published disk and not the one `make boot` writes, because ZEsarUX does
+`PCW.BAT`'s double `-A` by itself: a disk that does not boot gets the
+emulator's own CP/M put in, booted, and ours back in A:. So the last step is
+the player's, and it is the one the release asks for anyway — type `DAAD` at
+the `A>` prompt.
+
+```sh
+work/tools/zesarux.app/Contents/MacOS/zesarux --noconfigfile --machine PCW8256 \
+    --nosplash --quickexit --zoom 1 \
+    --enable-dsk --dsk-write-protection \
+    --dsk-file /absolute/path/to/dist/AO1.dsk
+```
+
+`--noconfigfile` is not optional: a `~/.zesaruxrc` beats `--machine` and the
+emulator comes up as something else.
 
 ## Ninety columns
 
