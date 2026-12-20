@@ -24,7 +24,7 @@ far as anybody has got. See [its README](examples/AO/README.md).
 
 ## What is checked, and against what
 
-Five of these compare our output with the reference tooling's. The reference is
+Six of these compare our output with the reference tooling's. The reference is
 DAAD Reborn by Uto, except for the MSX2's pictures, where it is msx2daad by
 Natalia Pujol — see [Thanks](#thanks).
 
@@ -35,19 +35,22 @@ Natalia Pujol — see [Thanks](#thanks).
 | `compile-all` | converts every edition to version 3 and compiles it back | **66 compiled, 0 failed** |
 | `compare-drf` | reads every source with both front ends and compares what each understood | **70 agree, 0 differ** |
 | `compare-drb` | links every source with both back ends and compares the databases and the .XMB | **335 agree, 0 differ** |
-| `compare-daadmaker` | packs every source into each of the three Spectrum tapes with both packagers | **189 agree, 0 differ** |
+| `compare-daadmaker` | packs every source into each of the four Spectrum tapes with both packagers | **252 agree, 0 differ** |
+| `compare-scrmaker` | converts the same pictures with the reference converter, for three targets | **14 agree, 0 differ** |
 | `compare-imgwizard` | converts the same screens and the same character set with msx2daad's own tools | **6 agree, 0 differ** |
 | `compare-zx0` | compresses every screen with Einar Saukas' own ZX0 coder and reads it back | **1450 blocks, 0 differ** |
 
 `compare-drb` covers five targets per source so that the byte order, the
 padding, the MSX2's own header byte and the Commodore's base address are all
 exercised, and
-`compare-daadmaker` three tapes — the 48K, the 128K and esxDOS, which are three
-interpreters behind the same loader. What the first skips is what the reference
-will not link at all; what the second skips is sources in languages its
-compiler does not speak, and ones too big for a 48K Spectrum.
+`compare-daadmaker` four tapes — the 48K, the 128K, esxDOS and the ZX-Uno,
+which are four interpreters behind the same loader. What the first skips is
+what the reference will not link at all; what the second skips is sources in
+languages its compiler does not speak, and ones too big for a 48K Spectrum.
+`compare-scrmaker` covers three picture formats from the one converter: the
+PC's `.MSD`, esxDOS's `.ZX` and the ZX-Uno's `.ZXU`.
 
-**None of the eight runs on a clone.** They all read `work/`, which is the
+**None of the nine runs on a clone.** They all read `work/`, which is the
 original games and the reference tooling's own checkouts — gigabytes of
 somebody else's, and not in this repository. So they are a thing you run here,
 with `work/` in place, and what runs on every push is the rest:
@@ -362,6 +365,38 @@ that DAAD READY's own note on this target is that you will not notice, and
 `compare-scrmaker` holds the files against `SCRMAKER`'s own byte for byte, the
 same way it does the PC's.
 
+A **ZX-Uno card** is that card again, from a machine that is a Spectrum by
+arithmetic rather than by birth: an FPGA that can be one, with the card reader
+built in instead of hanging off the expansion port. So the release is the same
+shape — the 48K's tape, the pictures beside it, the texts as `0.XMB` — and the
+tape is not merely the same shape but the same bytes, which is what
+`compare-daadmaker`'s fourth leg says. Only the interpreter differs.
+
+What it does differently is the drawings. It puts the SCLD into Timex hicolour
+and turns ULAplus on, so a picture carries a colour for every scanline instead
+of one for every cell, and a palette of its own in front of both. The file is
+nine bytes of geometry, the sixty-four of that palette, the screen with its
+interleaving undone, and then the colours laid out the same way — `.ZXU`, and
+`compare-scrmaker`'s third target.
+
+**This art does not use any of it, and the target is here anyway.** Every
+drawing in the trees was traced from the vectors of 1989 and has a cell's worth
+of colour and no more, so each scanline is given the colour of the cell it
+falls in and the screen comes out what a +3 shows: the same pixels, the same
+colours, the same clash where the art always had it. The palette emitted is the
+interpreter's own sixty-four bytes, read out of it rather than invented,
+arranged so that an ordinary attribute renders as an ordinary Spectrum would
+render it — which is why the text keeps its colours too. The mode's headroom is
+real and waiting for art drawn to use it.
+
+What the machine buys an adventure is the card, and
+`examples/AO/ZXSpectrum/ZXUno` is what that is worth. Its sources are the
+**16-bit editions' texts**, the long ones, and it carries **every drawing of
+the Spectrum release** — 28 and 41 — where the 48K tape of the same long texts
+would have had room for none. Nothing of the drawings travels in memory, so the
+database has the room to itself: 12.0 KiB and 17.2 KiB, both laid at `0x8400`.
+It is an edition no Spectrum of 1989 could hold.
+
 A **CPC disk** is the interpreter, the database and the graphics block glued
 into one binary the way MCRF glues them, and it is a 6128 disk: the pictures go
 into the four spare banks, compressed, and `--ram 128` says so.
@@ -570,6 +605,22 @@ other way round: a `.ZX` has no palette and no compression, and its one
 difficulty is that a Spectrum interleaves its pixel rows and the file does not.
 A stride read wrong gives a picture that is all there with its eighths
 shuffled, so the fixtures are screens whose every byte says where it came from.
+
+And the ZX-Uno's `.ZXU`, which is that difficulty twice — the colours are a
+second plane laid out the same way — with the palette in front of both. Its
+fixtures are written twice over: the ordinary screen for this packager, and a
+12352-byte hicolour one for `SCRMAKER`, carrying its palette inside rather than
+beside it, because the branch that reads a palette from a sibling file goes on
+to read the image from a handle it has just closed.
+
+What that leg does **not** prove is worth saying. `SCRMAKER` is handed a
+hicolour screen and has no idea how one is made from a screen coloured by
+cells; neither has the interpreter, which paints what it is given. So it is an
+oracle for the file — the header, the block size, where the palette sits, the
+de-interleaving of both planes — and not for the expansion rule or for what is
+in the palette. Those are this packager's own decisions, pinned in
+`internal/pack/zxuno_test.go` against the sixty-four bytes read live out of
+both interpreters, and settled in the end by looking at the thing in ZEsarUX.
 
 An **MSX2 disk** is a 720K floppy of loose files, and the machine is the
 surprise of this packager: an MSX of 1985 wrote FAT12 disks, the same ones a PC

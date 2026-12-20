@@ -15,7 +15,7 @@ El viaje de ida y vuelta no es una afirmación, es un objetivo del Makefile. En 
 
 ## Qué se comprueba, y contra qué
 
-Cinco de estas comparan nuestra salida con la de las herramientas de referencia. La referencia es DAAD Reborn, de Uto, salvo en las imágenes del MSX2, donde es msx2daad, de Natalia Pujol — ver [Agradecimientos](#agradecimientos).
+Seis de estas comparan nuestra salida con la de las herramientas de referencia. La referencia es DAAD Reborn, de Uto, salvo en las imágenes del MSX2, donde es msx2daad, de Natalia Pujol — ver [Agradecimientos](#agradecimientos).
 
 | `make` | | |
 |---|---|---|
@@ -24,13 +24,14 @@ Cinco de estas comparan nuestra salida con la de las herramientas de referencia.
 | `compile-all` | convierte cada edición a la versión 3 y la vuelve a compilar | **66 compiladas, 0 fallos** |
 | `compare-drf` | lee cada fuente con los dos analizadores y compara lo que entendió cada uno | **70 iguales, 0 distintos** |
 | `compare-drb` | enlaza cada fuente con los dos generadores y compara las bases de datos y el .XMB | **335 iguales, 0 distintos** |
-| `compare-daadmaker` | empaqueta cada fuente en las tres cintas de Spectrum con los dos empaquetadores | **189 iguales, 0 distintos** |
+| `compare-daadmaker` | empaqueta cada fuente en las cuatro cintas de Spectrum con los dos empaquetadores | **252 iguales, 0 distintos** |
+| `compare-scrmaker` | convierte las mismas imágenes con el conversor de referencia, para tres destinos | **14 iguales, 0 distintos** |
 | `compare-imgwizard` | convierte las mismas pantallas y el mismo juego de caracteres con las herramientas de msx2daad | **6 iguales, 0 distintos** |
 | `compare-zx0` | comprime cada pantalla con el compresor ZX0 de Einar Saukas y la lee de vuelta | **1450 bloques, 0 distintos** |
 
-`compare-drb` cubre cinco destinos por fuente, para que el orden de bytes, el relleno, el byte de cabecera propio del MSX2 y la dirección base del Commodore queden ejercitados, y `compare-daadmaker` tres cintas: la de 48K, la de 128K y la de esxDOS, que son tres intérpretes detrás del mismo cargador. Lo que salta el primero es lo que la referencia no enlaza; lo que salta el segundo son los fuentes en idiomas que su compilador no habla y los que no caben en un Spectrum de 48K.
+`compare-drb` cubre cinco destinos por fuente, para que el orden de bytes, el relleno, el byte de cabecera propio del MSX2 y la dirección base del Commodore queden ejercitados, y `compare-daadmaker` cuatro cintas: la de 48K, la de 128K, la de esxDOS y la del ZX-Uno, que son cuatro intérpretes detrás del mismo cargador. Lo que salta el primero es lo que la referencia no enlaza; lo que salta el segundo son los fuentes en idiomas que su compilador no habla y los que no caben en un Spectrum de 48K. `compare-scrmaker` cubre tres formatos de imagen salidos del mismo conversor: el `.MSD` del PC, el `.ZX` de esxDOS y el `.ZXU` del ZX-Uno.
 
-**Ninguno de los ocho corre en un clon.** Todos leen `work/`, que son los juegos originales y los checkouts de las propias herramientas de referencia: gigabytes que no son nuestros y que no están en este repositorio. Así que son cosa de ejecutar aquí, con `work/` puesto, y lo que corre en cada empujón es el resto:
+**Ninguno de los nueve corre en un clon.** Todos leen `work/`, que son los juegos originales y los checkouts de las propias herramientas de referencia: gigabytes que no son nuestros y que no están en este repositorio. Así que son cosa de ejecutar aquí, con `work/` puesto, y lo que corre en cada empujón es el resto:
 
 | | |
 |---|---|
@@ -177,6 +178,14 @@ El reparto es el del +3: de las imágenes no viaja nada en memoria, así que el 
 
 Una imagen es el más sencillo de los formatos de aquí: siete bytes de geometría y después la pantalla con su entrelazado deshecho, sin comprimir. Una tarjeta es lo bastante rápida como para que la nota de la propia DAAD READY sobre este destino sea que no se nota, y `compare-scrmaker` contrasta los ficheros con los de `SCRMAKER` byte a byte, igual que hace con los del PC.
 
+Una **tarjeta de ZX-Uno** es esa tarjeta otra vez, desde una máquina que es un Spectrum por aritmética y no por nacimiento: una FPGA que puede serlo, con el lector dentro en vez de colgando del puerto de expansión. Así que la release tiene la misma forma —la cinta del 48K, las imágenes al lado, los textos como `0.XMB`—, y la cinta no sólo tiene la misma forma sino los mismos bytes, que es lo que dice la cuarta pata de `compare-daadmaker`. Lo único que cambia es el intérprete.
+
+Lo que hace distinto son los dibujos. Pone el SCLD en el hicolor de Timex y enciende ULAplus, con lo que una imagen lleva un color por cada línea de barrido en vez de uno por celda, y además su propia paleta delante de los dos. El fichero son 9 bytes de geometría, los 64 de esa paleta, la pantalla con su entrelazado deshecho y después los colores dispuestos igual: `.ZXU`, y el tercer destino de `compare-scrmaker`.
+
+**Este arte no usa nada de eso, y el destino está aquí igualmente.** Todos los dibujos de los árboles están trazados de los vectores de 1989 y llevan el color de una celda y no más, así que a cada línea de barrido se le da el color de la celda en la que cae y la pantalla sale lo que enseña un +3: los mismos píxeles, los mismos colores y el mismo clash donde el arte siempre lo tuvo. La paleta que se emite son los 64 bytes del propio intérprete, leídos de él en vez de inventados, dispuestos para que un atributo corriente se pinte como lo pintaría un Spectrum corriente —que es también por lo que el texto conserva sus colores—. El margen del modo está ahí, esperando a un arte dibujado para usarlo.
+
+Lo que la máquina le compra a una aventura es la tarjeta, y lo que eso vale se ve en `examples/AO/ZXSpectrum/ZXUno`. Sus fuentes son los **textos de las ediciones de 16 bits**, los largos, y lleva **todos los dibujos de la edición de Spectrum** —28 y 41— donde una cinta de 48K con esos mismos textos largos no habría tenido sitio para ninguno. De los dibujos no viaja nada en memoria, así que la base de datos se queda con el espacio: 12,0 KiB y 17,2 KiB, las dos puestas en `0x8400`. Es una edición que ningún Spectrum de 1989 podía sostener.
+
 Un **disco de MSX2** es un disquete de 720K con los ficheros sueltos, y la máquina es la sorpresa de este empaquetador: un MSX de 1985 escribía disquetes FAT12, los mismos que un PC, con las mismas tablas y los mismos nombres de ocho y tres. Así que no hay formato que averiguar ni nada de los cargadores y bloques que necesitan las máquinas de 8 bits: el intérprete es un `.COM`, la aventura es un fichero al lado y MSX-DOS los encuentra por el nombre.
 
 Del disquete del Atari, que escribe el mismo código, lo separan tres números y un sector: 112 nombres en el directorio donde el Atari tiene 224, `0xF9` como descriptor de medio donde un PC pone `0xF0`, y un primer sector que es de la máquina y no de MS-DOS. Ese último muerde: el bloque de parámetros que lee un MSX es el que tenía MS-DOS en 1983 y termina en el byte 29, y los campos que DOS añadió después caen en el byte 30, que es justo donde un sector de arranque de MSX guarda el código que arranca el disco. Escribirlos es pisar lo que lo arranca.
@@ -248,6 +257,12 @@ Una imagen es un PCX, porque es lo que toman las herramientas de DOS de DAAD y p
 La parte que hay que saber es la paleta. DAAD se reserva las dieciséis primeras entradas, porque una release de PC elige sus tintas con los mismos números que una de 8 bits e `INK 6` tiene que ser amarillo. Así que cada píxel del dibujo sube dieciséis puestos y su paleta sube con él, y las dieciséis del Spectrum se sientan abajo. Un dibujo que use las dieciséis últimas entradas no tiene a dónde subir y se rechaza en vez de darle la vuelta, porque darle la vuelta pintaría esos píxeles con los colores del texto y quedaría casi bien.
 
 Ese desplazamiento es para lo que está `make compare-scrmaker`: compila SCRMAKER de su propio fuente, convierte los mismos PCX y compara los bytes. Si el desplazamiento está mal, la imagen se pinta igual, con los colores cambiados y sin un error en ninguna parte.
+
+El mismo arnés cubre los dos formatos de Spectrum, porque los escribe el mismo binario bajo otro nombre de plataforma. En el `.ZX` de esxDOS la pregunta es la contraria: no tiene paleta ni compresión, y su única dificultad es que un Spectrum entrelaza sus filas de píxeles y el fichero no, de modo que un paso mal leído da una imagen entera con los octavos barajados. Por eso las pantallas de prueba son pantallas en las que cada byte dice de dónde vino.
+
+Y el `.ZXU` del ZX-Uno, que es esa dificultad dos veces —los colores son un segundo plano dispuesto igual— con la paleta delante de ambos. Sus pantallas de prueba se escriben por duplicado: la corriente para este empaquetador y una de hicolor de 12352 bytes para `SCRMAKER`, con la paleta dentro y no al lado, porque la rama que lee la paleta de un fichero hermano pasa después a leer la imagen de un descriptor que acaba de cerrar.
+
+Lo que esa pata **no** demuestra conviene decirlo. A `SCRMAKER` se le da una pantalla de hicolor y no tiene ni idea de cómo se hace una a partir de una coloreada por celdas; al intérprete le pasa lo mismo, que pinta lo que le den. Así que es un oráculo del fichero —la cabecera, el tamaño de bloque, dónde cae la paleta, el desentrelazado de los dos planos— y no de la regla de expansión ni de lo que hay en la paleta. Eso son decisiones propias de este empaquetador, fijadas en `internal/pack/zxuno_test.go` contra los 64 bytes leídos en vivo de los dos intérpretes, y resueltas al final mirando la cosa en ZEsarUX.
 
 ### Windows, macOS y Linux, que no son máquinas
 

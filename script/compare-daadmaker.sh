@@ -305,6 +305,16 @@ compare_one() {
 		[[ ${lang} == english ]] && interpreter="internal/runtime/assets/zxesxdos/DSESXDOSE3.BIN"
 	fi
 
+	# And the ZX-Uno, which is the fourth tape and the one that says the most
+	# about this harness: ZXUNO.BAT's daadmaker line is ZX48.BAT's with this one
+	# argument changed, so if the two tapes come out the same bytes then the
+	# whole of that target's packaging is the 48K's and only the pictures are
+	# new. See internal/pack/zxuno.go.
+	if [[ ${subtarget} == uno ]]; then
+		interpreter="internal/runtime/assets/zxuno/DSZXUNOS3.BIN"
+		[[ ${lang} == english ]] && interpreter="internal/runtime/assets/zxuno/DSZXUNOE3.BIN"
+	fi
+
 	# The same character set as our side, which is the one the source asks for
 	# when it asks for one.
 	#
@@ -379,9 +389,9 @@ skipped=0
 while IFS= read -r source; do
 	[[ -z ${source} ]] && continue
 
-	# The three Spectrums whose release is a tape. The +3's is a disk and is
+	# The four Spectrums whose release is a tape. The +3's is a disk and is
 	# daadmaker's business no more than it is this harness's.
-	for subtarget in 48k 128k esxdos; do
+	for subtarget in 48k 128k esxdos uno; do
 		compare_one "${source}" "${subtarget}"
 		case $? in
 		0) same=$((same + 1)) ;;

@@ -7,10 +7,10 @@
 # this one checks that the picture files a release carries are the bytes the
 # reference converter writes.
 #
-# Two machines, because one tool converts for both. A PC release carries .MSD
-# files made from PCX, and an esxDOS Spectrum release carries .ZX files made
-# from SCR — a different platform of the same binary, which is why they are
-# compared in one place rather than two.
+# Three targets, because one tool converts for all of them. A PC release carries
+# .MSD files made from PCX, an esxDOS Spectrum release carries .ZX files made
+# from SCR, and a ZX-Uno one carries .ZXU — three platforms of the same binary,
+# which is why they are compared in one place rather than three.
 #
 # It matters more than its size suggests, and differently on each. A .MSD is a
 # header, the palette and the pixels, and two of those three are quietly
@@ -20,7 +20,18 @@
 # with no error anywhere. A .ZX has no palette and no compression, and its one
 # difficulty is the other way round: a Spectrum interleaves its pixel rows, the
 # file does not, and a stride read wrong gives a picture that is all there with
-# its eighths shuffled.
+# its eighths shuffled. A .ZXU is that difficulty twice over — the colours are a
+# second plane laid out the same way — with a palette in front of both.
+#
+# What the ZX-Uno leg does not prove is worth saying plainly, because it is the
+# one place here where the reference is not the authority. SCRMAKER is handed a
+# hicolour screen and has no idea how one is made out of a screen coloured by
+# cells; neither has the interpreter, which paints whatever it is given. So this
+# leg is an oracle for the file — the nine header bytes, the block size, where
+# the palette sits, and the de-interleaving of both planes — and not for the
+# expansion rule or for what is in the palette, which are this packager's own
+# decisions. Those are checked in internal/pack/zxuno_test.go, and in the end by
+# looking at the thing in ZEsarUX.
 #
 # The oracle is work/additional_sources/SCRMAKER.PAS, built here with the two
 # stub units in script/scrmaker/. See that directory's README.
@@ -421,6 +432,186 @@ for fixture in "${zxwork}"/gfx/*.scr; do
 	number="$(basename "${fixture}" .scr)"
 
 	compare_zx_one "${fixture}" "${zxwork}/release/${number}.ZX"
+	tally $?
+done
+
+# The ZX-Uno half: the .ZXU files its release carries, against the same
+# converter's zxuno platform.
+#
+# Each fixture is written twice, because the two sides are fed different things
+# and have to be fed the same picture. Ours takes the ordinary 6912-byte screen
+# that every Spectrum target here takes. SCRMAKER takes a 12352-byte hicolour
+# one: the same pixels, then a second plane of 6144 bytes holding a colour for
+# every scanline, then the 64-byte ULAplus palette.
+#
+# Always 12352 and never 12288, and that is not a preference. In the 12288
+# branch SCRMAKER goes looking for the palette in a sibling .tap, assigns the
+# input handle to it and then closes it — after which it seeks and reads the
+# closed handle for the pixels (SCRMAKER.PAS:367-382). Carrying the palette
+# inside the file is the branch that works.
+#
+# The palette is read out of the interpreter rather than written down here, so
+# that the fixture cannot drift from what the packager emits: both sides are
+# then quoting the same 64 bytes of DSZXUNOE3.BIN. See zxunoPalette.
+#
+# The second plane is where the expansion this packager performs is spelled out
+# for the reference: scanline y is given the colour of the cell row it falls in.
+# It is written to the interleaved address of that scanline and not to a linear
+# one, because /SCR is what tells SCRMAKER the plane is laid out like a screen —
+# without it the attributes are taken as already linear and the two sides
+# disagree over all 3072 bytes of them.
+write_uno_screens() {
+	local into="$1" palette="$2"
+
+	python3 - "${into}" "${palette}" <<-'PY'
+		import os, sys
+
+		into, interpreter = sys.argv[1], sys.argv[2]
+
+		PIXELS, ATTRIBUTES = 6144, 768
+		PALETTE_AT, PALETTE_SIZE = 0x0577, 64
+
+		with open(interpreter, 'rb') as f:
+		    palette = f.read()[PALETTE_AT:PALETTE_AT + PALETTE_SIZE]
+
+		assert len(palette) == PALETTE_SIZE, interpreter
+
+		def at(y):
+		    """Where a pixel row starts, which is the whole difficulty of this screen."""
+		    return (y >> 6) * 2048 + (y & 7) * 256 + ((y >> 3) & 7) * 32
+
+		def write(name, pixel, attribute):
+		    screen = bytearray(PIXELS + ATTRIBUTES)
+		    for y in range(192):
+		        start = at(y)
+		        for x in range(32):
+		            screen[start + x] = pixel(x, y) & 0xFF
+		    for i in range(ATTRIBUTES):
+		        screen[PIXELS + i] = attribute(i) & 0xFF
+
+		    with open(os.path.join(into, 'gfx', name + '.scr'), 'wb') as f:
+		        f.write(bytes(screen))
+
+		    # And the same picture as the reference wants it: the pixels, the
+		    # colours one scanline at a time at the address that scanline lives
+		    # at, and the palette.
+		    hicolour = bytearray(PIXELS * 2)
+		    hicolour[0:PIXELS] = screen[0:PIXELS]
+		    for y in range(192):
+		        row = PIXELS + (y // 8) * 32
+		        start = PIXELS + at(y)
+		        hicolour[start:start + 32] = screen[row:row + 32]
+
+		    with open(os.path.join(into, 'hicolour', name + '.ZXS'), 'wb') as f:
+		        f.write(bytes(hicolour) + palette)
+
+		# The four the esxDOS leg uses, which ask the same questions of the pixel
+		# plane and now of the colour plane beside it.
+		write('000', lambda x, y: (at(y) + x) * 7 % 251, lambda i: i * 13 % 127)
+		write('001', lambda x, y: 0, lambda i: 0x38 - i % 8)
+		write('002', lambda x, y: 0xFF if 88 <= y < 96 else 0, lambda i: 0x47)
+		write('003', lambda x, y: 0xFF if y >= 96 else 0, lambda i: 0x47)
+
+		# And a fifth this target needs and the others do not. Bit 6 is BRIGHT on
+		# a Spectrum and the CLUT selector under ULAplus, and a converter that
+		# masked it or shifted it into another CLUT would pass all four above and
+		# come out of the emulator with the art in the wrong colours.
+		write('004', lambda x, y: 0xAA, lambda i: 0x47 if i % 2 else 0x07)
+	PY
+}
+
+# compare_uno_one converts a hicolour screen with the reference and holds the
+# result against the file in our release.
+compare_uno_one() {
+	local fixture="$1" ours="$2"
+	local name theirs
+
+	name="$(basename "${ours}")"
+	theirs="${unowork}/${name}.reference"
+
+	# ZXUNO.BAT's own arguments, in its own order: the canvas, the height, the
+	# fixed position, the entries the file may write, and the flag that says the
+	# colour plane comes in laid out like a screen.
+	if ! "${SCRMAKER}" zxuno "${fixture}" "${theirs}" \
+		"${ZX_WIDTH}" "${PICTURE_LINES}" 0,0 16-63 /SCR \
+		>"${unowork}/scrmaker.log" 2>&1; then
+		yellow "SKIP ${name}: scrmaker would not convert it"
+		sed -e 's/^/       /' "${unowork}/scrmaker.log"
+		return 2
+	fi
+
+	if [[ ! -f ${ours} ]]; then
+		red "DIFF ${name}: our release does not have it"
+		return 1
+	fi
+
+	if cmp -s "${theirs}" "${ours}"; then
+		green "SAME ${name} ($(wc -c <"${ours}" | tr -d ' ') bytes)"
+		return 0
+	fi
+
+	local theirSize ourSize offset
+	theirSize=$(wc -c <"${theirs}" | tr -d ' ')
+	ourSize=$(wc -c <"${ours}" | tr -d ' ')
+
+	red "DIFF ${name}: ${theirSize} bytes theirs, ${ourSize} ours"
+
+	offset=$(cmp "${theirs}" "${ours}" 2>/dev/null | sed -n 's/.*char \([0-9]*\).*/\1/p')
+
+	if [[ -n ${offset} ]]; then
+		# Which of the four parts it fell in, because that is the diagnosis: the
+		# header is geometry, the palette is the colours themselves, the pixels
+		# are the de-interleaving, and the attributes are that again plus the
+		# expansion.
+		local at=$((offset - 1)) block where
+		block=$((ZX_WIDTH / 8 * PICTURE_LINES))
+
+		if ((at < 9)); then
+			where="the header, byte ${at}"
+		elif ((at < 9 + 64)); then
+			where="the palette, entry $((at - 9))"
+		elif ((at < 9 + 64 + block)); then
+			where="the pixels, $((at - 9 - 64)) in"
+		else
+			where="the attributes, $((at - 9 - 64 - block)) in"
+		fi
+
+		echo "       first difference at byte ${offset}, in ${where}"
+	fi
+
+	return 1
+}
+
+unowork="${BUILD_DIR}/uno"
+rm -rf "${unowork}"
+mkdir -p "${unowork}/gfx" "${unowork}/hicolour"
+
+write_uno_screens "${unowork}" "internal/runtime/assets/zxuno/DSZXUNOE3.BIN"
+
+{
+	echo "; qdaad: images=gfx"
+	iconv -f ISO-8859-1 -t UTF-8 "${TEMPLATE}"
+} >"${unowork}/game.dsf"
+
+if ! "${QDAAD}" compile -m zx -s uno -l spanish -v 3 \
+	-i "${unowork}/game.dsf" -o "${unowork}/build" >"${unowork}/compile.log" 2>&1; then
+	red "FAIL: we would not compile the template for a ZX-Uno"
+	sed -e 's/^/       /' "${unowork}/compile.log"
+	exit 1
+fi
+
+if ! "${QPACK}" -f dir --name TEST --lines "${PICTURE_LINES}" \
+	-o "${unowork}/release" "${unowork}/build" \
+	>"${unowork}/pack.log" 2>&1; then
+	red "FAIL: we would not pack it"
+	sed -e 's/^/       /' "${unowork}/pack.log"
+	exit 1
+fi
+
+for fixture in "${unowork}"/hicolour/*.ZXS; do
+	number="$(basename "${fixture}" .ZXS)"
+
+	compare_uno_one "${fixture}" "${unowork}/release/${number}.ZXU"
 	tally $?
 done
 

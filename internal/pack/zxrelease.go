@@ -32,20 +32,34 @@ import (
 // ZXDisk writes a Spectrum release onto a +3 disk image.
 //
 // It is the +3 release and nothing else: the four files, in the order the
-// bundle lists them, so that a CAT shows the loader first. A 48K build has no
-// disk to go on — the subtarget decides the release and a tape release is one
-// file — so asking for a disk of one says so rather than writing a disk with an
-// interpreter on it and no game.
+// bundle lists them, so that a CAT shows the loader first. Every other Spectrum
+// here has no disk to go on, and says so rather than being given one.
 func ZXDisk(database []byte, subtarget string, opts Options) ([]byte, error) {
+	// Only the +3 reads a floppy. This was a count of files once, which answered
+	// the two tape machines and let the two card ones through: a .dsk with a
+	// tape and a handful of .ZX inside it, which nothing reads. A release is a
+	// shape and the subtarget is what decides it, so that is what is asked.
+	name := strings.ToLower(subtarget)
+	if name == "" {
+		name = "48k"
+	}
+
+	switch name {
+	case "48k", "128k":
+		return nil, fmt.Errorf(
+			"the %s release is one tape and not a disk: build it as --format tap", name)
+
+	case "esxdos", "uno":
+		return nil, fmt.Errorf(
+			"the %s release is a tape and the files that go beside it on a card, "+
+				"not a disk: build it as --format dir", name)
+	}
+
+	// Anything else is not a Spectrum this writes at all, and ZXRelease is where
+	// that sentence lives.
 	release, err := ZXRelease(database, subtarget, opts)
 	if err != nil {
 		return nil, err
-	}
-
-	if len(release.Files()) == 1 {
-		return nil, fmt.Errorf(
-			"a %s release is one file and belongs on a tape: build it as --format tap",
-			subtarget)
 	}
 
 	files := make([]media.File, 0, len(release.Files()))
@@ -126,6 +140,12 @@ func ZXRelease(database []byte, subtarget string, opts Options) (*Release, error
 	case "esxdos":
 		return zxESXDOS(database, opts)
 
+	// The same card from an interpreter that turns the SCLD and ULAplus on, so
+	// that a drawing carries a colour for every scanline. The subtarget is
+	// spelled the compiler's way — DRF and DRB take "uno", not "zxuno".
+	case "uno":
+		return zxUno(database, opts)
+
 	case "128k":
 		// A tape, like the 48K, and unlike the 48K it may carry xmessages:
 		// the texts go into the banks above 0xC000 and the interpreter pages
@@ -154,7 +174,7 @@ func ZXRelease(database []byte, subtarget string, opts Options) (*Release, error
 
 	default:
 		return nil, fmt.Errorf(
-			"%q is not a Spectrum this writes: it is 48k, 128k, plus3 or esxdos", subtarget)
+			"%q is not a Spectrum this writes: it is 48k, 128k, plus3, esxdos or uno", subtarget)
 	}
 }
 

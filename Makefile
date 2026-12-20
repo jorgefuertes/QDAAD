@@ -254,6 +254,7 @@ AO_TREES := \
 	examples/AO/ZXSpectrum/48 \
 	examples/AO/ZXSpectrum/+3 \
 	examples/AO/ZXSpectrum/+3_Extended \
+	examples/AO/ZXSpectrum/ZXUno \
 	examples/AO/ZXSpectrum/Next \
 	examples/AO/Amstrad/CPC \
 	examples/AO/Amstrad/CPC464 \

@@ -19,6 +19,10 @@ ZXSpectrum/+3/           README.md, part1/, part2/   two disks, and the two
                                                      the same drawings
 ZXSpectrum/+3_Extended/  README.md, part1/, part2/   the same two disks, with
                                                      the 16-bit editions' texts
+ZXSpectrum/ZXUno/        README.md, part1/, part2/   two folders for a card,
+                                                     with the 16-bit editions'
+                                                     texts and every drawing of
+                                                     the Spectrum release
 ZXSpectrum/Next/         README.md, part1/, part2/   two folders for a card,
                                                      with the Amiga edition's
                                                      drawings in 256 colours

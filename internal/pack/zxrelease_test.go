@@ -100,20 +100,43 @@ func TestThePlus3LoaderStartsAtItsFirstLine(t *testing.T) {
 		"the first statement is not CLEAR")
 }
 
-// A Spectrum this does not write for says which. The Next and the ZX-Uno are
-// the two left: each has an interpreter embedded here and a picture format of
-// its own that nothing writes.
+// A Spectrum this does not write for says which. The Next is the one left, and
+// it is not really a Spectrum: it is a target of its own here, reached as
+// arch.NEXT rather than through this switch at all.
 //
-// Two have left this list. The 128K went first, with a long reason that was
+// Three have left this list. The 128K went first, with a long reason that was
 // wrong — what DAAD READY withdrew in version B is the target built around
 // ZXDAAD128, which it called EXPERIMENTAL_ZX128K, and the ZX128K target stayed
 // and got a new interpreter derived from DAAD's own source. esxDOS went next,
 // and needed nothing invented: its tape is the 48K's and its pictures are the
-// only part that is new. See zxesxdos.go.
+// only part that is new. The ZX-Uno went for the same reason — the same tape
+// again, and a picture format that carries a colour per scanline rather than
+// per cell. See zxesxdos.go and zxuno.go.
 func TestASpectrumWeDoNotPackageSaysSo(t *testing.T) {
-	for _, subtarget := range []string{"next", "uno"} {
+	for _, subtarget := range []string{"next", "sam", "timex"} {
 		_, err := ZXRelease(someDatabase(), subtarget, Options{Language: language.LanguageSpanish})
-		require.ErrorContains(t, err, "48k, 128k, plus3 or esxdos")
+		require.ErrorContains(t, err, "48k, 128k, plus3, esxdos or uno")
+	}
+}
+
+// Only the +3 has a floppy, and the other four say so rather than being handed
+// a +3 disk with their own release inside it.
+//
+// The two card targets are the ones this is really about: their release has
+// several files, so a check that only counted them let a .dsk through holding a
+// tape and a pile of drawings — an image that is well-formed, mounts, and that
+// no Spectrum alive can start.
+func TestOnlyThePlus3HasADisk(t *testing.T) {
+	for subtarget, want := range map[string]string{
+		"":       "the 48k release is one tape",
+		"48k":    "the 48k release is one tape",
+		"128k":   "the 128k release is one tape",
+		"esxdos": "the esxdos release is a tape and the files that go beside it on a card",
+		"uno":    "the uno release is a tape and the files that go beside it on a card",
+	} {
+		_, err := ZXDisk(someDatabase(), subtarget,
+			Options{Language: language.LanguageSpanish, Name: "AO"})
+		require.ErrorContains(t, err, want, "subtarget %q", subtarget)
 	}
 }
 

@@ -353,7 +353,7 @@ func TestTheExampleLoopsKeepWhatTheDecompilerCannotWriteYet(t *testing.T) {
 	loops, err := filepath.Glob(filepath.Join("..", "..", "..",
 		"examples", "AO", "ZXSpectrum", "*", "part*", v3LoopFile))
 	require.NoError(t, err)
-	require.Len(t, loops, 8, "four trees, two parts")
+	require.Len(t, loops, 10, "five trees, two parts")
 
 	for _, path := range loops {
 		t.Run(filepath.Base(filepath.Dir(path)), func(t *testing.T) {
@@ -414,7 +414,7 @@ func TestTheExampleLoadingScreenIsNotTheCopierInFrontOfIt(t *testing.T) {
 	screens, err := filepath.Glob(filepath.Join("..", "..", "..",
 		"examples", "AO", "ZXSpectrum", "*", "part*", "gfx", "loading.scr"))
 	require.NoError(t, err)
-	require.Len(t, screens, 6, "three trees, two parts")
+	require.Len(t, screens, 8, "four trees, two parts")
 
 	for _, path := range screens {
 		t.Run(filepath.Base(filepath.Dir(filepath.Dir(path))), func(t *testing.T) {

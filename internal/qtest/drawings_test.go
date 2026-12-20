@@ -47,6 +47,7 @@ var trees = []string{
 	"ZXSpectrum/48",
 	"ZXSpectrum/+3",
 	"ZXSpectrum/+3_Extended",
+	"ZXSpectrum/ZXUno",
 	"ZXSpectrum/Next",
 	"Amstrad/CPC",
 	"Amstrad/CPC464",

@@ -43,6 +43,10 @@ func TestTheExampleTreesAreMeasured(t *testing.T) {
 		{"ZXSpectrum/48", arch.ZX, "48k"},
 		{"ZXSpectrum/+3", arch.ZX, "plus3"},
 		{"ZXSpectrum/+3_Extended", arch.ZX, "plus3"},
+		// The ZX-Uno is 42 columns like every other Spectrum here, which is
+		// why its tree could take the extended sources unmeasured: the width
+		// they were written for is the width it has.
+		{"ZXSpectrum/ZXUno", arch.ZX, "uno"},
 		{"ZXSpectrum/Next", arch.NEXT, ""},
 		{"Amstrad/CPC", arch.CPC, ""},
 		{"Amstrad/CPC464", arch.CPC, ""},
