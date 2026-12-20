@@ -8,7 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jorgefuertes/QDAAD/internal/definitions/arch"
 	"github.com/jorgefuertes/QDAAD/internal/front/legacy"
 	"github.com/stretchr/testify/require"
 )
@@ -32,40 +31,19 @@ import (
 // is a picture of the screen, which no test can be; what they say is that
 // nobody is laying out more columns than the machine has.
 func TestTheExampleTreesAreMeasured(t *testing.T) {
-	// Written out rather than deduced from the paths. A tree says nothing about
-	// which machine it is for — the Makefile beside it does — and a table is
-	// the place to notice that a new machine needs looking at.
-	for _, tree := range []struct {
-		path      string
-		machine   arch.Machine
-		subtarget string
-	}{
-		{"ZXSpectrum/48", arch.ZX, "48k"},
-		{"ZXSpectrum/+3", arch.ZX, "plus3"},
-		{"ZXSpectrum/+3_Extended", arch.ZX, "plus3"},
-		// The ZX-Uno is 42 columns like every other Spectrum here, which is
-		// why its tree could take the extended sources unmeasured: the width
-		// they were written for is the width it has.
-		{"ZXSpectrum/ZXUno", arch.ZX, "uno"},
-		{"ZXSpectrum/Next", arch.NEXT, ""},
-		{"Amstrad/CPC", arch.CPC, ""},
-		{"Amstrad/CPC464", arch.CPC, ""},
-		{"Amstrad/PCW", arch.PCW, ""},
-		{"PC", arch.PC, "vga256"},
-		{"Atari/ST", arch.ST, ""},
-		{"Commodore/64", arch.C64, ""},
-		{"MSX2", arch.MSX2, "8_6"},
-	} {
+	for _, tree := range exampleTrees {
 		t.Run(tree.path, func(t *testing.T) {
 			columns := legacy.Cols(tree.machine, tree.subtarget)
 			require.Positive(t, columns, "the compiler has no width for this machine")
 
 			for _, part := range []string{"part1", "part2"} {
-				where := filepath.Join("..", "..", "examples", "AO", tree.path, part)
+				where := filepath.Join(examplesDir, tree.path, part)
 
-				if _, err := os.Stat(where); err != nil {
-					continue
-				}
+				// Required rather than skipped, which is what this used to do.
+				// A path that is not there reads no files, asks nothing, and
+				// passes — so a misspelled row measured nothing and said so
+				// with a green tick. Every tree here has both parts.
+				require.DirExists(t, where, "there is no such tree to measure")
 
 				widest := windows(t, where, columns)
 				laidOut(t, where, columns, widest)
@@ -98,10 +76,12 @@ func windows(t *testing.T, where string, columns int) int {
 	widest := 0
 
 	for _, name := range []string{"v3-loop.sce", "processes.sce"} {
+		// Required rather than skipped. Both of these are in all fourteen
+		// trees, in both parts, so a read that fails is a tree that is not
+		// there or a table that has been renamed around — and the old skip
+		// turned either of those into a pass.
 		body, err := os.ReadFile(filepath.Join(where, name))
-		if err != nil {
-			continue
-		}
+		require.NoError(t, err, "%s is one of the two files the windows are in", name)
 
 		for _, m := range winSize.FindAllStringSubmatch(string(body), -1) {
 			at, err := strconv.Atoi(m[2])
@@ -149,10 +129,11 @@ func laidOut(t *testing.T, where string, columns, widest int) {
 
 	const leastIndent = 4
 
+	// Required rather than skipped, for the reason windows gives: every tree
+	// has this file and a missing one used to mean every hand-centred line in
+	// it went unmeasured, silently.
 	body, err := os.ReadFile(filepath.Join(where, "messages.sce"))
-	if err != nil {
-		return
-	}
+	require.NoError(t, err, "the hand-centred text is in this file")
 
 	for _, m := range quoted.FindAllStringSubmatch(string(body), -1) {
 		for _, line := range screenLines(m[1]) {

@@ -40,26 +40,6 @@ import (
 // source to fix, so they were fixed and the table went with them. If one is
 // ever needed again, it wants the reason in the source and not here.
 
-// trees is written out rather than found with a wildcard, so that a new one is
-// added on purpose and a renamed one fails here instead of being quietly
-// skipped. It is the same list as in layout_test.go and for the same reason.
-var trees = []string{
-	"ZXSpectrum/48",
-	"ZXSpectrum/+3",
-	"ZXSpectrum/+3_Extended",
-	"ZXSpectrum/ZXUno",
-	"ZXSpectrum/Next",
-	"Amstrad/CPC",
-	"Amstrad/CPC464",
-	"Amstrad/PCW",
-	"PC",
-	"Atari/ST",
-	"Amiga",
-	"Desktop",
-	"Commodore/64",
-	"MSX2",
-}
-
 var (
 	declaration  = regexp.MustCompile(`(?m)^;\s*qdaad:\s*(charset|images|loading)=(\S+)`)
 	literalPic   = regexp.MustCompile(`\bPICTURE\s+(\d+)\b`)
@@ -80,12 +60,13 @@ func TestEveryTreeCarriesTheDrawingsItsSourcesName(t *testing.T) {
 			var missing []string
 
 			for _, part := range []string{"part1", "part2"} {
-				where := filepath.Join("..", "..", "examples", "AO", tree, part)
+				where := filepath.Join(examplesDir, tree, part)
 
+				// Required rather than skipped. A tree that is not there
+				// reaches no sources, names no pictures and passes, so a
+				// misspelled row used to be a green tick over nothing at all.
 				sources := reachable(t, where)
-				if len(sources) == 0 {
-					continue
-				}
+				require.NotEmpty(t, sources, "%s has no sources to read", where)
 
 				carried := drawings(t, where)
 
