@@ -44,7 +44,9 @@ func TestCompanions(t *testing.T) {
 
 	got, err = runtime.Companions(runtime.MSX1)
 	require.NoError(t, err)
-	require.Len(t, got, 2, "the MSX needs its graphics database and its loader")
+	require.Len(t, got, 3,
+		"the MSX needs its graphics database, its loader and the font that goes inside the first")
+	require.Len(t, got["AD8x6.CHR"], 2048, "256 glyphs of eight rows")
 
 	// The Spectrum's graphics stub is needed whether or not the adventure has
 	// any graphics: the interpreter reads its own pointers out of the last

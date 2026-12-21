@@ -166,7 +166,16 @@ var runtimes = map[Target]Runtime{
 			language.LanguageEnglish: "msx1/DMSXIEF3.BIN",
 			language.LanguageSpanish: "msx1/DMSXISF3.BIN",
 		},
-		companions: []string{"msx1/DAAD.MDG", "msx1/msxdaad.com"},
+		// DAAD.MDG is the graphics stub with a font in the middle of it, which
+		// is the Amstrad's BLANK.GRA by another name, and msxdaad.com is the
+		// .COM MSX-DOS runs: it relocates itself out of the way and loads the
+		// other three files to the addresses the interpreter expects.
+		//
+		// AD8x6.CHR is the Spectrum's folder and the whole kit's font, for the
+		// reason the MSX2 carries it: DAAD READY passes it to every target as
+		// FONT6, this one included, and MSX1.BAT:92-99 writes it into the
+		// middle of DAAD.MDG.
+		companions: []string{"msx1/DAAD.MDG", "msx1/msxdaad.com", "zx/AD8x6.CHR"},
 	},
 	MSX2: {
 		interpreter: map[language.Language]string{

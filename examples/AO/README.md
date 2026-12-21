@@ -35,6 +35,11 @@ Amstrad/PCW/             README.md, part1/, part2/   two disks, with the PC
 Commodore/64/            README.md, part1/, part2/   two 1541 disks with a
                                                      cover, the Amstrad's own
                                                      drawings in two inks a cell
+MSX1/                    README.md, part1/, part2/   two 720K disks and two
+                                                     that boot, with the
+                                                     16-bit editions' texts and
+                                                     the Spectrum's drawings in
+                                                     a colour a scanline
 MSX2/                    README.md, part1/, part2/   two 720K disks, with the
                                                      Atari edition's drawings
                                                      in 256 colours

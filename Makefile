@@ -260,6 +260,7 @@ AO_TREES := \
 	examples/AO/Amstrad/CPC464 \
 	examples/AO/Amstrad/PCW \
 	examples/AO/Commodore/64 \
+	examples/AO/MSX1 \
 	examples/AO/MSX2 \
 	examples/AO/PC \
 	examples/AO/Atari/ST \

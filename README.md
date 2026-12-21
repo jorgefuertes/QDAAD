@@ -622,12 +622,59 @@ in the palette. Those are this packager's own decisions, pinned in
 `internal/pack/zxuno_test.go` against the sixty-four bytes read live out of
 both interpreters, and settled in the end by looking at the thing in ZEsarUX.
 
-An **MSX2 disk** is a 720K floppy of loose files, and the machine is the
+An **MSX disk** is a 720K floppy of loose files, and the machine is the
 surprise of this packager: an MSX of 1985 wrote FAT12 disks, the same ones a PC
 wrote, with the same tables and the same eight-and-three names. So there is no
-format to work out and nothing of the loaders and blocks the eight-bit machines
-need — the interpreter is a `.COM`, the adventure is a file beside it, and
-MSX-DOS finds both by name.
+format to work out and nothing of the containers the eight-bit machines need.
+
+Above that container there are two machines, and they share only the disk. The
+**MSX of 1985** runs DAAD's own Z80 interpreter, so it has a loader, a graphics
+stub and a database laid at `0x0100` the way a Spectrum and an Amstrad do, and
+what MSX-DOS runs is `MSXDAAD.COM`: it relocates itself to `0xA500`, reads
+`DAAD.MDG` and `DAAD.DDB` to `0x0100` — moving the first up against `0xB000`
+afterwards, because there is one buffer and the database wants it — then loads
+`DAAD.Z80` to `0xB000` and jumps there.
+
+A drawing is a `.MS2` and the format is written down nowhere: it was read out
+of `DMSXIEF3.BIN`, whose picture routine at `0xB1BB` takes one byte of height,
+divides it by eight, and then copies that many 256-byte blocks to VRAM `0x0000`
+and that many more to `0x2000`. A character row of a SCREEN 2 table *is* 256
+bytes, so one block is one row and nothing in the file is coded or counted. It
+is the plainest format here and it is the only one that needs no de-interleaving
+— a SCREEN 2 keeps a cell's eight bytes together where a Spectrum keeps them
+256 apart.
+
+It colours every scanline where a Spectrum colours every cell of eight, so this
+art is said exactly: each cell's pair repeated down its rows. What is ours and
+has nothing to be held against is **which MSX colour each Spectrum one
+becomes** — fifteen colours against eight and a BRIGHT, with two greens and two
+reds where the Spectrum has one of each, so the plain eight take the dark
+colours and the bright eight the light ones, and plain white becomes grey so
+that bright white has somewhere of its own.
+
+There is no byte comparison for any of it, and that is this machine's position
+rather than an omission. The one tool that writes a `.MS2` is
+`TOOLS\MALUVA\sc2daad.exe`, a PE32 binary with no source, and `SCRMAKER` —
+which replaces it for the machines whose interpreters came from DAAD's own
+source — has **no MSX target at all**: its list is SPECTRUM, SPECTRUM128, C64,
+SPECNEXT, ZXUNO, CPC, PC and SAM, which is exactly why `MSX1.BAT` calls
+SC2DAAD where the Spectrum BATs call SCRMAKER. This is the Commodore's position
+over again and it is settled the same way: read the format out of the
+interpreter, have the test decode what the packager writes with that
+interpreter's own arithmetic, and then look at the thing on the machine.
+
+**There is no loading screen, and the loader's own constants say so.** It reads
+`DAAD.SC2` to `0xA625` and copies `0x3800` bytes out of it, which wants memory
+up to `0xDE2C`; the TPA ends at `0xD606`, measured through the BDOS entry at
+`0x0006` under the MSX-DOS this writes. The load runs over the operating system
+and the next BDOS call hangs the machine. Both numbers are constants in a binary
+we did not build, so nothing fits rather than our picture being too big, and a
+release refuses one instead of writing a disk that hangs. The kit treats it as
+optional too. Nothing is lost: the title frame is picture 044, a drawing like
+any other, and it comes up with its ten credit messages inside it.
+
+The **MSX2** beside it shares none of that above the floppy — the interpreter
+is a `.COM`, the adventure is a file beside it, and MSX-DOS finds both by name.
 
 Three numbers and one sector separate it from the Atari's floppy, which the
 same writer makes: 112 names in the root where the Atari has 224, `0xF9` as the

@@ -51,6 +51,9 @@ var exampleTrees = []struct {
 	// the PC's 53 columns.
 	{"Desktop", arch.PC, "vga256"},
 	{"Commodore/64", arch.C64, ""},
+	// The MSX of 1985, which is 42 columns by 24 — the Spectrum's own screen,
+	// which is why its tree could take the extended sources unmeasured.
+	{"MSX1", arch.MSX, ""},
 	{"MSX2", arch.MSX2, "8_6"},
 }
 

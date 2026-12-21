@@ -527,6 +527,11 @@ func assemble(
 		// release is loose files with MS-DOS names. See pack.MSX2Release.
 		case arch.MSX2:
 			return pack.MSX2Release(b.Database, opts)
+		// And the MSX of 1985 beside it, which writes the same floppy from a
+		// different interpreter: DAAD's own Z80 one, with a loader, a graphics
+		// stub and a database laid at an address. See pack.MSX1Release.
+		case arch.MSX:
+			return pack.MSX1Release(b.Database, opts)
 		// And the Commodore, where a directory means less than it does for any
 		// of the others and is still worth having. Its files only exist inside
 		// a disk image — nothing on a C64 reads a folder — so what this writes
@@ -700,6 +705,15 @@ func assemble(
 			if opts.Boot {
 				note = "720K MSX-DOS disk with the system on it: it starts the adventure on its own"
 			}
+		// The same floppy from the 1985 machine, where what MSX-DOS runs is a
+		// loader rather than the interpreter itself.
+		case arch.MSX:
+			body, err = pack.MSX1Disk(b.Database, opts)
+			note = "720K MSX-DOS disk: boot MSX-DOS, then type MSXDAAD"
+
+			if opts.Boot {
+				note = "720K MSX-DOS disk with the system on it: it starts the adventure on its own"
+			}
 		// The PC is packaged, and not into a disk image. It has a filesystem
 		// and DAAD's answer for it is loose files, so there is no container to
 		// write and nothing to put one in.
@@ -857,7 +871,7 @@ func notPackaged(machine arch.Machine) error {
 
 	return fmt.Errorf(
 		"only the Spectrum, the CPC, the PCW, the PC, the Next, the Atari ST, "+
-			"the Amiga, the MSX2 and the Commodore 64 are packaged so far, "+
+			"the Amiga, the MSX, the MSX2 and the Commodore 64 are packaged so far, "+
 			"not the %s", machine)
 }
 
