@@ -44,6 +44,7 @@ var exampleTrees = []struct {
 	{"Amstrad/CPC464", arch.CPC, ""},
 	{"Amstrad/PCW", arch.PCW, ""},
 	{"Commodore/C64", arch.C64, ""},
+	{"Commodore/Plus4", arch.CP4, ""},
 	{"Commodore/Amiga", arch.AMIGA, ""},
 	{"Atari/ST", arch.ST, ""},
 	// The MSX of 1985, which is 42 columns by 24 — the Spectrum's own screen,

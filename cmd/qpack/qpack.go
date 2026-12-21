@@ -540,6 +540,11 @@ func assemble(
 		// The release is --format d64. See pack.C64Release.
 		case arch.C64:
 			return pack.C64Release(b.Database, opts)
+		// And the Plus/4 beside it, which is the same interpreter assembled
+		// somewhere else and so the same release under other names. See
+		// pack.CP4Release.
+		case arch.CP4:
+			return pack.CP4Release(b.Database, opts)
 		default:
 			return nil, notPackaged(b.Machine)
 		}
@@ -637,12 +642,23 @@ func assemble(
 	// built but filled: DAAD READY's own template with the files written into
 	// it. See pack.C64Disk.
 	case formatD64:
-		if b.Machine != arch.C64 {
+		// Two machines write one, because a Plus/4 reads a 1541 as readily as
+		// a Commodore does and the interpreter is the same program.
+		var (
+			body []byte
+			err  error
+		)
+
+		switch b.Machine {
+		case arch.C64:
+			body, err = pack.C64Disk(b.Database, opts)
+		case arch.CP4:
+			body, err = pack.CP4Disk(b.Database, opts)
+		default:
 			return nil, fmt.Errorf(
 				"a .d64 is a Commodore floppy, and this build is for a %s", b.Machine)
 		}
 
-		body, err := pack.C64Disk(b.Database, opts)
 		if err != nil {
 			return nil, err
 		}
@@ -730,10 +746,10 @@ func assemble(
 			return nil, noFloppyYet(b.Machine, ".ST")
 		// And the Commodore's is written, under its own name: a 1541 image is
 		// not a .dsk and never was.
-		case arch.C64:
+		case arch.C64, arch.CP4:
 			return nil, fmt.Errorf(
-				"a Commodore floppy is a .d64 and not a .dsk: --format %s",
-				formatD64)
+				"a %s floppy is a .d64 and not a .dsk: --format %s",
+				b.Machine, formatD64)
 		default:
 			return nil, notPackaged(b.Machine)
 		}
@@ -871,7 +887,8 @@ func notPackaged(machine arch.Machine) error {
 
 	return fmt.Errorf(
 		"only the Spectrum, the CPC, the PCW, the PC, the Next, the Atari ST, "+
-			"the Amiga, the MSX, the MSX2 and the Commodore 64 are packaged so far, "+
+			"the Amiga, the MSX, the MSX2, the Commodore 64 and the Plus/4 are "+
+			"packaged so far, "+
 			"not the %s", machine)
 }
 

@@ -30,8 +30,10 @@ func TestAContainerIsRefusedForTheWrongMachine(t *testing.T) {
 		// right flag rather than told the machine is not done.
 		{"a disk for a C64", formatDSK, arch.C64, "a .d64 and not a .dsk"},
 		{"a d64 for a Spectrum", formatD64, arch.ZX, "a .d64 is a Commodore floppy"},
-		{"a d64 for a Plus/4", formatD64, arch.CP4, "a .d64 is a Commodore floppy"},
-		{"a disk for a Plus/4", formatDSK, arch.CP4, "are packaged so far, not the CP4"},
+		// The Plus/4 reads a 1541 too and is packaged now, so both of its
+		// answers are the Commodore's: a .d64 is written and a .dsk is a
+		// misremembered flag rather than a machine that is not done.
+		{"a disk for a Plus/4", formatDSK, arch.CP4, "a CP4 floppy is a .d64 and not a .dsk"},
 		// The Atari is packaged and its floppy is not written, which is neither
 		// of the other two answers: "not packaged" would be wrong about the
 		// machine and "not a container" wrong about the format.

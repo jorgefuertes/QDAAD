@@ -17,7 +17,7 @@ shipped on in 1989, and write a tape you can play**.
 The round trip is not a claim, it is a target in the Makefile.
 `examples/AO/` holds La Aventura Original decompiled, converted from version 1
 to version 3, and corrected by hand where the conversion cannot yet manage;
-`make example-ao` builds it into every medium the port has — eighteen trees, each
+`make example-ao` builds it into every medium the port has — nineteen trees, each
 with a Makefile of its own. Part one of
 the +3 disk has been played from start to finish in ZEsarUX, and part two as
 far as anybody has got. See [its README](examples/AO/README.md).
@@ -34,15 +34,15 @@ Natalia Pujol — see [Thanks](#thanks).
 | `recompile-all` | hands every decompilation to the reference compiler | **66 accepted** |
 | `compile-all` | converts every edition to version 3 and compiles it back | **66 compiled, 0 failed** |
 | `compare-drf` | reads every source with both front ends and compares what each understood | **70 agree, 0 differ** |
-| `compare-drb` | links every source with both back ends and compares the databases and the .XMB | **335 agree, 0 differ** |
+| `compare-drb` | links every source with both back ends and compares the databases and the .XMB | **403 agree, 0 differ** |
 | `compare-daadmaker` | packs every source into each of the four Spectrum tapes with both packagers | **252 agree, 0 differ** |
 | `compare-scrmaker` | converts the same pictures with the reference converter, for three targets | **14 agree, 0 differ** |
 | `compare-imgwizard` | converts the same screens and the same character set with msx2daad's own tools | **6 agree, 0 differ** |
 | `compare-zx0` | compresses every screen with Einar Saukas' own ZX0 coder and reads it back | **1450 blocks, 0 differ** |
 
-`compare-drb` covers five targets per source so that the byte order, the
-padding, the MSX2's own header byte and the Commodore's base address are all
-exercised, and
+`compare-drb` covers six targets per source so that the byte order, the
+padding, the MSX2's own header byte and the two Commodore base addresses are
+all exercised, and
 `compare-daadmaker` four tapes — the 48K, the 128K, esxDOS and the ZX-Uno,
 which are four interpreters behind the same loader. What the first skips is
 what the reference will not link at all; what the second skips is sources in
@@ -837,6 +837,39 @@ pair**: these sources ask for the padlock at the cave door and the frame the
 credits are printed inside, and no sixteen-bit set has either. Every drawing in it is the
 Amstrad's, the death screen included — that edition numbers it after the
 location it belongs to, so the loop puts it up without being asked.
+
+A **Plus/4 disk** is that disk again from a machine that is the Commodore's
+twin, and the twinning is not a figure of speech: `dcp4isf3.prg` is
+`dc64isf3.prg` assembled at another address. The routine that builds a
+picture's filename is the same instructions in the same order on both and
+differs in one operand — `lda #$05` there and `lda #$04` here, because the name
+is `00064` on one machine and `0004` on the other. So the release follows: the
+kit's own `CP4_<LANG>.D64`, a boot loader already on it, and `APART1`,
+`BPART1`, `EDIPLUS4` or `SDIPLUS4` and the drawings written into the free
+blocks. The database carries the same two-byte Commodore header, from this
+machine's `0x7080` rather than the other's `0x3880`.
+
+The drawings are the Commodore's own files and not a second conversion — same
+320 by 200, same two inks to a cell — and what differs is how the colour is
+said. A TED keeps the **hue** of a cell in one thousand bytes and its
+**luminance** in another, so a picture here has three run-coded blocks where
+the Commodore's has two. Three things about them are not deducible from
+anything and were settled by building a disk and watching it in `xplus4`: the
+magic is `04` and not `64`; the hues travel first, to `0x0C00`, and the
+luminances second, to `0x0800`, because the other order draws the picture whole
+and purple; and **the two blocks pack their nibbles the opposite way round**,
+ink high in the colour block and ink low in the luminance one. Packed alike,
+the hues come out right and every foreground sits at luminance zero, which over
+art whose paper is black is the picture drawn correctly in the dark.
+
+Which TED pair each Commodore colour becomes is arithmetic and not taste: the
+nearest of the 128 by distance in RGB, over VICE's own Colodore palettes for
+both machines. Rendering one drawing under each comes out indistinguishable.
+
+There is no cover, and that is the chip rather than a gap: a C64 keeps its
+bitmap at `0xE000` where nothing the adventure loads reaches it, so a picture
+put up first survives the loading; a TED keeps its at `0x2000`, which is the
+first thing a drawing writes over.
 
 An **Atari ST release** is loose files again, and the same reasoning gets there
 from the other direction: a 68000 machine with a FAT12 floppy and TOS on top of

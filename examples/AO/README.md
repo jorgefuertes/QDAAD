@@ -38,6 +38,10 @@ Amstrad/PCW/              README.md, part1/, part2/   two disks, with the PC
 Commodore/C64/            README.md, part1/, part2/   two 1541 disks with a
                                                       cover, the Amstrad's own
                                                       drawings in two inks a cell
+Commodore/Plus4/          README.md, part1/, part2/   two 1541 disks, the
+                                                      Commodore's own drawings
+                                                      in the TED's hues and
+                                                      luminances
 Commodore/Amiga/          README.md, part1/, part2/   two directories and two
                                                       880K floppies that boot by
                                                       themselves, with its own

@@ -69,7 +69,15 @@ readonly WHEN="${WHEN:-2026-01-01}"
 # and changes nothing inside it (drb.php:1493-1509), and on this side those two
 # bytes are the packager's — see pack.c64Header. So what is compared is the
 # database, which is what this harness is for.
-readonly TARGETS=("ZX 48K" "PC VGA" "ST -" "MSX2 8_6" "C64 -")
+# And the Plus/4, which is the Commodore's twin and is here for the one thing
+# that is not: it is the only machine in the table whose base address is above
+# a Spectrum's, 0x7080 against 0x3880, and its whole-note is 80 milliseconds
+# where the Commodore's is 120 (drb.php:1287 and :1529). So a PAUSE rescaled
+# with the wrong machine's number and a pointer measured from the wrong base
+# both come out here and nowhere else.
+#
+# It takes no -ch either, for the reason the Commodore does not.
+readonly TARGETS=("ZX 48K" "PC VGA" "ST -" "MSX2 8_6" "C64 -" "CP4 -")
 
 red() { printf '\033[31m%s\033[0m\n' "$*"; }
 green() { printf '\033[32m%s\033[0m\n' "$*"; }

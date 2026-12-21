@@ -159,7 +159,18 @@ var runtimes = map[Target]Runtime{
 			language.LanguageEnglish: "cp4/dcp4ief3.prg",
 			language.LanguageSpanish: "cp4/dcp4isf3.prg",
 		},
-		companions: []string{"cp4/apart1.prg"},
+		// C64bold.CHR is the Commodore's folder and the font DAAD READY
+		// passes to both machines as FONTB: forty columns of 320 pixels is
+		// eight to a character, where every other target takes six.
+		companions: []string{"cp4/apart1.prg", "c64/C64bold.CHR"},
+		// The disk, which this machine is given rather than makes, for the
+		// reason the Commodore's is: the image already carries the boot loader
+		// the player types LOAD"DAAD",8 for, and that loader hardcodes the
+		// names it pulls in. One file on it and everything else is written in.
+		templates: map[language.Language]string{
+			language.LanguageEnglish: "cp4/CP4_EN.D64",
+			language.LanguageSpanish: "cp4/CP4_ES.D64",
+		},
 	},
 	MSX1: {
 		interpreter: map[language.Language]string{
