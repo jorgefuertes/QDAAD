@@ -1,7 +1,7 @@
 // msx2pic turns the 16-bit editions' illustrations into an MSX2 tree's.
 //
-//	go run ./script/msx2pic examples/AO/Atari/ST/part1/gfx/scr examples/AO/MSX2/part1/gfx/scr
-//	go run ./script/msx2pic examples/AO/Atari/ST/part1/gfx/loading.pcx examples/AO/MSX2/part1/gfx/loading.scr
+//	go run ./script/msx2pic examples/AO/Atari/ST/part1/gfx/scr examples/AO/MSX/MSX2/part1/gfx/scr
+//	go run ./script/msx2pic examples/AO/Atari/ST/part1/gfx/loading.pcx examples/AO/MSX/MSX2/part1/gfx/loading.scr
 //
 // La Aventura Original was never released for an MSX2, so its tree has to take
 // its drawings from somewhere, and the Atari ST's are the ones to take: they

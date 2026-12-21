@@ -13,51 +13,51 @@ difference is, and why, is in
 [07-daad-v3.md](../../docs/DAAD_v2_v3_Research/07-daad-v3.md) §11, in Spanish.
 
 ```text
-ZXSpectrum/48/           README.md, part1/, part2/   two tapes
-ZXSpectrum/+3/           README.md, part1/, part2/   two disks, and the two
-                                                     128K tapes, which carry
-                                                     the same drawings
-ZXSpectrum/+3_Extended/  README.md, part1/, part2/   the same two disks, with
-                                                     the 16-bit editions' texts
-ZXSpectrum/ZXUno/        README.md, part1/, part2/   two folders for a card,
-                                                     with the 16-bit editions'
-                                                     texts and every drawing of
-                                                     the Spectrum release
-ZXSpectrum/Next/         README.md, part1/, part2/   two folders for a card,
-                                                     with the Amiga edition's
-                                                     drawings in 256 colours
-Amstrad/CPC/             README.md, part1/, part2/   two disks and two tapes,
-                                                     with the Amstrad's own
-                                                     drawings and font
-Amstrad/PCW/             README.md, part1/, part2/   two disks, with the PC
-                                                     edition's drawings as
-                                                     monochrome bitmaps
-Commodore/64/            README.md, part1/, part2/   two 1541 disks with a
-                                                     cover, the Amstrad's own
-                                                     drawings in two inks a cell
-MSX1/                    README.md, part1/, part2/   two 720K disks and two
-                                                     that boot, with the
-                                                     16-bit editions' texts and
-                                                     the Spectrum's drawings in
-                                                     a colour a scanline
-MSX2/                    README.md, part1/, part2/   two 720K disks, with the
-                                                     Atari edition's drawings
-                                                     in 256 colours
-PC/                      README.md, part1/, part2/   two directories, with the
-                                                     PC edition's own drawings
-Atari/ST/                README.md, part1/, part2/   two directories and two
-                                                     720K floppies, with the
-                                                     Atari edition's own
-                                                     drawings
-Amiga/                   README.md, part1/, part2/   two directories and two
-                                                     880K floppies that boot by
-                                                     themselves, with the same
-                                                     drawings and its own cover
-Desktop/                 README.md, part1/, part2/   six releases — Windows,
-                                                     macOS and Linux, two parts
-                                                     each — played by ADP, with
-                                                     the PC tree's text and the
-                                                     68000 editions' drawings
+Sinclair/ZXSpectrum48K/   README.md, part1/, part2/   two tapes, with the texts
+                                                      of 1989 and the four
+                                                      drawings a tape holds
+Sinclair/ZXSpectrum128K/  README.md, part1/, part2/   two tapes, every drawing
+                                                      in the banks above 0xC000
+Sinclair/+3/              README.md, part1/, part2/   two disks, with the
+                                                      16-bit editions' texts
+Sinclair/esxDOS/          README.md, part1/, part2/   two card folders, a 48K
+                                                      tape and the drawings
+                                                      beside it
+Sinclair/ZXUno/           README.md, part1/, part2/   two card folders, in
+                                                      Timex hicolour
+Sinclair/Next/            README.md, part1/, part2/   two card folders, with
+                                                      the Amiga edition's
+                                                      drawings in 256 colours
+Amstrad/CPC6128/          README.md, part1/, part2/   two disks and two tapes,
+                                                      with the Amstrad's own
+                                                      drawings and font
+Amstrad/CPC464/           README.md, part1/, part2/   a 64K tape, nine drawings
+Amstrad/PCW/              README.md, part1/, part2/   two disks, with the PC
+                                                      edition's drawings as
+                                                      monochrome bitmaps
+Commodore/C64/            README.md, part1/, part2/   two 1541 disks with a
+                                                      cover, the Amstrad's own
+                                                      drawings in two inks a cell
+Commodore/Amiga/          README.md, part1/, part2/   two directories and two
+                                                      880K floppies that boot by
+                                                      themselves, with its own
+                                                      cover
+Atari/ST/                 README.md, part1/, part2/   two directories and two
+                                                      720K floppies, with the
+                                                      Atari edition's own
+                                                      drawings
+MSX/MSX1/                 README.md, part1/, part2/   two 720K disks and two
+                                                      that boot, the Spectrum's
+                                                      drawings in a colour a
+                                                      scanline
+MSX/MSX2/                 README.md, part1/, part2/   two 720K disks, with the
+                                                      Atari edition's drawings
+                                                      in 256 colours
+PC/MSDOS/                 README.md, part1/, part2/   two directories, with the
+                                                      PC edition's own drawings
+Desktop/Windows/          README.md, part1/, part2/   played by ADP, with the
+Desktop/MacOS/                                        PC tree's text and the
+Desktop/Linux/                                        68000 editions' drawings
 ```
 
 The PC tree is the one whose pictures are not borrowed from another machine:
@@ -66,18 +66,25 @@ colours of CGA mode 4. Everything else about it is the +3 Extended tree
 measured for 53 columns, which is what a proportional six-pixel font makes of
 320 pixels.
 
-The 128K tapes have no tree of their own, and that is deliberate: the `.sce`
-files of `48/` and `+3/` are byte for byte the same and what differs is
-`gfx/scr`, four drawings against twenty-eight. So the `+3/` tree's `make dist`
-builds it too — `tape128`, into the same `dist/` — from the same sources — the same twenty-eight drawings the disk carries, on a
-tape, in the banks above `0xC000`, where the 48K tape fits four.
+**One machine, one tree, and the parent is the make.** The 128K tape and the
+esxDOS card used to be targets inside the `+3` tree, on the grounds that the
+sources would be a copy; they have trees of their own now, which is the rule
+the ZX-Uno was given and there is no reason for it to have exceptions. What it
+costs is about three megabytes of duplicated art, and what it buys is that
+every release is built, measured and checked by the same lists as every other.
 
-The Atari ST tree is nearly as thin, and for the same reason: an ST declares 53
-columns by 25 rows, which is the PC's own screen, so its `.sce` are included
-from `PC/` rather than copied. What it holds is the drawings — and those are the
-other thing it has in common with the PC tree, because they are the Atari
-edition's own. `script/scrpcx` reads the decompiler's output for the 1989 Atari
-archive and puts every drawing back where its index says it was.
+The Spectrum's own sources split in two. `ZXSpectrum48K` keeps **the texts of
+1989** — that tape is what the edition actually was, four drawings and all —
+and the other five Sinclair trees take **the 16-bit editions' long texts**,
+because each of them has somewhere to put the drawings that a 48K tape has not.
+There used to be a second `+3` tree holding the short texts as well; it
+differed from the long one in two tables and nothing else, so it has gone.
+
+The Atari ST tree is the PC's measurement: an ST declares 53 columns by 25
+rows, which is the PC's own screen. The drawings are the other thing it has in
+common with the PC tree, because they are the Atari edition's own.
+`script/scrpcx` reads the decompiler's output for the 1989 Atari archive and
+puts every drawing back where its index says it was.
 
 It is also the one machine here with **two** archives of illustrations, which
 are not interchangeable. `qpack` writes DAT5, the one ADP reads, because ADP is
@@ -98,11 +105,14 @@ for four bits a component instead of three, one colour in common out of sixteen.
 The release is an `.adf` that boots by itself, because an AmigaDOS disk runs a
 script and the release carries it.
 
-The Desktop tree is a PC build — all three of DAAD READY's desktop BATs compile
-`pc vga256`, the same as its PC one — so its text and tables are the PC's. The
-drawings are not: the PC edition was drawn in the four colours of CGA mode 4,
-the 68000 editions in sixteen, and this is the one release of the three with
-256 to spend, so it takes the Atari's and the Amiga's cover.
+The three Desktop trees are PC builds — all three of DAAD READY's desktop BATs
+compile `pc vga256`, the same as its PC one — so their text and tables are the
+PC's. The drawings are not: the PC edition was drawn in the four colours of CGA
+mode 4, the 68000 editions in sixteen, and these are the releases with 256 to
+spend, so they take the Atari's and the Amiga's cover. They are three trees and
+not one because the parent here is the family and the child is the system, the
+same as everywhere else; what differs between them is one line of each Makefile,
+the format qpack is asked for.
 
 **Every tree holds all of it.** Three of them used to `#include` the PC's
 tables and point at another tree's `gfx/scr`, which saved a copy and cost three

@@ -1,7 +1,7 @@
 // c64pic turns the Amstrad edition's illustrations into a Commodore tree's.
 //
-//	go run ./script/c64pic examples/AO/Amstrad/CPC/part1/gfx/scr examples/AO/Commodore/64/part1/gfx/scr
-//	go run ./script/c64pic examples/AO/Amstrad/CPC/part1/gfx/loading.scr examples/AO/Commodore/64/part1/gfx/loading.scr
+//	go run ./script/c64pic examples/AO/Amstrad/CPC6128/part1/gfx/scr examples/AO/Commodore/C64/part1/gfx/scr
+//	go run ./script/c64pic examples/AO/Amstrad/CPC6128/part1/gfx/loading.scr examples/AO/Commodore/C64/part1/gfx/loading.scr
 //
 // La Aventura Original was never released for a Commodore 64, so its tree has
 // to take its drawings from somewhere, and the Amstrad's are the ones to take.

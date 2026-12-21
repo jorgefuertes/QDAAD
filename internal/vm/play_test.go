@@ -497,7 +497,7 @@ func aoSource(t *testing.T) string {
 func examplePart(t *testing.T, part string) string {
 	t.Helper()
 
-	return filepath.Join("..", "..", "examples", "AO", "ZXSpectrum", "+3", part, "game.sce")
+	return filepath.Join("..", "..", "examples", "AO", "Sinclair", "ZXSpectrum48K", part, "game.sce")
 }
 
 // utf8Copy writes a source the kit ships in ISO-8859-1 somewhere readable.

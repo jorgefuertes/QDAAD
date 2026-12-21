@@ -1,6 +1,6 @@
 // pcpcx turns the PC edition's illustrations into a PC tree's.
 //
-//	go run ./script/pcpcx PART1.CGA examples/AO/PC/part1/gfx/scr
+//	go run ./script/pcpcx PART1.CGA examples/AO/PC/MSDOS/part1/gfx/scr
 //
 // This is the one conversion in here that is not a port. La Aventura Original
 // had a PC release and these are its own drawings, out of its own archive; what

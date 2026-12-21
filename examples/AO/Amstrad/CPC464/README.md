@@ -1,6 +1,6 @@
 # La Aventura Original — Amstrad 464
 
-The [6128 tree](../CPC) cut to a machine with a cassette and 64K: the same
+The [6128 tree](../CPC6128) cut to a machine with a cassette and 64K: the same
 text, the same font, the same drawings, fourteen of them instead of sixty-three.
 
 ```sh

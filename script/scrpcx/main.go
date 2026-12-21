@@ -1,7 +1,7 @@
 // scrpcx turns a decompiled edition's illustrations into a sixteen-bit tree's.
 //
 //	go run ./script/scrpcx work/decomp/ao/atarist/part1/gfx examples/AO/Atari/ST/part1/gfx/scr
-//	go run ./script/scrpcx work/decomp/ao/amiga/part1/gfx   examples/AO/Amiga/part1/gfx/scr
+//	go run ./script/scrpcx work/decomp/ao/amiga/part1/gfx   examples/AO/Commodore/Amiga/part1/gfx/scr
 //
 // A third argument writes the edition's cover there as well, out of the
 // decompiler's scr.png. It is worth doing per machine rather than once: the two

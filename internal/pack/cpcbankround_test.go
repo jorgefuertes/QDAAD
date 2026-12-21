@@ -27,7 +27,7 @@ import (
 //
 // It is also what says a frame 176 rows tall arrives with its bottom edge on.
 func TestEveryPictureComesBackOutOfTheBank(t *testing.T) {
-	const from = "../../examples/AO/Amstrad/CPC/part1/gfx/scr"
+	const from = "../../examples/AO/Amstrad/CPC6128/part1/gfx/scr"
 
 	names, err := filepath.Glob(filepath.Join(from, "*.scr"))
 	require.NoError(t, err)

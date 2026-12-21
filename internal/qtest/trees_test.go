@@ -31,30 +31,33 @@ var exampleTrees = []struct {
 	machine   arch.Machine
 	subtarget string
 }{
-	{"ZXSpectrum/48", arch.ZX, "48k"},
-	{"ZXSpectrum/+3", arch.ZX, "plus3"},
-	{"ZXSpectrum/+3_Extended", arch.ZX, "plus3"},
+	{"Sinclair/ZXSpectrum48K", arch.ZX, "48k"},
+	{"Sinclair/ZXSpectrum128K", arch.ZX, "128k"},
+	{"Sinclair/+3", arch.ZX, "plus3"},
+	{"Sinclair/esxDOS", arch.ZX, "esxdos"},
 	// The ZX-Uno is 42 columns like every other Spectrum here, which is why its
 	// tree could take the extended sources unmeasured: the width they were
 	// written for is the width it has.
-	{"ZXSpectrum/ZXUno", arch.ZX, "uno"},
-	{"ZXSpectrum/Next", arch.NEXT, ""},
-	{"Amstrad/CPC", arch.CPC, ""},
+	{"Sinclair/ZXUno", arch.ZX, "uno"},
+	{"Sinclair/Next", arch.NEXT, ""},
+	{"Amstrad/CPC6128", arch.CPC, ""},
 	{"Amstrad/CPC464", arch.CPC, ""},
 	{"Amstrad/PCW", arch.PCW, ""},
-	{"PC", arch.PC, "vga256"},
+	{"Commodore/C64", arch.C64, ""},
+	{"Commodore/Amiga", arch.AMIGA, ""},
 	{"Atari/ST", arch.ST, ""},
-	{"Amiga", arch.AMIGA, ""},
-	// Not a machine, and the one row here whose machine is somebody else's: a
-	// desktop release is built from a PC vga256 build and played by ADP, which
-	// is why its Makefile compiles for the PC and why its text is laid out for
-	// the PC's 53 columns.
-	{"Desktop", arch.PC, "vga256"},
-	{"Commodore/64", arch.C64, ""},
 	// The MSX of 1985, which is 42 columns by 24 — the Spectrum's own screen,
 	// which is why its tree could take the extended sources unmeasured.
-	{"MSX1", arch.MSX, ""},
-	{"MSX2", arch.MSX2, "8_6"},
+	{"MSX/MSX1", arch.MSX, ""},
+	{"MSX/MSX2", arch.MSX2, "8_6"},
+	{"PC/MSDOS", arch.PC, "vga256"},
+	// Not machines, and the three rows here whose machine is somebody else's: a
+	// desktop release is built from a PC vga256 build and played by ADP, which
+	// is why their Makefiles compile for the PC and why their text is laid out
+	// for the PC's 53 columns.
+	{"Desktop/Windows", arch.PC, "vga256"},
+	{"Desktop/MacOS", arch.PC, "vga256"},
+	{"Desktop/Linux", arch.PC, "vga256"},
 }
 
 // trees is the same list by name, for the tests that need no machine.

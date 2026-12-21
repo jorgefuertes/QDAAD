@@ -251,21 +251,24 @@ decomp-ao:
 # A tree is named rather than found with a wildcard, so that a new one is added
 # on purpose and a renamed one fails here instead of being quietly skipped.
 AO_TREES := \
-	examples/AO/ZXSpectrum/48 \
-	examples/AO/ZXSpectrum/+3 \
-	examples/AO/ZXSpectrum/+3_Extended \
-	examples/AO/ZXSpectrum/ZXUno \
-	examples/AO/ZXSpectrum/Next \
-	examples/AO/Amstrad/CPC \
+	examples/AO/Sinclair/ZXSpectrum48K \
+	examples/AO/Sinclair/ZXSpectrum128K \
+	examples/AO/Sinclair/+3 \
+	examples/AO/Sinclair/esxDOS \
+	examples/AO/Sinclair/ZXUno \
+	examples/AO/Sinclair/Next \
+	examples/AO/Amstrad/CPC6128 \
 	examples/AO/Amstrad/CPC464 \
 	examples/AO/Amstrad/PCW \
-	examples/AO/Commodore/64 \
-	examples/AO/MSX1 \
-	examples/AO/MSX2 \
-	examples/AO/PC \
+	examples/AO/Commodore/C64 \
+	examples/AO/Commodore/Amiga \
 	examples/AO/Atari/ST \
-	examples/AO/Amiga \
-	examples/AO/Desktop
+	examples/AO/MSX/MSX1 \
+	examples/AO/MSX/MSX2 \
+	examples/AO/PC/MSDOS \
+	examples/AO/Desktop/Windows \
+	examples/AO/Desktop/MacOS \
+	examples/AO/Desktop/Linux
 
 example-ao:
 	@for tree in $(AO_TREES); do \
@@ -280,17 +283,23 @@ example-ao:
 #
 # The suite plays these too — internal/qtest, TestTheExampleScriptsPlay — so
 # this target is for watching it happen, and for running one script on its own.
-AO_EX := examples/AO/ZXSpectrum
+# The two texts, from the two trees that carry them. The short ones of 1989 are
+# the 48K's, which is the tree whose tape and four drawings are what the edition
+# actually was; the long ones of the 16-bit editions are the +3's, which is the
+# disk with room for them. There used to be a second +3 tree holding the short
+# texts and it has gone: it differed from this one in two tables and nothing
+# else, and the 48K already answers for them.
+AO_EX := examples/AO/Sinclair
 qtest:
 	@mkdir -p tmp
 	@for part in 1 2; do \
-		go run cmd/qdaad/qdaad.go compile -i "$(AO_EX)/+3/part$$part/game.sce" \
+		go run cmd/qdaad/qdaad.go compile -i "$(AO_EX)/ZXSpectrum48K/part$$part/game.sce" \
 			-o tmp/qtest-part$$part -f ddb -m pc -s vga -v 3 --part $$part; \
 		go run ./cmd/qrun -i tmp/qtest-part$$part.ddb \
 			-T examples/AO/test/part$$part.qtest \
 			-T examples/AO/test/part$$part-death.qtest \
 			-T examples/AO/test/part$$part-qdaad.qtest; \
-		go run cmd/qdaad/qdaad.go compile -i "$(AO_EX)/+3_Extended/part$$part/game.sce" \
+		go run cmd/qdaad/qdaad.go compile -i "$(AO_EX)/+3/part$$part/game.sce" \
 			-o tmp/qtest-x-part$$part -f ddb -m pc -s vga -v 3 --part $$part; \
 		go run ./cmd/qrun -i tmp/qtest-x-part$$part.ddb \
 			-T examples/AO/test/part$$part-extended.qtest \

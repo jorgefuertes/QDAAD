@@ -351,9 +351,9 @@ func TestTheExampleLoopsKeepWhatTheDecompilerCannotWriteYet(t *testing.T) {
 	}
 
 	loops, err := filepath.Glob(filepath.Join("..", "..", "..",
-		"examples", "AO", "ZXSpectrum", "*", "part*", v3LoopFile))
+		"examples", "AO", "Sinclair", "*", "part*", v3LoopFile))
 	require.NoError(t, err)
-	require.Len(t, loops, 10, "five trees, two parts")
+	require.Len(t, loops, 12, "the six Sinclair trees, two parts")
 
 	for _, path := range loops {
 		t.Run(filepath.Base(filepath.Dir(path)), func(t *testing.T) {
@@ -412,9 +412,9 @@ func TestTheExampleLoadingScreenIsNotTheCopierInFrontOfIt(t *testing.T) {
 	copier := []byte{0x21, 0x3C, 0x75, 0x11, 0x00, 0x40, 0x01, 0x00, 0x1B, 0xED, 0xB0, 0xC9}
 
 	screens, err := filepath.Glob(filepath.Join("..", "..", "..",
-		"examples", "AO", "ZXSpectrum", "*", "part*", "gfx", "loading.scr"))
+		"examples", "AO", "Sinclair", "*", "part*", "gfx", "loading.scr"))
 	require.NoError(t, err)
-	require.Len(t, screens, 8, "four trees, two parts")
+	require.Len(t, screens, 10, "five trees with a loading screen, two parts")
 
 	for _, path := range screens {
 		t.Run(filepath.Base(filepath.Dir(filepath.Dir(path))), func(t *testing.T) {
@@ -605,7 +605,7 @@ func TestThePlus3TreesCarryWhatTheAdventureCanAskFor(t *testing.T) {
 	for _, part := range []string{"part1", "part2"} {
 		t.Run(part, func(t *testing.T) {
 			root := filepath.Join("..", "..", "..",
-				"examples", "AO", "ZXSpectrum", "+3", part)
+				"examples", "AO", "Sinclair", "+3", part)
 
 			have := drawingsOf(t, root)
 			asked, explicit := drawingsAsked(t, root)

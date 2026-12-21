@@ -1,6 +1,6 @@
 // amigapcx turns the Amiga edition's illustrations into a Spectrum Next tree's.
 //
-//	go run ./script/amigapcx work/decomp/ao/amiga/part1/gfx examples/AO/ZXSpectrum/Next/part1/gfx/scr
+//	go run ./script/amigapcx work/decomp/ao/amiga/part1/gfx examples/AO/Sinclair/Next/part1/gfx/scr
 //
 // The Amiga is the edition worth taking for a Next. It draws sixteen colours
 // with a palette of its own per picture where the PC's CGA has four for the

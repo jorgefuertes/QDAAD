@@ -90,7 +90,7 @@ const (
 // rather than a ninth.
 //
 // Settled by looking at it, which is the only way it could be: see
-// examples/AO/MSX1/README.md.
+// examples/AO/MSX/MSX1/README.md.
 func msx1Colour(attribute byte) byte {
 	plain := [8]byte{
 		1,  // black

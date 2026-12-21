@@ -170,7 +170,7 @@ func written(t *testing.T, body string) string {
 func compiled(t *testing.T) string {
 	t.Helper()
 
-	source := filepath.Join("..", "..", "examples", "AO", "ZXSpectrum", "+3", "part1", "game.sce")
+	source := filepath.Join("..", "..", "examples", "AO", "Sinclair", "ZXSpectrum48K", "part1", "game.sce")
 
 	opts := legacy.Options{
 		Machine: arch.PC, Subtarget: "VGA",

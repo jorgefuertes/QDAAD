@@ -32,7 +32,7 @@ import (
 // The screens every Spectrum tree in examples/ carries, which is what a build
 // of La Aventura Original actually puts on a tape or a disk.
 const (
-	screenRoot = "../../examples/AO/ZXSpectrum/"
+	screenRoot = "../../examples/AO/Sinclair/"
 	screenGlob = screenRoot + "*/part*/gfx/scr/*.scr"
 )
 

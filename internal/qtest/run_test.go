@@ -450,19 +450,23 @@ END
 // which is the only text in them that nobody's edition of 1989 holds.
 func TestTheExampleScriptsPlay(t *testing.T) {
 	for _, c := range []struct{ tree, part, script string }{
-		{"+3", "part1", "part1.qtest"},
-		{"+3", "part2", "part2.qtest"},
-		{"+3", "part1", "part1-death.qtest"},
-		{"+3", "part2", "part2-death.qtest"},
-		{"+3", "part1", "part1-qdaad.qtest"},
-		{"+3", "part2", "part2-qdaad.qtest"},
-		{"+3_Extended", "part1", "part1-extended.qtest"},
-		{"+3_Extended", "part2", "part2-extended.qtest"},
-		{"+3_Extended", "part1", "part1-death-extended.qtest"},
-		{"+3_Extended", "part2", "part2-death-extended.qtest"},
+		// The short texts of 1989 are the 48K's; the long ones of the 16-bit
+		// editions are the +3's. There used to be a second +3 tree holding the
+		// short ones and it has gone — it differed in two tables and nothing
+		// else.
+		{"ZXSpectrum48K", "part1", "part1.qtest"},
+		{"ZXSpectrum48K", "part2", "part2.qtest"},
+		{"ZXSpectrum48K", "part1", "part1-death.qtest"},
+		{"ZXSpectrum48K", "part2", "part2-death.qtest"},
+		{"ZXSpectrum48K", "part1", "part1-qdaad.qtest"},
+		{"ZXSpectrum48K", "part2", "part2-qdaad.qtest"},
+		{"+3", "part1", "part1-extended.qtest"},
+		{"+3", "part2", "part2-extended.qtest"},
+		{"+3", "part1", "part1-death-extended.qtest"},
+		{"+3", "part2", "part2-death-extended.qtest"},
 	} {
 		t.Run(c.tree+"/"+c.script, func(t *testing.T) {
-			db := database(t, filepath.Join("..", "..", "examples", "AO", "ZXSpectrum", c.tree,
+			db := database(t, filepath.Join("..", "..", "examples", "AO", "Sinclair", c.tree,
 				c.part, "game.sce"))
 
 			script, err := Parse(filepath.Join("..", "..", "examples", "AO", "test", c.script))
@@ -755,7 +759,7 @@ func transcriptOf(t *testing.T, db *ddbfile.Reader, text string, seed int64) str
 func hurried(t *testing.T) *ddbfile.Reader {
 	t.Helper()
 
-	from := filepath.Join("..", "..", "examples", "AO", "ZXSpectrum", "+3", "part1")
+	from := filepath.Join("..", "..", "examples", "AO", "Sinclair", "ZXSpectrum48K", "part1")
 	dir := t.TempDir()
 
 	sources, err := filepath.Glob(filepath.Join(from, "*.sce"))
@@ -789,7 +793,7 @@ func hurried(t *testing.T) *ddbfile.Reader {
 func ao(t *testing.T) *ddbfile.Reader {
 	t.Helper()
 
-	return database(t, filepath.Join("..", "..", "examples", "AO", "ZXSpectrum", "+3", "part1", "game.sce"))
+	return database(t, filepath.Join("..", "..", "examples", "AO", "Sinclair", "ZXSpectrum48K", "part1", "game.sce"))
 }
 
 // template is the blank adventure DRC ships, which is the one to hand with no

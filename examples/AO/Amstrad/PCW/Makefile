@@ -26,7 +26,7 @@ QRUN  ?= go run $(ROOT)/cmd/qrun
 ZESARUX ?= $(abspath $(ROOT))/work/tools/zesarux.app/Contents/MacOS/zesarux
 DIST    := $(abspath dist)
 
-# This tree is its own, taken from +3_Extended and measured for the machine: a
+# This tree is its own, taken from the +3 tree and measured for the machine: a
 # PCW is 90 columns by 32 rows where the Spectrum is 42 by 24, so every window
 # number had to be moved, the way the CPC's were for its 40.
 SOURCES := .

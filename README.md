@@ -17,7 +17,7 @@ shipped on in 1989, and write a tape you can play**.
 The round trip is not a claim, it is a target in the Makefile.
 `examples/AO/` holds La Aventura Original decompiled, converted from version 1
 to version 3, and corrected by hand where the conversion cannot yet manage;
-`make example-ao` builds it into every medium the port has — twelve trees, each
+`make example-ao` builds it into every medium the port has — eighteen trees, each
 with a Makefile of its own. Part one of
 the +3 disk has been played from start to finish in ZEsarUX, and part two as
 far as anybody has got. See [its README](examples/AO/README.md).
@@ -390,7 +390,7 @@ render it — which is why the text keeps its colours too. The mode's headroom i
 real and waiting for art drawn to use it.
 
 What the machine buys an adventure is the card, and
-`examples/AO/ZXSpectrum/ZXUno` is what that is worth. Its sources are the
+`examples/AO/Sinclair/ZXUno` is what that is worth. Its sources are the
 **16-bit editions' texts**, the long ones, and it carries **every drawing of
 the Spectrum release** — 28 and 41 — where the 48K tape of the same long texts
 would have had room for none. Nothing of the drawings travels in memory, so the
@@ -761,7 +761,7 @@ for screen 5, which is that same silent return to the command line. `qpack`
 refuses it and names the subtarget to compile with. DAAD READY gives the same
 single answer and hardcodes it.
 
-[`examples/AO/MSX2`](examples/AO/MSX2/README.md) is the tree: the extended
+[`examples/AO/MSX/MSX2`](examples/AO/MSX/MSX2/README.md) is the tree: the extended
 sources laid out for forty-two columns, with the Atari ST edition's drawings
 converted by `script/msx2pic` — 320 by 200 in sixteen colours into a screen
 that holds 256 — and the `MOUSE` commented where it was. There is no `CALL` in
@@ -827,7 +827,7 @@ there is not one `NNN64` anywhere in `work/` — so it was settled by building a
 picture by hand and looking at it under VICE: a diagonal of solid cells, white
 on blue, which is what came out.
 
-[`examples/AO/Commodore/64`](examples/AO/Commodore/64/README.md) is the tree:
+[`examples/AO/Commodore/C64`](examples/AO/Commodore/C64/README.md) is the tree:
 the Amstrad's sources at forty columns with the Amstrad's own drawings through
 `script/c64pic` — mode 1's four inks anywhere on the screen reduced to this
 machine's two in every cell of eight by eight, which costs the third ink in 16%
@@ -1057,13 +1057,15 @@ would be black on black. So `qpack` does the shift itself, with the same
 arithmetic the PC's `.MSD` files get, and `compare-dmg` hands `dmg` the shifted
 picture so that both sides describe the same drawing.
 
-The drawings are not the PC's, and that is the one choice the example tree
-makes: the PC edition of 1989 was drawn in the four colours of CGA mode 4 and
-the 68000 editions in sixteen, and this is the only release of the three with
-256 to spend. So `examples/AO/Desktop` takes its text from the PC tree, its
-drawings from the Atari's — which are the Amiga's — and its cover from the
-Amiga's, which makes it the one tree here that borrows from three and holds no
-assets at all. La Aventura Original plays on this Mac from what it builds.
+The drawings are not the PC's, and that is the one choice the example trees
+make: the PC edition of 1989 was drawn in the four colours of CGA mode 4 and
+the 68000 editions in sixteen, and these are the releases with 256 to spend. So
+`examples/AO/Desktop/Windows`, `/MacOS` and `/Linux` take their text from the
+PC tree, their drawings from the Atari's — which are the Amiga's — and their
+cover from the Amiga's. They are three trees and differ in one line each, the
+format `qpack` is asked for, because the parent here is the family and the
+child is the system. La Aventura Original plays on this Mac from what it
+builds.
 
 Three more things the desktop releases have that the machines do not.
 **`--tar`** writes the release as a `.tar.gz` beside itself, which is the one
