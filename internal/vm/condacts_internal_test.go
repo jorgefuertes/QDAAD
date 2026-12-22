@@ -339,3 +339,71 @@ func (neverAnswers) AnyKey()      {}
 func (neverAnswers) Input() (string, bool) { return "", true }
 
 func (neverAnswers) InputWithin(time.Duration) (string, bool, bool) { return "", true, true }
+
+// Referring to an object fills in all seven flags that describe it.
+//
+// note stopped at 57, so 58 and 59 — the two bytes of extended attributes
+// version 2 added — kept whatever the object looked at before them had left
+// there. On a version 1 database that is zero and right by accident; on a
+// version 2 one it is the last object's attributes under this one's name.
+//
+// The order is the reference's and is worth pinning rather than reasoning
+// about: flag 58 takes the SECOND byte of the pair and flag 59 the first.
+// referencedObject, daad_objects.c:56-57.
+func TestReferringToAnObjectFillsInItsAttributes(t *testing.T) {
+	m := &Machine{
+		watch:   NoWatcher{},
+		console: neverAnswers{},
+		objects: []object{
+			{location: LocCarried, weight: 3, container: true, attributes: 0xAB12},
+			{location: LocWorn, wearable: true},
+		},
+		texts: texts{system: systemMessages()},
+	}
+
+	m.note(0)
+
+	require.Equal(t, byte(0), m.flags[FlagCurObj])
+	require.Equal(t, byte(LocCarried), m.flags[FlagCurObjLoc])
+	require.Equal(t, byte(3), m.flags[FlagCurObjWei])
+	require.Equal(t, byte(128), m.flags[FlagCurObjCon])
+	require.Equal(t, byte(0), m.flags[FlagCurObjWR])
+	require.Equal(t, byte(0xAB), m.flags[FlagCurObjAtt], "the high byte goes to 58")
+	require.Equal(t, byte(0x12), m.flags[FlagCurObjAtt2], "and the low byte to 59")
+
+	// And an object with none of them clears the pair rather than leaving the
+	// last one's behind, which is the whole of what was wrong.
+	m.note(1)
+	require.Equal(t, byte(0), m.flags[FlagCurObjAtt])
+	require.Equal(t, byte(0), m.flags[FlagCurObjAtt2])
+
+	// A number that is nobody says so in every one of them, the way the C
+	// builds the block out of a null object rather than returning early.
+	m.note(99)
+	require.Equal(t, byte(NoWord), m.flags[FlagCurObj])
+	require.Equal(t, byte(0), m.flags[FlagCurObjAtt])
+	require.Equal(t, byte(0), m.flags[FlagCurObjAtt2])
+}
+
+// SWAP leaves the second object in flag 51.
+//
+// It did neither object: the condact moved them and called did, so an entry
+// that swapped two things and then said "it" was talking about whatever had
+// been touched before. do_SWAP ends with referencedObject(objno2),
+// daad_condacts.c:927 — the second, which is not the obvious one.
+func TestSwappingTwoObjectsLeavesTheSecondInFlag51(t *testing.T) {
+	m := &Machine{
+		watch:   NoWatcher{},
+		console: neverAnswers{},
+		objects: []object{{location: 10}, {location: 20}},
+		texts:   texts{system: systemMessages()},
+	}
+
+	m.setFlag(FlagCurObj, 99)
+	condacts[45](m, []byte{0, 1})
+
+	require.Equal(t, byte(20), m.objects[0].location, "they did not swap")
+	require.Equal(t, byte(10), m.objects[1].location)
+	require.Equal(t, byte(1), m.flags[FlagCurObj], "flag 51 should hold the second object")
+	require.Equal(t, byte(10), m.flags[FlagCurObjLoc], "and the rest should describe it")
+}

@@ -63,7 +63,8 @@ const (
 	FlagCurObjWei  = 55
 	FlagCurObjCon  = 56
 	FlagCurObjWR   = 57
-	FlagCurObjAtt  = 58
+	FlagCurObjAtt  = 58 // the second of the object's two extended attribute bytes
+	FlagCurObjAtt2 = 59 // and the first; the order is the reference's, not a slip
 	FlagKey1       = 60
 	FlagKey2       = 61
 	FlagScreenMode = 62
@@ -134,6 +135,16 @@ type Watcher interface {
 	Moved(object int, from, to byte)
 }
 
+// CondactNamer is a watcher that would rather print "MESSAGE" than "op38".
+//
+// It is optional and separate from Watcher because only a trace wants it, and
+// because the names cannot be handed over when a watcher is built: the flags
+// are read before the database is opened. New calls Names on any watcher that
+// has it, which is the one moment both are in hand. See Trace.Names.
+type CondactNamer interface {
+	Names(func(byte) string)
+}
+
 // NoWatcher ignores everything, which is what a run nobody is watching wants.
 type NoWatcher struct{}
 
@@ -151,6 +162,10 @@ type object struct {
 	wearable  bool
 	noun      byte
 	adjective byte
+	// attributes are the sixteen extra bits version 2 added, as the word they
+	// are stored in. A version 1 database has no table for them and they are
+	// all zero. See note, which hands them to flags 58 and 59.
+	attributes uint16
 }
 
 // frame is one process on the stack: which one, how far through it, and what a
@@ -195,6 +210,13 @@ type Machine struct {
 
 	flags [256]byte
 	stack []frame
+
+	// ram is what RAMSAVE put away, for RAMLOAD to put back. See ramSave.
+	ram struct {
+		taken     bool
+		flags     [256]byte
+		locations []byte
+	}
 
 	console Console
 	watch   Watcher
@@ -290,6 +312,12 @@ func New(r *ddbfile.Reader, console Console, watch Watcher) (*Machine, error) {
 
 	m := &Machine{db: r, console: console, watch: watch}
 
+	// The one moment a watcher and a database are both in hand. Before this,
+	// qrun has read its flags and not yet found its file.
+	if namer, wants := watch.(CondactNamer); wants {
+		namer.Names(m.condactName)
+	}
+
 	var err error
 
 	if m.processes, err = r.Processes(); err != nil {
@@ -326,7 +354,8 @@ func New(r *ddbfile.Reader, console Console, watch Watcher) (*Machine, error) {
 		m.objects[i] = object{
 			location: o.InitialLocation, weight: o.Weight,
 			container: o.Container, wearable: o.Wearable,
-			noun: o.Noun, adjective: o.Adjective,
+			attributes: packAttributes(o.Attributes),
+			noun:       o.Noun, adjective: o.Adjective,
 		}
 	}
 
@@ -337,6 +366,20 @@ func New(r *ddbfile.Reader, console Console, watch Watcher) (*Machine, error) {
 	m.spanish = r.Language() == spanish
 
 	return m, nil
+}
+
+// condactName is what a trace calls an opcode, which is the database's own
+// answer and not the catalogue's: a database of 1989 numbers its condacts
+// differently, and Reader.Condact knows which table this one is read through.
+//
+// An opcode nothing knows keeps its number, because a trace of a database this
+// cannot read is still the most useful thing on the screen at that moment.
+func (m *Machine) condactName(opcode byte) string {
+	if def, known := m.db.Condact(opcode); known && def.Name != "" {
+		return def.Name
+	}
+
+	return fmt.Sprintf("op%d", opcode)
 }
 
 // Run starts the adventure and returns when it ends.
@@ -532,7 +575,28 @@ func (m *Machine) move(object int, to byte) {
 	from := m.objects[object].location
 	m.objects[object].location = to
 
-	if from != to {
-		m.watch.Moved(object, from, to)
+	if from == to {
+		return
+	}
+
+	m.watch.Moved(object, from, to)
+
+	// Flag 1 is how many things the player is holding, and it is kept here
+	// because here is the one place every object that moves passes through.
+	//
+	// It used to be kept by get, drop, dropAll and remove and by nobody else,
+	// so CREATE, DESTROY, PLACE and PUTO left it as they found it: destroying
+	// something the player was carrying left the count one too high, and from
+	// then on the carrying limit was wrong by that much for the rest of the
+	// game. The reference keeps it in _internal_placeObject
+	// (daad_condacts.c:879-884), which is the same idea in the same place.
+	//
+	// It differs in that the reference adds and subtracts one and this counts
+	// again. Counting is what carrying() exists for and what the other four
+	// already did; what it buys is that a flag knocked out of step by anything
+	// at all — an adventure writing to it, a condact nobody has written yet —
+	// comes back into step at the next move rather than staying wrong.
+	if from == LocCarried || to == LocCarried {
+		m.setFlag(FlagCarried, byte(m.carrying()))
 	}
 }

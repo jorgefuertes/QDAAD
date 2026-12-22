@@ -177,9 +177,16 @@ var condacts = map[byte]func(*Machine, []byte){
 	125: func(m *Machine, a []byte) { m.setFlag(int(a[1]), m.flags[a[0]]); m.did() },                       // COPYFF
 	126: func(m *Machine, a []byte) { m.setFlag(int(a[1]), 255-m.flags[a[0]]); m.did() },                   // COPYBF
 
+	// ---- taking a turn back ----
+	//
+	// Not a save to disk: a copy in memory of every flag and of where every
+	// object is, which is what an OOPS or an UNDO is built out of. See ramSave.
+	62: func(m *Machine, _ []byte) { m.ramSave(); m.did() },     // RAMSAVE
+	63: func(m *Machine, a []byte) { m.ramLoad(a[0]); m.did() }, // RAMLOAD
+
 	// ---- where things are ----
 	37: func(m *Machine, a []byte) { m.setFlag(FlagPlayer, a[0]); m.did() },         // GOTO
-	39: func(m *Machine, a []byte) { m.moveObject(int(a[0]), LocNotCreated) },       // REMOVE... see below
+	39: func(m *Machine, a []byte) { m.remove(int(a[0])) },                          // REMOVE
 	43: func(m *Machine, a []byte) { m.moveObject(int(a[0]), LocNotCreated) },       // DESTROY
 	44: func(m *Machine, a []byte) { m.moveObject(int(a[0]), m.flags[FlagPlayer]) }, // CREATE
 	46: func(m *Machine, a []byte) { m.moveObject(int(a[0]), a[1]) },                // PLACE
@@ -190,6 +197,12 @@ var condacts = map[byte]func(*Machine, []byte){
 			m.move(int(a[1]), one)
 		}
 
+		// The second one is the one left in flag 51, which is the reference's
+		// choice and not an obvious one — do_SWAP ends with
+		// referencedObject(objno2), daad_condacts.c:927. This did neither, so
+		// an entry that swapped two objects and then asked about "it" was
+		// asking about whatever had been touched before.
+		m.note(int(a[1]))
 		m.did()
 	},
 	106: func(m *Machine, a []byte) { m.need(m.movePlayer(int(a[0]))) },              // MOVE
@@ -377,8 +390,6 @@ var condacts = map[byte]func(*Machine, []byte){
 	97:  nothing, // SAVEAT
 	98:  nothing, // BACKAT
 	99:  nothing, // PRINTAT
-	62:  nothing, // RAMSAVE
-	63:  nothing, // RAMLOAD
 }
 
 // nothing is a condact a console has no use for. It is written out rather than

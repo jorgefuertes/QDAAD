@@ -58,6 +58,19 @@ func NewTrace(w io.Writer, names func(byte) string, limit int64) *Trace {
 	return &Trace{to: w, condact: names, limit: limit}
 }
 
+// Names tells a trace what the opcodes are called, after it has been built.
+//
+// It exists because of the order the callers are in rather than because anybody
+// wants two ways of doing this. A trace is made from the flags, before there is
+// a database to ask — qrun builds one and then goes looking for the file, and
+// with -T it builds one for a whole run of scripts, each with a database of its
+// own — so the names cannot be passed to NewTrace. New calls this when it has
+// both in hand. See vm.New and CondactNamer.
+//
+// A nil function leaves the numbers, which is what a trace with nobody to ask
+// has always done.
+func (t *Trace) Names(f func(byte) string) { t.condact = f }
+
 func (t *Trace) Condact(process, entry int, c ddbfile.Condact) {
 	name := fmt.Sprintf("op%d", c.Opcode)
 	if t.condact != nil {

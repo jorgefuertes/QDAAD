@@ -359,6 +359,11 @@ func open(data []byte) (*ddbfile.Reader, error) {
 const defaultTraceDir = "/Volumes/QueruData/qdaad-trace"
 
 // tracer builds the watcher the --trace flag asks for.
+//
+// The names of the condacts are not given here and cannot be: this runs off the
+// flags, before there is a database to ask, and with -T there is one database
+// per script. vm.New hands them over when it has both — see vm.CondactNamer —
+// so a trace says MESSAGE where it used to say op38.
 func tracer(to, dir string, limit int64) (vm.Watcher, func(), error) {
 	switch to {
 	case "":

@@ -17,6 +17,14 @@ const (
 	msgDropped      = 39 // "I have dropped the _."
 	msgTooHeavy     = 43 // "The _ weighs too much for me."
 	msgNothingThere = 53 // "Nothing."
+	// The five REMOVE prints, which are two pairs and an answer. 23 and 50 both
+	// say "I am not wearing that" and the adventure writes them differently:
+	// 50 names the object because the player named one, and 23 does not.
+	msgNotWearingThat = 23 // "I'm not wearing that."
+	msgTakenOff       = 38 // "I have taken off the _."
+	msgCannotRemove   = 41 // "I cannot remove the _."
+	msgHandsFull      = 42 // "I cannot remove the _. My hands are full."
+	msgNotWearing     = 50 // "I am not wearing the _."
 )
 
 // carrying counts what the player holds, not counting what is worn. It is what
@@ -130,6 +138,8 @@ func (m *Machine) note(object int) {
 		m.setFlag(FlagCurObjWei, 0)
 		m.setFlag(FlagCurObjCon, 0)
 		m.setFlag(FlagCurObjWR, 0)
+		m.setFlag(FlagCurObjAtt, 0)
+		m.setFlag(FlagCurObjAtt2, 0)
 
 		return
 	}
@@ -140,6 +150,19 @@ func (m *Machine) note(object int) {
 	m.setFlag(FlagCurObjWei, o.weight)
 	m.setFlag(FlagCurObjCon, boolFlag(o.container))
 	m.setFlag(FlagCurObjWR, boolFlag(o.wearable))
+
+	// The two halves of the extended attributes, and the order is the
+	// reference's rather than the obvious one: flag 58 takes the second byte
+	// of the pair and flag 59 the first. referencedObject, daad_objects.c:56-57,
+	// which the sentence parser repeats for the second object at
+	// daad_parser_sentences.c:223-224 with a comment saying it is deliberate.
+	//
+	// These two were simply missing. note stopped at 57, so any adventure
+	// reading them saw whatever was there from before — which on a version 1
+	// database is zero and right by accident, and on a version 2 one is the
+	// last object looked at.
+	m.setFlag(FlagCurObjAtt, byte(o.attributes>>8))
+	m.setFlag(FlagCurObjAtt2, byte(o.attributes))
 }
 
 func boolFlag(b bool) byte {
@@ -194,7 +217,6 @@ func (m *Machine) get(object int) {
 	}
 
 	m.move(object, LocCarried)
-	m.setFlag(FlagCarried, byte(m.carrying()))
 	m.say(m.texts.system, msgNowHave, true)
 	m.did()
 }
@@ -209,9 +231,66 @@ func (m *Machine) drop(object int) {
 
 	m.note(object)
 	m.move(object, m.flags[FlagPlayer])
-	m.setFlag(FlagCarried, byte(m.carrying()))
 	m.say(m.texts.system, msgDropped, true)
 	m.did()
+}
+
+// remove is REMOVE and the body of AUTOR: take a worn object off into the
+// hands, with the four refusals the manual lists, in the order it lists them.
+//
+// This used to be DESTROY. The table had
+//
+//	39: m.moveObject(a[0], LocNotCreated) // REMOVE... see below
+//	43: m.moveObject(a[0], LocNotCreated) // DESTROY
+//
+// — the same line twice, and a "see below" with nothing below it — so taking
+// off a coat threw the coat away. Nothing caught it because no walkthrough
+// here takes anything off: La Aventura Original has one wearable object and
+// the scripts never wear it.
+//
+// The order and the messages are _internal_remove, daad_condacts.c:843-866.
+// What differs is what a refusal does to the entry: there it is NEWTEXT and
+// DONE, which marks the turn done and pops the process, and here it is m.fail,
+// which abandons the entry and lets the process carry on. That is the
+// convention get and drop already follow in this file and not a choice made
+// here; changing it is a different piece of work and would move every refusal
+// in the package at once.
+func (m *Machine) remove(object int) {
+	if object < 0 || object >= len(m.objects) {
+		m.fail()
+
+		return
+	}
+
+	m.note(object)
+
+	switch at := m.objects[object].location; {
+	// In the hands or on the floor here: the player can see it and is not
+	// wearing it, which is the refusal that names the object.
+	case at == LocCarried || at == m.flags[FlagPlayer]:
+		m.say(m.texts.system, msgNotWearing, true)
+
+	case at != LocWorn:
+		m.say(m.texts.system, msgNotWearingThat, true)
+
+	case !m.objects[object].wearable:
+		m.say(m.texts.system, msgCannotRemove, true)
+
+	// Taking something off puts it in the hands, so it can be refused for the
+	// same reason picking it up would be.
+	case m.carrying() >= int(m.flags[FlagMaxCarried]):
+		m.say(m.texts.system, msgHandsFull, true)
+
+	default:
+		m.move(object, LocCarried)
+		m.setFlag(FlagCarried, byte(m.carrying()))
+		m.say(m.texts.system, msgTakenOff, true)
+		m.did()
+
+		return
+	}
+
+	m.fail()
 }
 
 // dropAll is DROPALL: everything held or worn goes to the floor, with nothing
@@ -223,7 +302,6 @@ func (m *Machine) dropAll() {
 		}
 	}
 
-	m.setFlag(FlagCarried, 0)
 	m.did()
 }
 
@@ -453,4 +531,76 @@ func splitArticle(name string, spanish bool) (article, rest string) {
 	}
 
 	return "", name
+}
+
+// ramSave and ramLoad are RAMSAVE and RAMLOAD: the whole state of the game put
+// away in memory and brought back.
+//
+// They were a no-op here, filed under "things a console has no use for"
+// alongside CLS and INK, and that was the wrong shelf: there is no screen and
+// no file in either of them, only the flags and where every object is. La
+// Aventura Original gives the player both — "GRABA RAM" and "CARGA RAM", in
+// both parts of every tree — so the two commands did nothing at all and said
+// nothing about it.
+//
+// What goes away is all 256 flags and every object's location, which is the
+// whole of what a turn can change. See do_RAMSAVE, daad_condacts.c:2031-2041.
+func (m *Machine) ramSave() {
+	m.ram.flags = m.flags
+	m.ram.locations = make([]byte, len(m.objects))
+
+	for i, o := range m.objects {
+		m.ram.locations[i] = o.location
+	}
+
+	m.ram.taken = true
+}
+
+// ramLoad puts it back, up to and including the flag named.
+//
+// The operand is the last flag to restore, so the ones above it survive: that
+// is the manual's "can be used to preserve values over a restore", and it is
+// why the adventure says RAMLOAD 248 rather than RAMLOAD 255 — the seven at
+// the top are the screen and the keyboard, which belong to the machine and not
+// to the turn being taken back.
+//
+// Nothing saved is nothing restored. The reference would copy its buffer
+// whatever is in it, which at the start of a game is zeros, and zero flags
+// means a dark room, no score, no location and no player; a game that answered
+// CARGA RAM before GRABA RAM by ending itself would be worse than one that
+// shrugs. See do_RAMLOAD, daad_condacts.c:2057-2069.
+func (m *Machine) ramLoad(last byte) {
+	if !m.ram.taken {
+		return
+	}
+
+	// Through setFlag rather than over the array, so that a watcher sees every
+	// one of them: putting the state back is exactly the moment somebody
+	// reading a trace wants to know what changed.
+	for i := range int(last) + 1 {
+		m.setFlag(i, m.ram.flags[i])
+	}
+
+	for i, where := range m.ram.locations {
+		if i < len(m.objects) {
+			m.move(i, where)
+		}
+	}
+}
+
+// packAttributes turns the sixteen extra bits into the word they live in.
+//
+// The array is written highest bit first — index 0 is bit 15, which is the
+// order the source's columns are in and the order ddbfile reads them — so this
+// is the same loop as the compiler's packAttributes, in the other direction.
+func packAttributes(bits [16]bool) uint16 {
+	var packed uint16
+
+	for i, on := range bits {
+		if on {
+			packed |= 1 << (len(bits) - 1 - i)
+		}
+	}
+
+	return packed
 }

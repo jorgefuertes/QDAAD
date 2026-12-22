@@ -519,3 +519,212 @@ func utf8Copy(t *testing.T, path string) string {
 
 	return out
 }
+
+// A trace names the condacts it traces.
+//
+// The names were never reaching it: vm.NewTrace takes them and both callers in
+// qrun passed nil, because a trace is built from the flags and the database is
+// opened afterwards — and with -T there is one database per script. So every
+// trace anybody ever read said "op38 [139]" where the database could have said
+// "MESSAGE [139]", and the one tool for looking at a run was the one thing
+// nobody had looked at.
+//
+// New hands them over now, which is the one moment the watcher and the database
+// are both in hand. This plays an adventure with a real Trace rather than
+// checking the wiring with a stub, because the wiring is the whole of what was
+// wrong: Trace.Condact already knew how to use the names and its own test
+// already covered that.
+func TestATraceNamesTheCondactsItTraces(t *testing.T) {
+	var traced strings.Builder
+
+	source := templateSource(t)
+
+	opts := legacy.Options{
+		Machine: arch.PC, Subtarget: "VGA",
+		Language: language.LanguageSpanish, Version: 3,
+	}
+
+	db, err := legacy.Analyze(source, opts)
+	require.NoError(t, err)
+
+	image, _, err := back.LinkWithLayout(db, back.Options{
+		Machine: opts.Machine, Subtarget: opts.Subtarget,
+		Language: opts.Language, Version: opts.Version,
+	})
+	require.NoError(t, err)
+
+	r, ok := ddbfile.At(image, 0)
+	require.True(t, ok)
+
+	machine, err := vm.New(r, &script{lines: []string{"mirar"}}, vm.NewTrace(&traced, nil, 0))
+	require.NoError(t, err)
+	require.NoError(t, machine.Run())
+
+	said := traced.String()
+	require.NotEmpty(t, said)
+
+	// The four the game loop of every version 3 adventure opens with, which is
+	// what makes this a test of the database's own table rather than of a
+	// lookup: a database of 1989 numbers its condacts differently and
+	// Reader.Condact is what knows which table this one is read through.
+	for _, name := range []string{"WINDOW", "WINAT", "WINSIZE", "CLS"} {
+		require.Contains(t, said, name)
+	}
+
+	require.NotRegexp(t, `\bop\d+\b`, said,
+		"a condact the database can name came out as its number")
+}
+
+// wornSource is the template with something to take off.
+//
+// Nothing in the repository has one: La Aventura Original's nine objects are
+// all marked unwearable and so is the template's lantern, which is why REMOVE
+// could be DESTROY for as long as it was. So the adventure that exercises it
+// has to be built here — object 1, wearable, starting worn, and a verb that
+// takes it off by number rather than through AUTOR, which is one of the
+// fourteen condacts this interpreter still does not have.
+func wornSource(t *testing.T) string {
+	t.Helper()
+
+	raw, err := os.ReadFile(templateSource(t))
+	require.NoError(t, err)
+
+	source := string(raw)
+
+	const (
+		lantern = "/0      _  1       _ _  _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _    LINTER  _"
+		coat    = "/1      253 1      _ Y  _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _    LINTER  _"
+	)
+
+	require.Contains(t, source, lantern, "the template's objects are not where this expects them")
+	source = strings.Replace(source, lantern, lantern+"\n"+coat, 1)
+
+	// An object with no text is a compile error, which is the front end being
+	// right: a thing the player can be told about has to have something to say.
+	const lanternText = `/0 "Una linterna.(encendida)"`
+
+	require.Contains(t, source, lanternText)
+	source = strings.Replace(source, lanternText, lanternText+"\n"+`/1 "Un abrigo."`, 1)
+
+	const (
+		getAll = "> COGER   TODO  DOALL   HERE"
+		takeIt = "> EXAMI   _     REMOVE  1\n                DONE\n\n"
+	)
+
+	require.Contains(t, source, getAll, "the template's turn loop is not where this expects it")
+	source = strings.Replace(source, getAll, takeIt+getAll, 1)
+
+	out := t.TempDir() + "/worn.dsf"
+	require.NoError(t, os.WriteFile(out, []byte(source), 0o600))
+
+	return out
+}
+
+// Taking something off puts it in your hands. It used to destroy it.
+//
+// REMOVE and DESTROY were the same line in the table — see Machine.remove —
+// and no walkthrough here takes anything off, so the adventure that found it
+// is the one written for it. What the test asks is not the message but where
+// the coat ends up: the message would have been enough to notice and the
+// inventory is what the player loses.
+func TestTakingSomethingOffKeepsIt(t *testing.T) {
+	said := transcript(t, wornSource(t), "examinar", "i")
+
+	require.Contains(t, said, "Me he quitado",
+		"system message 38, which says the coat came off")
+
+	// And it is in the hands rather than gone, which is the half that matters:
+	// the message alone would have been printed by something that said so and
+	// then threw the coat away. The template lists what is carried under one
+	// heading and what is worn under another, so the coat has to have moved
+	// from the second to the first.
+	carried := said[strings.Index(said, "Llevo:"):]
+	worn := carried[strings.Index(carried, "Llevo puesto:"):]
+	carried = carried[:strings.Index(carried, "Llevo puesto:")]
+
+	require.Contains(t, carried, "Un abrigo", "the coat is not in the player's hands")
+	require.NotContains(t, worn, "Un abrigo", "the coat is still being worn")
+}
+
+// Destroying something the player is carrying brings the count down with it.
+//
+// Flag 1 is how many things are in the player's hands and the carrying limit is
+// measured against it. It was kept by get, drop, dropAll and remove and by
+// nobody else, so CREATE, DESTROY, PLACE and PUTO left it as they found it:
+// destroy a carried object and the count stayed one too high, for the rest of
+// the game, and the player could carry one thing fewer with no way to find out
+// why. The reference keeps it where every move goes through —
+// _internal_placeObject, daad_condacts.c:879-884 — and so does Machine.move now.
+//
+// The adventure prints the flag either side of the DESTROY rather than the test
+// reading it, which keeps this a play test like its neighbours: what is asked
+// is what the machine says, and nothing reaches inside it.
+func TestDestroyingSomethingCarriedBringsTheCountDown(t *testing.T) {
+	raw, err := os.ReadFile(templateSource(t))
+	require.NoError(t, err)
+
+	source := string(raw)
+
+	const (
+		lantern = "/0      _  1       _ _  _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _    LINTER  _"
+		coat    = "/1      254 1      _ _  _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _    LINTER  _"
+	)
+
+	require.Contains(t, source, lantern)
+	source = strings.Replace(source, lantern, lantern+"\n"+coat, 1)
+
+	const lanternText = `/0 "Una linterna.(encendida)"`
+
+	require.Contains(t, source, lanternText)
+	source = strings.Replace(source, lanternText, lanternText+"\n"+`/1 "Un abrigo."`, 1)
+
+	// The coat starts in the player's hands, so the count opens at one. Say it,
+	// destroy the coat, and say it again.
+	const getAll = "> COGER   TODO  DOALL   HERE"
+
+	require.Contains(t, source, getAll)
+	source = strings.Replace(source, getAll,
+		"> EXAMI   _     PRINT   1\n"+
+			"                DESTROY 1\n"+
+			"                PRINT   1\n"+
+			"                DONE\n\n"+getAll, 1)
+
+	out := t.TempDir() + "/count.dsf"
+	require.NoError(t, os.WriteFile(out, []byte(source), 0o600))
+
+	said := transcript(t, out, "examinar")
+
+	require.Contains(t, said, "10",
+		"the count was one and then nothing, and it said %q", said)
+}
+
+// GRABA RAM and CARGA RAM take a turn back, which they did not.
+//
+// RAMSAVE and RAMLOAD sat in the table as no-ops, under the heading for things
+// a console has no use for — next to CLS and INK, which is the wrong company:
+// neither of them touches a screen or a file. They are a copy of every flag
+// and of where every object is, which is what an OOPS is built out of.
+//
+// La Aventura Original offers them to the player in both parts of every tree
+// — "> GRABA RAM RAMSAVE" and "> CARGA RAM RAMLOAD 248", processes.sce:402 and
+// :411 — so for as long as this was a no-op the adventure answered two of its
+// own commands by doing nothing whatever, and nothing said so.
+//
+// Played against the adventure itself rather than a fixture, because the point
+// is that those two commands work.
+func TestTakingATurnBackWithTheAdventuresOwnCommands(t *testing.T) {
+	said := transcript(t, aoSource(t),
+		"graba ram", // the state goes away
+		"sur",       // and then the player leaves
+		"mirar",
+		"carga ram", // and comes back
+		"mirar",
+	)
+
+	// The first room of La Aventura Original, which the player left and should
+	// be standing in again. Three times: described at the start, and then once
+	// for each MIRAR — the second of which only happens if the RAMLOAD worked.
+	const forest = "Estás en el bosque"
+	require.GreaterOrEqual(t, strings.Count(said, forest), 3,
+		"the player did not come back to where the state was saved:\n%s", said)
+}
