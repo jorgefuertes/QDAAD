@@ -9,7 +9,7 @@ Cuatro herramientas, y entre ellas un viaje de ida y vuelta: **leer una aventura
 | `qundaad` | lee una base de datos DAAD —o la imagen de disco o cinta que la contiene— y devuelve el fuente que la produjo |
 | `qdaad` | compila ese fuente y vuelve a dar una base de datos |
 | `qpack` | empaqueta una compilación en la cinta, el disco o los ficheros que carga cada máquina |
-| `qrun` | ejecuta una base de datos aquí, sin emulador |
+| `qrun` | juega una aventura aquí, en el terminal, sin emulador |
 
 El viaje de ida y vuelta no es una afirmación, es un objetivo del Makefile. En `examples/AO/` está La Aventura Original descompilada, convertida de la versión 1 a la 3 y corregida a mano donde la conversión todavía no llega; `make example-ao` la construye en todos los medios que tiene el port: diecinueve árboles, cada uno con su Makefile. La parte 1 del disco se ha jugado entera en ZEsarUX, y la 2 hasta donde se ha llegado. Ver [su README](examples/AO/README.md), en inglés.
 
@@ -44,7 +44,7 @@ El último es el que de verdad merece la pena. Las imágenes están en el reposi
 
 ## Publicaciones
 
-`make dist` construye las cuatro herramientas para seis máquinas y deja cada juego en un archivo, con un fichero de sumas al lado:
+`make dist` construye las cinco herramientas para seis máquinas y deja cada juego en un archivo, con un fichero de sumas al lado:
 
 ```text
 QDAAD_v1.0.1_Linux_amd64.tar.gz    QDAAD_v1.0.1_Windows_amd64.zip
@@ -57,7 +57,7 @@ QDAAD_v1.0.1_OSX_arm64.tar.gz
 sha256sum -c QDAAD_v1.0.1_checksums.txt   # shasum -a 256 -c en un Mac
 ```
 
-La versión es el tag y nada más. Da nombre al archivo y va enlazada dentro de los cuatro binarios, así que `qdaad --version` responde lo mismo que decía la descarga: no hay ningún número escrito en el fuente del que pueda separarse. Una compilación hecha en un árbol sin tags dice `dev`, que es lo que es.
+La versión es el tag y nada más. Da nombre al archivo y va enlazada dentro de los cinco binarios, así que `qdaad --version` responde lo mismo que decía la descarga: no hay ningún número escrito en el fuente del que pueda separarse. Una compilación hecha en un árbol sin tags dice `dev`, que es lo que es.
 
 Subir un tag es lo que hace una publicación, y lo único que la hace: el workflow ejecuta `make dist`, se niega a seguir si los binarios no dicen lo mismo que el tag, y publica los archivos con unas notas generadas a partir de lo que cambió desde el tag anterior.
 
@@ -148,7 +148,7 @@ qdaad compile -i game.sce -o build/ -f build -m zx -s 48k -v 3 --part 1
 qpack -f tap -o GAME --name GAME build/      # GAME.tap
 ```
 
-Las dos eran una sola orden y se separaron porque son dos trabajos. Compilar va de un fuente y da una base de datos; empaquetar va de una **release**, que va de una máquina. `qpack` escribe `tap`, `tzx`, `dsk`, `dir` —todo lo que la máquina necesita como ficheros sueltos—, `cdt` para una cinta de Amstrad, `st` y `adf` para los disquetes de las dos máquinas de 68000, `d64` para el de un Commodore, `win`, `macos` y `linux` para una compilación de PC alrededor de ADP, que se juega en el ordenador desde el que se lee esto, y `qrun`, nuestro propio contenedor.
+Las dos eran una sola orden y se separaron porque son dos trabajos. Compilar va de un fuente y da una base de datos; empaquetar va de una **release**, que va de una máquina. `qpack` escribe `tap`, `tzx`, `dsk`, `dir` —todo lo que la máquina necesita como ficheros sueltos—, `cdt` para una cinta de Amstrad, `st` y `adf` para los disquetes de las dos máquinas de 68000, `d64` para el de un Commodore, `win`, `macos` y `linux` para una compilación de PC alrededor de ADP, que se juega en el ordenador desde el que se lee esto, y `qrun`, que es un `.qdb`: un fichero con una cabecera que dice qué aventura es y detrás nuestro propio contenedor y los dibujos como PNG, para el jugador de consola.
 
 Lo que entra en una release además de la base de datos lo declara el fuente, así que el mismo directorio de compilación sirve para cualquiera de ellos:
 
@@ -304,17 +304,77 @@ También es la única release sin IMGLINES. Recortar todo a una altura es el nú
 
 ```sh
 go build -o dist/qrun ./cmd/qrun
-qrun -i GAME.qrun
+qpack -f qrun -o GAME tmp/build-part1
+qrun -i GAME.qdb
 ```
 
-Ejecuta una base de datos de versión 3 aquí, en el terminal, que es como se prueba un cambio del compilador sin un emulador de por medio. No es un Spectrum: no hay imágenes ni tipografía, así que para lo que vale es para el analizador, las banderas y las tablas de proceso. `TIME` y su plazo funcionan, porque una pregunta con un reloj encima es algo que las aventuras hacen y que a mano se prueba fatal.
+Juega una aventura de versión 3 aquí, en el terminal, que es como se prueba un cambio del compilador sin un emulador de por medio.
 
-### Probar una aventura entera: `.qtest`
+Lo que dibuja es la pantalla de la aventura y no una transcripción con scroll. Las ocho ventanas son las ocho: `WINAT`, `WINSIZE`, `CLS`, `PRINTAT`, `TAB`, `CENTRE`, `SAVEAT`, `BACKAT`, `INK`, `PAPER` y `BORDER` hacen lo que dicen, así que la apertura de La Aventura Original sale como la maquetó su autor —doce `PRINTAT` repartidos por la pantalla y no una frase corrida—. Va dibujada dentro de un marco de una línea, que está para decir dónde acaba la pantalla de la máquina: un terminal casi nunca es del mismo tamaño, y sin él una aventura de 42 columnas en un terminal de ochenta es texto que se corta en mitad de ninguna parte.
+
+El tamaño que pide es el empaquetado y no un número que haya elegido esta consola. La cabecera de la base de datos dice para qué máquina se compiló, así que una aventura de Spectrum quiere 44 por 26 y una de PCW 92 por 34 —la pantalla de la máquina más las dos columnas y las dos líneas que cuesta el marco—. Por debajo lo dice y espera, y una ventana encogida en mitad de la partida vuelve a poner el aviso hasta que se agranda.
+
+Abre con su portada cuando la aventura la tiene, tres segundos: en toda máquina a la que apunta DAAD esa imagen es lo que miras mientras entra la cinta o el disco, y aquí el fichero ya está abierto antes de dibujar nada, así que la espera se repone a mano o la portada sería un fotograma que nadie ve.
+
+### El fichero de aventura
+
+```text
+QDAAD Adventure Authoring System
+BUILD TIMESTAMP: 1798039230
+COMPILER: 1.0.18
+TITLE: La Aventura Original I: La Búsqueda
+PART: 1
+AUTHOR: Andrés Samudio
+COMPANY: Aventuras AD
+COPYRIGHT: (C) 1989 Aventuras AD, S.L.
+---
+```
+
+Texto plano, una línea de tres guiones y detrás la release como un tar comprimido. La cabecera está para que un fichero pueda decir lo que lleva antes de que nada lo abra, que es lo que un `.tar.gz` pelado no puede: el título, quién lo escribió, qué parte es y con qué versión de estas herramientas se hizo —esto último es lo que dice qué jugador puede leerlo—. `qrun --info` la lee y para, sin desempaquetar nada.
+
+La cabecera no tiene longitud declarada ni relleno: acaba en la primera línea que es sólo `---`, y el gzip empieza en el byte siguiente. Ninguno de los valores puede llevar un salto de línea, así que esa línea no puede ser otra cosa.
+
+Cómo se llama la aventura y quién la escribió es de la aventura, así que lo dice el fuente igual que dice su tipografía:
+
+```text
+; qdaad: title=La Aventura Original I: La Búsqueda
+; qdaad: author=Andrés Samudio
+; qdaad: company=Aventuras AD
+; qdaad: copyright=(C) 1989 Aventuras AD, S.L.
+```
+
+`--title`, `--author`, `--company` y `--copyright` ganan a eso, como hace `--loading`, porque el fuente sabe qué aventura es y quien empaqueta sabe para qué es esta compilación de ella.
+
+Sigue siendo un tar. La cabecera es un bloque fijo, así que el archivo empieza en un desplazamiento que se puede teclear:
+
+```sh
+tail -c +$(($(grep -abm1 '^---$' GAME.qdb | cut -d: -f1) + 5)) GAME.qdb | tar xzf -
+```
+
+Nada está cifrado ni escondido. `qrun` tampoco lo descomprime: la release más grande de los árboles de ejemplo no llega a medio megabyte, así que se lee donde está.
+
+Que la pantalla sea la de la máquina y no la del terminal tampoco es adorno. DAAD recorta cada ventana a ella —`_internal_windowCheck`— y los autores escriben más allá del borde a propósito: La Aventura Original le pide a su edición de +3 una ventana en la columna cuatro, de cuarenta de ancho, que en 42 columnas se recorta a 38 y en cien no se recorta nada. Esas cuatro columnas que sólo existen aquí son texto que el `CLS` de la propia aventura no alcanza nunca.
+
+Y enseña los dibujos. `qpack -f qrun` escribe un fichero de aventura propio —un `.qdb`, que es lo único que lee este jugador— y dentro van la base de datos en nuestro contenedor, los textos que viven fuera de ella, la pantalla con la que abre y un PNG por dibujo. PNG porque la máquina de esta release es un terminal, y a un terminal se le dibuja una imagen dándosela: Bubble Tea la manda por kitty, sixel o el protocolo de iTerm2, y donde no hay ninguno de los tres cae a medios bloques. Convierten todos los formatos que llevan los diecinueve árboles de ejemplo —la pantalla del Spectrum, un PCX, el modo 1 del Amstrad, el Art Studio de los dos Commodore, el screen 8 del MSX2 y el mapa de bits del PCW— y un dibujo cae en las celdas que ocupaba en la máquina, que es por lo que el `WINAT 14 0` de la propia aventura le deja el texto por debajo.
+
+Lo que no es, es la máquina. Las letras son las del terminal —una consola no cambia la fuente—, así que la tipografía con la que se imprime un título es la que tenga quien juegue, y una tirada `#g` que era un dibujito de un objeto sale nombrada y no dibujada. Esos glifos están en el `.chr` que acompaña a la base de datos y dibujarlos se puede hacer; todavía no está hecho.
+
+`TIME` y su plazo funcionan, porque una pregunta con un reloj encima es algo que las aventuras hacen y que a mano se prueba fatal. Y `PAUSE` también, que es el único condacto cuyo efecto entero es que pase el tiempo: la muerte de La Aventura Original imprime tres mensajes separados por tres segundos y después limpia la pantalla para la calavera, y contestada al instante los tres no existieron nunca. `qtest` contesta todos los `PAUSE` de golpe, y hace bien: un walkthrough no tiene ojos, y uno que los respetara se pasaría la tanda dormido.
+
+## qtest, los walkthroughs
+
+```sh
+go build -o dist/qtest ./cmd/qtest
+```
+
+`qrun` y `qtest` fueron un solo comando hasta que fueron dos, por lo mismo que se partieron `qdaad` y `qpack`: son dos trabajos. Uno es dueño de un terminal y de un bucle de dibujado y es de una persona; el otro es una herramienta de lote cuya salida entera es un informe y un código de salida, y cuyo jugador es un guion. En `qtest` no dibuja nada, y en `qrun` no se lee ningún guion.
+
+### Un walkthrough es un fichero: `.qtest`
 
 Un walkthrough no es código. Es una lista de qué teclear y qué debería contestar, escrita mientras se juega, así que vive en un fichero y no en un test de Go:
 
 ```sh
-qrun -i tmp/AO1.ddb -T examples/AO/test/part1.qtest
+qtest -i tmp/AO1.ddb examples/AO/test/part1.qtest
 ```
 
 ```qtest
@@ -364,9 +424,9 @@ Un caret anuncia cada paso al abrirlo y el veredicto cae al final de esa línea 
 ▶ 1 step failed
 ```
 
-Un paso que no se cumple para la tanda y `qrun` sale distinto de cero. Una orden es un comando —`INPUT` teclea sus palabras y pulsa return— y `KEY` es la que teclea sin enviar, para el único sitio que la quiere: una pregunta que se contesta con una letra. El lenguaje entero son `EXPECT`, `EXPECT NOT`, `KEY`, `INPUT`, `WAIT`, `DEBUG`, `ASSERT`, `BREAKPOINT`, `TRACE`, `TIMEOUT`, `SEED`, `INCLUDE` y `GAME` — `qrun --help` trae la referencia, y el documento del lenguaje todo lo demás: **[docs/qtest_ES.md](docs/qtest_ES.md)**, o [in English](docs/qtest.md).
+Un paso que no se cumple para la tanda y `qrun` sale distinto de cero. Una orden es un comando —`INPUT` teclea sus palabras y pulsa return— y `KEY` es la que teclea sin enviar, para el único sitio que la quiere: una pregunta que se contesta con una letra. El lenguaje entero son `EXPECT`, `EXPECT NOT`, `KEY`, `INPUT`, `WAIT`, `DEBUG`, `ASSERT`, `TRACE`, `TIMEOUT`, `SEED`, `INCLUDE` y `GAME` — `qtest --help` trae la referencia, y el documento del lenguaje todo lo demás: **[docs/qtest_ES.md](docs/qtest_ES.md)**, o [in English](docs/qtest.md).
 
-`BREAKPOINT` es el que hace llevadero escribir un walkthrough: entrega la aventura a quien esté en el terminal, en medio de un guion, con la partida exactamente en el estado al que el guion la llevó. `CONTINUE TEST` la devuelve, y el guion sigue por la orden siguiente al breakpoint.
+`DEBUG` es lo que hace legible un guion que no se cumple: imprime una bandera, todas, la localidad, el dibujo, cada objeto, o lo que se ha dicho y no se ha emparejado todavía, directamente en el informe y en el punto donde está escrito.
 
 Nada de esto cambia lo que hace la aventura, y donde más se nota es en las pausas: la aventura pidió una tecla, así que el guion pulsa una. Decidir que esa pausa no cuenta sería el arnés cambiando el juego, y cuántas hay es parte de lo que un test de ella comprueba.
 

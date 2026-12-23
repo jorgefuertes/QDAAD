@@ -254,6 +254,12 @@ func compileAction(_ context.Context, cmd *cli.Command) error {
 			Database:  image,
 			Charset:   charset,
 			Loading:   loading,
+			About: build.About{
+				Title:     read.Settings.Title,
+				Author:    read.Settings.Author,
+				Company:   read.Settings.Company,
+				Copyright: read.Settings.Copyright,
+			},
 			Images:    images,
 			Palettes:  palettes,
 			Sounds:    sounds,
@@ -404,9 +410,20 @@ func readPictures(dir string) (pictures, palettes map[int][]byte, err error) {
 		}
 	}
 
+	// And a PNG, which is qrun's: a terminal draws a picture by being handed
+	// one, so a drawing meant for the console player is already in the format
+	// that player sends. See pack.QRunPicture, which converts the other two into
+	// exactly this.
+	if len(pictures) == 0 {
+		if pictures, err = numberedFiles(dir, ".png"); err != nil {
+			return nil, nil, err
+		}
+	}
+
 	if len(pictures) == 0 {
 		return nil, nil, fmt.Errorf(
-			"%s holds no pictures: they are named 000.scr and upwards, or 000.pcx for a PC", dir)
+			"%s holds no pictures: they are named 000.scr and upwards, "+
+				"000.pcx for a PC or 000.png for qrun", dir)
 	}
 
 	if palettes, err = numberedFiles(dir, ".pal"); err != nil {

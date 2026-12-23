@@ -92,8 +92,8 @@
                 PICTURE @38
                 DISPLAY 0
                 SET     40
-                WINAT   14 0
-                WINSIZE 11 53
+                WINAT   13 0
+                WINSIZE 12 53
 
 ; And if this location has no drawing of its own the window drops all the same,
 ; because the adventure is going to paint its generic picture up there — table
@@ -107,8 +107,8 @@
 ; that row 11 does not exist and the "?" ended up wherever it could.
 > _       _     NOTAT   0
                 ZERO    40
-                WINAT   14 0
-                WINSIZE 11 53
+                WINAT   13 0
+                WINSIZE 12 53
 
 > _       _     NOTZERO 28
                 SYSMESS 0

@@ -14,7 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// What --test does from outside, which is the only thing a build server reads:
+// What qtest does from outside, which is the only thing a build server reads:
 // a script that holds is quiet and worth nothing to anybody, and one that does
 // not comes back non-zero.
 //
@@ -64,7 +64,7 @@ END
 		t.Run(c.name, func(t *testing.T) {
 			path := written(t, c.script)
 
-			said, err := qrun(t, "-i", game, "-T", path)
+			said, err := runs(t, "-i", game, path)
 
 			if c.holds {
 				require.NoError(t, err, "the script should have held:\n%s", said)
@@ -94,7 +94,7 @@ STEP "the first room"
 END
 `)
 
-	said, err := qrun(t, "-T", path)
+	said, err := runs(t, path)
 	require.NoError(t, err, said)
 	require.Contains(t, said, "OK")
 }
@@ -104,7 +104,7 @@ END
 func TestAScriptWithNoDatabaseIsToldSo(t *testing.T) {
 	path := written(t, "STEP \"nothing\"\n  EXPECT hello\nEND\n")
 
-	_, err := qrun(t, "-T", path)
+	_, err := runs(t, path)
 	require.ErrorContains(t, err, "no database to play")
 }
 
@@ -124,7 +124,7 @@ END
 
 	words := filepath.Join(dir, "said.txt")
 
-	said, err := qrun(t, "-i", game, "-T", path, "--transcript", words)
+	said, err := runs(t, "-i", game, "--transcript", words, path)
 	require.NoError(t, err, said)
 
 	kept, err := os.ReadFile(words)
@@ -137,9 +137,9 @@ END
 		"and without --show the report is about the steps")
 }
 
-// qrun runs the command the way a person does, and gives back what they would
+// runs the command the way a person does, and gives back what they would
 // have read.
-func qrun(t *testing.T, args ...string) (string, error) {
+func runs(t *testing.T, args ...string) (string, error) {
 	t.Helper()
 
 	var out strings.Builder
@@ -147,7 +147,7 @@ func qrun(t *testing.T, args ...string) (string, error) {
 	cmd := command()
 	cmd.Writer = &out
 
-	err := cmd.Run(context.Background(), append([]string{"qrun"}, args...))
+	err := cmd.Run(context.Background(), append([]string{"qtest"}, args...))
 
 	return out.String(), err
 }

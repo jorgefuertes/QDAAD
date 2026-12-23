@@ -3,6 +3,7 @@ package pack
 import (
 	"encoding/binary"
 	"fmt"
+	"sort"
 
 	"github.com/jorgefuertes/QDAAD/internal/back"
 )
@@ -71,4 +72,76 @@ func QRun(database []byte, base int, bigEndian bool, layout back.Layout) ([]byte
 	out = append(out, byte(layout.Tokens), 0)
 
 	return append(out, database...), nil
+}
+
+// QRunRelease is everything qrun needs to play, which is three kinds of file.
+//
+// The database in the container above, the texts kept outside it if there are
+// any, and a PNG a drawing. It is a folder and not an image of anything: the
+// machine this release is for is a terminal, and a terminal has a filesystem.
+//
+// The shape is the desktop releases' — a directory of files beside each other,
+// named after the adventure — because that is what a modern target looks like
+// here and there is no reason for this one to invent a second answer.
+func QRunRelease(
+	database []byte, base int, bigEndian bool, layout back.Layout, opts Options,
+) (*Release, error) {
+	body, err := QRun(database, base, bigEndian, layout)
+	if err != nil {
+		return nil, err
+	}
+
+	release := NewRelease(File{
+		Name: opts.Name + ".qrun", Body: body,
+		Note: "database in our own container, for qrun",
+	})
+
+	// The texts that are not in it, under the name qrun looks for: beside the
+	// database, same name, .xmb. Without it an adventure that keeps texts
+	// outside comes out playable and short of a third of what it says.
+	if len(opts.XMessages) > 0 {
+		release.Add(opts.Name+".xmb",
+			fmt.Sprintf("%d bytes of texts read from outside the database", len(opts.XMessages)),
+			opts.XMessages)
+	}
+
+	// In number order, so that two builds of one adventure give the same
+	// directory.
+	// The screen shown before the adventure starts, which every other target
+	// here carries too: a tape shows it while the rest loads and a desktop
+	// release opens on it. There is nothing to load on a terminal, so qrun
+	// holds it for three seconds instead.
+	//
+	// The whole screen and not trimmed to its last drawn row, which is what
+	// QRunCover is for: a cover ends in black on purpose.
+	if len(opts.Loading) > 0 {
+		cover, err := QRunCover(opts.Loading, opts.LoadingPalette)
+		if err != nil {
+			return nil, fmt.Errorf("the loading screen: %w", err)
+		}
+
+		release.Add(QRunCoverName, "the cover, held for three seconds before the game", cover)
+	}
+
+	numbers := make([]int, 0, len(opts.Images))
+	for n := range opts.Images {
+		numbers = append(numbers, n)
+	}
+
+	sort.Ints(numbers)
+
+	for i, n := range numbers {
+		opts.Progress.at(i+1, len(numbers), fmt.Sprintf("picture %d", n))
+
+		picture, err := QRunPicture(opts.Images[n], opts.Palettes[n])
+		if err != nil {
+			return nil, fmt.Errorf("picture %d: %w", n, err)
+		}
+
+		release.Add(QRunPictureName(n), fmt.Sprintf("picture %d, as a PNG", n), picture)
+	}
+
+	release.Owns("*"+QRunPictureSuffix, "*.qrun", "*.xmb", QRunCoverName)
+
+	return release, nil
 }

@@ -1,0 +1,453 @@
+package screen
+
+import (
+	"fmt"
+	"image"
+	"strings"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+)
+
+// What the model is told, all of it from the adventure's goroutine.
+type (
+	// drawnMsg is the screen having changed. What changed is already on the
+	// canvas — see Screen.with — so this carries nothing: it is the wake-up,
+	// not the news.
+	drawnMsg struct{}
+	// wantMsg is the adventure waiting for the player, or no longer waiting.
+	wantMsg struct {
+		what  want
+		limit time.Duration
+	}
+	// endedMsg is the adventure finishing, well or badly. What it carries is
+	// not read here: the error goes back through Play to the command, which
+	// prints it once the terminal is its own again.
+	endedMsg struct{}
+	// shownMsg is the cover having been up long enough.
+	shownMsg struct{}
+)
+
+// want is what the adventure is waiting for, which is what a keypress means
+// and whether there is a cursor.
+type want int
+
+const (
+	wantNothing want = iota
+	wantLine
+	wantKey
+)
+
+// model is the screen: the canvas the adventure writes on, what is being
+// typed, and how big the terminal is.
+type model struct {
+	screen *Screen
+
+	// start launches the adventure, and is called once — when the terminal is
+	// first known to be big enough. Starting it before that would mean a game
+	// running behind a warning nobody can see past.
+	start   func()
+	started bool
+
+	width, height int
+
+	// showing is the cover being up, before the adventure has been started.
+	showing bool
+
+	typed string
+	want  want
+}
+
+func (m *model) Init() tea.Cmd { return nil }
+
+func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	switch msg := msg.(type) {
+	case tea.WindowSizeMsg:
+		m.width, m.height = msg.Width, msg.Height
+
+		// The adventure starts the moment there is room for it, and never
+		// before. The screen is settled at that same moment and never again —
+		// see Screen.settle — so a resize afterwards decides whether the
+		// warning is up and nothing else, which is what the warning says: make
+		// the window bigger and the game comes back as it was.
+		if !m.started && m.fits() {
+			m.started = true
+
+			m.screen.settle(msg.Width-frameWide, msg.Height-frameTall)
+
+			// The cover first, where there is one, and the adventure when it
+			// has been up long enough. See Screen.CoverFor.
+			if m.screen.cover != nil {
+				m.showing = true
+
+				return m, tea.Tick(CoverFor, func(time.Time) tea.Msg { return shownMsg{} })
+			}
+
+			m.start()
+		}
+
+		return m, nil
+
+	case shownMsg:
+		m.showing = false
+		m.start()
+
+		return m, nil
+
+	case drawnMsg:
+		return m, nil
+
+	case wantMsg:
+		m.want = msg.what
+
+		return m, nil
+
+	case endedMsg:
+		// Out, and not a key waited for first. An adventure that has finished
+		// has finished: END asks "another game?" itself and goes back to the
+		// beginning if the answer is yes, so reaching here means the player
+		// said no — and what a machine does then is give you back the system
+		// prompt. See do_END and _internal_exit.
+		return m, tea.Quit
+
+	case tea.KeyPressMsg:
+		return m.key(msg)
+	}
+
+	return m, nil
+}
+
+// key is what a keypress means, which depends on what the adventure asked for.
+func (m *model) key(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	// The one key that always means the same thing, and the way out the
+	// warning promises.
+	if msg.String() == "ctrl+c" {
+		return m, tea.Quit
+	}
+
+	// Nothing else reaches the adventure while the warning is up. A window too
+	// small to draw in is too small to play in, and a line typed blind would
+	// be a turn taken that the player never saw. Nor while the cover is up:
+	// there is no adventure yet to take it.
+	if !m.fits() || m.showing {
+		return m, nil
+	}
+
+	switch m.want {
+	case wantKey:
+		m.want = wantNothing
+
+		return m, send(m.screen.keys, struct{}{})
+
+	case wantLine:
+		switch msg.String() {
+		case "enter":
+			line := m.typed
+			m.typed = ""
+			m.want = wantNothing
+
+			// The machine echoes nothing — the interpreter of the period drew
+			// each character as it was typed — so the line is put on the
+			// canvas here, where the prompt left the cursor.
+			m.screen.draw(func(c *canvas) { c.print(line + "\n") })
+
+			return m, send(m.screen.lines, line)
+
+		case "backspace":
+			if m.typed != "" {
+				m.typed = m.typed[:len(m.typed)-1]
+			}
+
+			return m, nil
+		}
+
+		if r := msg.Key().Text; r != "" {
+			m.typed += r
+		}
+	case wantNothing:
+	}
+
+	return m, nil
+}
+
+// send hands something to the adventure's goroutine from a command rather than
+// from Update.
+//
+// Update must not block: it is the loop, and nothing is drawn while it is
+// running. The channels are unbuffered and the goroutine on the other end is
+// waiting, so in practice the send is instant — but "in practice" is how a
+// program ends up frozen on the one machine where it is not, so the send
+// happens somewhere it is allowed to wait.
+func send[T any](to chan T, value T) tea.Cmd {
+	return func() tea.Msg {
+		to <- value
+
+		return nil
+	}
+}
+
+// fits says whether the terminal is big enough to draw this adventure in,
+// which is the machine's own screen and the frame around it. See Screen.needs.
+func (m *model) fits() bool {
+	// Zero is not a small terminal, it is one that has not said yet: the first
+	// WindowSizeMsg arrives after the program starts.
+	if m.width == 0 || m.height == 0 {
+		return false
+	}
+
+	width, height := m.screen.needs()
+
+	return m.width >= width && m.height >= height
+}
+
+func (m *model) View() tea.View {
+	view := tea.View{AltScreen: true}
+
+	switch {
+	case m.width == 0 || m.height == 0:
+		// Nothing is known yet. Drawing a warning here would flash one on
+		// every start before the real size arrives.
+		return view
+
+	case !m.fits():
+		wide, tall := m.screen.needs()
+		view.Content = tooSmall(m.width, m.height, wide, tall)
+
+	case m.showing:
+		view.Content, view.Images = m.held()
+
+	default:
+		view.Content, view.Images, view.Cursor = m.game()
+	}
+
+	return view
+}
+
+// tooSmall is the whole screen when there is not enough of it.
+//
+// It replaces everything rather than sitting over the game, which is the
+// clearing the player sees: there is no honest way to show half a window the
+// adventure sized for itself, so nothing of it is shown.
+func tooSmall(width, height, wants, tall int) string {
+	lines := []string{
+		"This adventure needs a screen of",
+		fmt.Sprintf("at least %d by %d.", wants, tall),
+		"",
+		fmt.Sprintf("This one is %d by %d.", width, height),
+		"",
+		"Make the window bigger to carry on,",
+		"or press Ctrl+C to stop.",
+	}
+
+	return block(lines, width, height)
+}
+
+// block centres a few lines in the terminal, as well as it can.
+//
+// "As well as it can" is the whole of it: this is the one thing drawn on a
+// screen too small for what it says, so a line longer than the width is cut
+// rather than wrapped, and a screen too short to hold them all shows what fits
+// from the top. Something unreadable is better than nothing at all, and the
+// player is being asked to make the window bigger anyway.
+func block(lines []string, width, height int) string {
+	var out strings.Builder
+
+	top := max((height-len(lines))/2, 0)
+
+	for range top {
+		out.WriteString("\n")
+	}
+
+	for i, line := range lines {
+		if len(line) > width {
+			line = line[:width]
+		}
+
+		if pad := (width - len(line)) / 2; pad > 0 {
+			line = strings.Repeat(" ", pad) + line
+		}
+
+		out.WriteString(line)
+
+		if i < len(lines)-1 {
+			out.WriteString("\n")
+		}
+	}
+
+	return out.String()
+}
+
+// game is the adventure's own screen: what it has drawn, where it is drawing
+// next, and what the player has typed since.
+//
+// Nothing is laid out here. The canvas is the whole terminal and the adventure
+// put its windows on it with WINAT and WINSIZE, which is the point of this
+// console existing: the screen of La Aventura Original is the one its author
+// wrote, down to the column.
+func (m *model) game() (string, []tea.Image, *tea.Cursor) {
+	m.screen.mu.Lock()
+	defer m.screen.mu.Unlock()
+
+	content, x, y := m.typedOver()
+
+	var cursor *tea.Cursor
+	if m.want == wantLine {
+		cursor = tea.NewCursor(x+frameLeft, y+frameTop)
+	}
+
+	return framed(content, m.screen.canvas.width), m.images(), cursor
+}
+
+// held is the cover, on an empty screen.
+//
+// It is drawn through the same box as a picture, so a cover that is the whole
+// of the machine's screen fills the whole of this one and one that is not sits
+// where it would have sat. See Screen.pictureBox.
+func (m *model) held() (string, []tea.Image) {
+	m.screen.mu.Lock()
+	defer m.screen.mu.Unlock()
+
+	x, y, width, height := m.screen.pictureBox(m.screen.cover)
+
+	return framed(m.screen.canvas.render(), m.screen.canvas.width), []tea.Image{{
+		Image:  m.screen.cover,
+		Key:    "cover",
+		X:      frameLeft + x,
+		Y:      frameTop + y,
+		Width:  width,
+		Height: height,
+		Fit:    tea.FitStretch,
+	}}
+}
+
+// framed draws the single line around the adventure's screen.
+//
+// Nothing of the adventure's own colour reaches it: every line the canvas
+// renders ends in a reset, so the bars are drawn in whatever the terminal's
+// own foreground is. That is the right way round — the frame is this console
+// saying where the machine's screen ends, and not something the adventure
+// drew.
+func framed(content string, width int) string {
+	bar := strings.Repeat("─", width+frameWide-2)
+
+	var out strings.Builder
+
+	out.WriteString("┌" + bar + "┐\n")
+
+	for _, line := range strings.Split(content, "\n") {
+		out.WriteString("│ " + line + " │\n")
+	}
+
+	out.WriteString("└" + bar + "┘")
+
+	return out.String()
+}
+
+// typedOver draws the screen with the player's line on it, and says where the
+// cursor ends up.
+//
+// What has been typed goes on a copy of the canvas and not on the canvas
+// itself, because backspace has to be able to take it off again: the canvas
+// keeps what the adventure said, and the line is the player's until enter
+// makes it the adventure's.
+//
+// The copy is rendered rather than the string edited, because a string with
+// colour in it is not a grid: putting a character at column 40 of one means
+// counting escape sequences. Two renders a keypress is nothing beside the
+// terminal write that follows.
+func (m *model) typedOver() (content string, x, y int) {
+	c := m.screen.canvas
+
+	if m.typed == "" {
+		x, y = c.cursor()
+
+		return c.render(), x, y
+	}
+
+	shadow := *c
+	shadow.cells = append([]cell(nil), c.cells...)
+	shadow.print(m.typed)
+
+	x, y = shadow.cursor()
+
+	return shadow.render(), x, y
+}
+
+// images is the drawing that is up, in the box it would have had on the
+// machine.
+//
+// The box is where the drawing was on the machine's own screen, in that
+// screen's columns: a 320-pixel Amstrad drawing is the whole forty columns of
+// one and a 320-pixel PC drawing the whole fifty-three of the other, which is
+// why the adventure's own "WINAT 14 0" puts its text window clear of it. See
+// Screen.cells.
+//
+// FitStretch and not the default. The box is already the picture's own shape
+// measured in cells, so filling it exactly is what puts a square pixel back
+// where it was; keeping the picture's pixel aspect ratio inside it would
+// letterbox a drawing that is not letterboxed, because a terminal cell is
+// about twice as tall as it is wide.
+//
+// # When it is not shown
+//
+// When something has been written where it would go. A terminal draws an image
+// over its cells and nothing can be put on top of one, where a machine of 1989
+// draws text and pictures into the same pixels and the last one written wins.
+//
+// Half of that is kept: a drawing clears the cells it covers when it is drawn,
+// which is Screen.Picture, so it does cover what was there. What cannot be
+// kept is the other half — text printed into those cells afterwards takes them
+// back, and takes the drawing with it, because the alternative is text nobody
+// can read.
+//
+// It costs the opening screen of La Aventura Original its frame: picture 44 is
+// a border with the credits printed inside it, and the first credit printed
+// takes the border away. That is the trade and it is the right way round.
+//
+// Key is the number and not the image, so that a redraw after a keypress does
+// not send the whole picture to the terminal again — which over the kitty
+// protocol is the difference between a console and a slideshow.
+func (m *model) images() []tea.Image {
+	art := m.screen.art
+	if art == nil {
+		return nil
+	}
+
+	x, y, width, height := m.screen.pictureBox(art)
+
+	if !m.screen.canvas.clear(x, y, width, height) {
+		return nil
+	}
+
+	return []tea.Image{{
+		Image:  art,
+		Key:    fmt.Sprintf("picture-%d", m.screen.artNumber),
+		X:      frameLeft + x,
+		Y:      frameTop + y,
+		Width:  width,
+		Height: height,
+		Fit:    tea.FitStretch,
+	}}
+}
+
+// pictureBox is which cells of the screen a drawing covers.
+//
+// Across the top, and centred across: every drawing in the nineteen example
+// trees is the full width of its machine's screen except the Amstrad PCW's,
+// which is 512 pixels of a 720-pixel screen, and a drawing narrower than the
+// screen left against the edge reads as a drawing that has slipped. Nothing in
+// a PCW picture says where it goes — the four bytes in front of it are its
+// width and its height — so the middle is this console's answer rather than
+// one read off anything.
+func (s *Screen) pictureBox(art image.Image) (x, y, width, height int) {
+	size := art.Bounds().Size()
+
+	width = s.cells(size.X)
+
+	// Rounded up, because a drawing that ends part way down a row still owns
+	// that row: 111 pixels is fourteen character rows of which the last is
+	// mostly empty, not thirteen with seven pixels nowhere.
+	height = max((size.Y+cellHeight-1)/cellHeight, 1)
+
+	return max((s.canvas.width-width)/2, 0), 0, width, height
+}

@@ -31,6 +31,10 @@ import (
 //	; qdaad: images=gfx/scr
 //	; qdaad: sounds=gfx/wav
 //	; qdaad: loading=gfx/loading.scr
+//	; qdaad: title=La Aventura Original
+//	; qdaad: author=Andrés Samudio
+//	; qdaad: company=Aventuras AD
+//	; qdaad: copyright=(C) 1989 Aventuras AD, S.L.
 //
 // Only the header is read — everything before the first directive line — so
 // that a setting cannot hide a thousand lines into the tables, and so that
@@ -135,9 +139,22 @@ func (s *Settings) set(body, dir string) error {
 		s.Sounds = resolve(value, dir)
 	case "loading":
 		s.Loading = resolve(value, dir)
+
+	// Not paths, these four: they are what the adventure is called and who
+	// wrote it, and they go into the header of the file it is handed over as.
+	case "title":
+		s.Title = value
+	case "author":
+		s.Author = value
+	case "company":
+		s.Company = value
+	case "copyright":
+		s.Copyright = value
+
 	default:
 		return fmt.Errorf(
-			"%q is not a setting this knows; it knows charset, images, sounds and loading",
+			"%q is not a setting this knows; it knows charset, images, sounds, "+
+				"loading, title, author, company and copyright",
 			name)
 	}
 

@@ -468,6 +468,58 @@ func ao2Source(t *testing.T) string {
 	return examplePart(t, "part2")
 }
 
+// unhurried is a player with a clock, who records being made to wait.
+type unhurried struct {
+	script
+
+	waits []time.Duration
+}
+
+func (p *unhurried) Pause(d time.Duration) { p.waits = append(p.waits, d) }
+
+// PAUSE makes the player wait, and for as long as it says.
+//
+// It is the one condact whose whole effect is time passing, and it did nothing
+// at all: the table said "a console has no frames to wait for", which stopped
+// being true the moment there was a terminal to draw on. The death of La
+// Aventura Original is three messages two and three seconds apart and then a
+// screen cleared for the skull, and run with no wait the three never existed —
+// the player saw the skull and nothing else.
+//
+// Fiftieths of a second, which is the frame of every machine DAAD was written
+// for, so "PAUSE 100" is two seconds. daad_condacts.c:2093.
+func TestPauseMakesThePlayerWait(t *testing.T) {
+	// Into the initialisation, which runs once and before anything is asked:
+	// two waits of different lengths, so the test reads the number and not
+	// just the fact.
+	source := sourceWith(t, templateSource(t), "/PRO 6",
+		"/PRO 6\n\n> _       _     PAUSE 100\n                PAUSE 150\n")
+
+	player := &unhurried{script: script{lines: []string{"fin", "s"}}}
+
+	playWith(t, source, player)
+
+	require.Equal(t, []time.Duration{2 * time.Second, 3 * time.Second}, player.waits)
+}
+
+// sourceWith is a copy of a source with one thing in it replaced, for a test
+// that needs a condact no template happens to use.
+//
+// A copy and not the text, because what the compiler is given here is a path:
+// see utf8Copy, which is where these sources come from.
+func sourceWith(t *testing.T, path, old, new string) string {
+	t.Helper()
+
+	raw, err := os.ReadFile(path)
+	require.NoError(t, err)
+	require.Contains(t, string(raw), old, "the source has nothing to replace")
+
+	out := t.TempDir() + "/source.dsf"
+	require.NoError(t, os.WriteFile(out, []byte(strings.Replace(string(raw), old, new, 1)), 0o600))
+
+	return out
+}
+
 // templateSource is the blank adventure DRC ships, converted to the UTF-8 the
 // front end reads.
 func templateSource(t *testing.T) string {

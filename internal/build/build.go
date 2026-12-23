@@ -69,6 +69,11 @@ type Build struct {
 	// internal/pack/qrun.go, which is what being told is for.
 	Tokens int
 
+	// About is what the adventure is called and who wrote it, which nothing in
+	// a database says. See legacy.Settings for where it comes from and
+	// pack.QDB for what reads it.
+	About About
+
 	Database []byte
 	// Charset is the adventure's own font, or empty to use the built-in one.
 	Charset []byte
@@ -94,6 +99,19 @@ type Build struct {
 	// archive ADP reads carries them, and they share the drawings' numbering
 	// because the interpreter does.
 	Sounds map[int][]byte
+}
+
+// About is the adventure's own name and credits, carried from the source to
+// the file a release is handed over as.
+//
+// Empty fields are the usual case and not a problem: every source written
+// before this existed has none, and what reads them leaves out the lines it
+// has nothing for.
+type About struct {
+	Title     string
+	Author    string
+	Company   string
+	Copyright string
 }
 
 // Write lays the build out in a directory, making it if it is not there.
@@ -238,6 +256,21 @@ func (b Build) manifest() string {
 	fmt.Fprintf(&sb, "part      = %d\n", b.Part)
 	fmt.Fprintf(&sb, "tokens    = %d\n", b.Tokens)
 
+	// And what the adventure is, which is not what it was built for but
+	// travels with it: the file a release is handed over as puts it in its
+	// header. Written only where there is something to write, so a manifest
+	// stays as short as the adventure said.
+	for _, field := range []struct{ name, value string }{
+		{"title", b.About.Title},
+		{"author", b.About.Author},
+		{"company", b.About.Company},
+		{"copyright", b.About.Copyright},
+	} {
+		if field.value != "" {
+			fmt.Fprintf(&sb, "%-9s = %q\n", field.name, field.value)
+		}
+	}
+
 	return sb.String()
 }
 
@@ -373,6 +406,15 @@ func (b *Build) set(key, value string) error {
 		default:
 			b.Tokens = n
 		}
+
+	case "title":
+		b.About.Title = value
+	case "author":
+		b.About.Author = value
+	case "company":
+		b.About.Company = value
+	case "copyright":
+		b.About.Copyright = value
 
 	default:
 		return fmt.Errorf("%q is not something a build says about itself", key)

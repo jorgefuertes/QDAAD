@@ -1,6 +1,6 @@
 package main
 
-// What --test reads, written out in the help.
+// The language qtest reads, written out in its help.
 //
 // It is here rather than only in docs/qtest.md because the person who needs it
 // is at a terminal with a script half written, and sending them to a file in
@@ -94,10 +94,6 @@ THE ORDERS
    ASSERT CARRIED|WORN|HERE|PRESENT <object>
    ASSERT OBJECT <n> AT <location>
    ASSERT ENDED                The adventure has to have ended by here.
-   BREAKPOINT                  Stop and hand the adventure to whoever is at
-                               the terminal. CONTINUE TEST is never given to
-                               the adventure: it gives the script the
-                               adventure back, at the order after this one.
    TRACE ON | TRACE OFF        Bounds --trace to the stretch that matters.
    TIMEOUT <seconds>           How long an EXPECT that does not say waits.
                                Once per script and about the whole of it,
@@ -137,8 +133,8 @@ press fails there rather than being let through: how many pauses there are and
 where they fall is the adventure's own behaviour, and part of what a test of it
 is for. That is what the three keys at the top of the example are.
 
-   qrun -i GAME.ddb -T part1.qtest
-   qrun -i GAME.ddb -T part1.qtest --show --transcript said.txt
+   qtest -i GAME.ddb part1.qtest
+   qtest -i GAME.ddb --show --transcript said.txt part1.qtest
 
 See docs/qtest.md for the whole of it, and examples/AO/test for La Aventura
 Original played to the end.`

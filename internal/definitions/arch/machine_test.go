@@ -136,9 +136,10 @@ func TestTextSize(t *testing.T) {
 		{m: PC, rows: 25, cols: 53, known: true},
 		{m: ZX, rows: 24, cols: 42, known: true},
 		{m: NEXT, rows: 32, cols: 80, known: true},
+		{m: CPC, rows: 25, cols: 40, known: true},
 		// Not every machine is on the list, and a caller has to be able to
 		// tell a screen it does not know from a screen of nought by nought.
-		{m: CPC},
+		{m: CPM},
 	} {
 		t.Run(tc.m.String(), func(t *testing.T) {
 			rows, cols, known := tc.m.TextSize()

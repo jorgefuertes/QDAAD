@@ -69,25 +69,25 @@
 
 > _        _        AT 1
                     WINDOW 5
-                    PRINTAT 5 13
+                    PRINTAT 5 9
                     MES 77
-                    PRINTAT 7 16
+                    PRINTAT 7 13
                     MES 78
-                    PRINTAT 11 15
+                    PRINTAT 11 12
                     MES 86
-                    PRINTAT 13 17
+                    PRINTAT 13 14
                     MES 85
-                    PRINTAT 9 16
+                    PRINTAT 9 13
                     MES 88
-                    PRINTAT 10 14
+                    PRINTAT 10 11
                     MES 87
-                    PRINTAT 12 14
+                    PRINTAT 12 11
                     MES 89
-                    PRINTAT 14 13
+                    PRINTAT 14 11
                     MES 92
-                    PRINTAT 14 21
+                    PRINTAT 14 19
                     MES 93
-                    PRINTAT 17 12
+                    PRINTAT 17 8
                     MES 94
                     ANYKEY
                     WINDOW 7
@@ -110,7 +110,7 @@
 > _        _        AT 2
                     ABILITY 5 255
                     LET 53 64
-                    WINAT 14 0
+                    WINAT 13 0
 
 > _        _        AT 2
                     MOUSE 2 0   ; the old MOUSE takes 1, so the last 1 is padding and not in the database

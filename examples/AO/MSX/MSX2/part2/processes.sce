@@ -183,7 +183,7 @@
                     TIME 30 1
                     INPUT 0 4
                     WINDOW 1
-                    WINAT 14 0
+                    WINAT 11 0
 
 > _        _        AT 2
                     WINDOW 0

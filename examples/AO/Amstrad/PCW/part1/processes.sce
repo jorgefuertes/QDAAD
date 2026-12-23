@@ -48,25 +48,25 @@
                     DISPLAY 0
                     SET 40
                     WINDOW 5
-                    PRINTAT 5 6
+                    PRINTAT 5 5
                     MES 77
-                    PRINTAT 7 10
+                    PRINTAT 7 9
                     MES 78
-                    PRINTAT 11 9
+                    PRINTAT 11 8
                     MES 86
-                    PRINTAT 13 11
+                    PRINTAT 13 10
                     MES 85
-                    PRINTAT 9 11
+                    PRINTAT 9 10
                     MES 88
-                    PRINTAT 10 8
+                    PRINTAT 10 7
                     MES 87
-                    PRINTAT 12 8
+                    PRINTAT 12 7
                     MES 89
-                    PRINTAT 14 8
+                    PRINTAT 14 7
                     MES 92
-                    PRINTAT 14 16
+                    PRINTAT 14 15
                     MES 93
-                    PRINTAT 17 5
+                    PRINTAT 17 4
                     MES 94
                     ANYKEY
                     WINDOW 7

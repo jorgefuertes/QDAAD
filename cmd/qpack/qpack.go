@@ -90,14 +90,33 @@ func main() {
 				Name:  "name",
 				Usage: "The name the machine shows while loading, and the name of the files on a disk.",
 			},
+			&cli.StringFlag{
+				Name: "title",
+				Usage: "What the adventure is called, for the header of a " + pack.QDBSuffix +
+					". The source may say it already — \"; qdaad: title=\" — and this " +
+					"wins over that.",
+			},
+			&cli.StringFlag{
+				Name:  "author",
+				Usage: "Who wrote it. As --title, and the source says it with \"; qdaad: author=\".",
+			},
+			&cli.StringFlag{
+				Name:  "company",
+				Usage: "Who published it. As --title.",
+			},
+			&cli.StringFlag{
+				Name:  "copyright",
+				Usage: "The copyright line, as it should be read. As --title.",
+			},
 			&cli.BoolFlag{
 				Name: "tar",
-				Usage: "Also write the release as a .tar.gz beside it, under a " +
-					"folder of its own. For the desktop releases, which are a " +
-					"folder of files rather than a container and so have nothing " +
-					"to hand somebody: a tar is the one format that carries the " +
-					"executable bit a macOS bundle needs to still open after a " +
-					"download. DAAD READY writes one too.",
+				Usage: "Also write the release as one file beside it, under a " +
+					"folder of its own. For the releases that are a folder rather " +
+					"than a container and so have nothing to hand somebody: a tar " +
+					"is the one format that carries the executable bit a macOS " +
+					"bundle needs to still open after a download, and DAAD READY " +
+					"writes one too. Not for qrun, whose release is one file " +
+					"already.",
 			},
 			&cli.IntFlag{
 				Name:  "lines",
@@ -277,7 +296,7 @@ func run(_ context.Context, cmd *cli.Command) error {
 			at += "-" + format
 		}
 
-		out, err := write(format, at, dirs[0], release)
+		out, err := write(cmd, format, at, dirs[0], parts[0], release)
 		if err != nil {
 			return err
 		}
@@ -382,6 +401,32 @@ func writeTar(out, format string, release *pack.Release) (string, error) {
 	return at, os.WriteFile(at, body, 0o644)
 }
 
+// about is what the header of a .qdb says: what the source declared, with
+// anything named on the command line winning over it.
+//
+// The same way round as --loading and for the same reason: the source knows
+// what the adventure is, and the person packaging knows what this particular
+// build of it is for.
+func about(cmd *cli.Command, b build.Build) pack.QDBAbout {
+	pick := func(flag, said string) string {
+		if value := cmd.String(flag); value != "" {
+			return value
+		}
+
+		return said
+	}
+
+	return pack.QDBAbout{
+		Title:     pick("title", b.About.Title),
+		Author:    pick("author", b.About.Author),
+		Company:   pick("company", b.About.Company),
+		Copyright: pick("copyright", b.About.Copyright),
+		Part:      b.Part,
+		Compiler:  version.Version,
+		Built:     time.Now(),
+	}
+}
+
 // report is the table printed after a release is written, in the shape qundaad
 // prints its own: what was built, for what, and how big it came out.
 func report(
@@ -468,29 +513,8 @@ func assemble(
 
 	switch format {
 	case formatQRun:
-		body, err := pack.QRun(b.Database, int(b.Machine.BaseAddress(b.Subtarget)),
-			b.Machine.IsBigEndian(), back.Layout{Tokens: b.Tokens})
-		if err != nil {
-			return nil, err
-		}
-
-		release := pack.NewRelease(pack.File{
-			Name: name + ".qrun", Body: body,
-			Note: "database in our own container, for qrun",
-		})
-
-		// And the texts that are not in it, under the name qrun looks for:
-		// beside the database, same name, .xmb. Without it an adventure that
-		// keeps texts outside would come out playable and short of a third of
-		// what it says.
-		if len(b.XMessages) > 0 {
-			release.Add(name+".xmb",
-				fmt.Sprintf("%d bytes of texts read from outside the database",
-					len(b.XMessages)),
-				b.XMessages)
-		}
-
-		return release, nil
+		return pack.QRunRelease(b.Database, int(b.Machine.BaseAddress(b.Subtarget)),
+			b.Machine.IsBigEndian(), back.Layout{Tokens: b.Tokens}, opts)
 
 	// A directory is the recipe rather than a container for it, so every machine
 	// that is packaged at all can have one.
@@ -920,9 +944,28 @@ func noFloppyYet(machine arch.Machine, extension string) error {
 // write puts the release where it was asked for, as a directory or as the one
 // file it holds, and says where that was: the name is worked out here and the
 // report wants to show it.
-func write(format, out, from string, release *pack.Release) (string, error) {
+func write(cmd *cli.Command, format, out, from string, b build.Build,
+	release *pack.Release,
+) (string, error) {
 	if out == "" {
 		out = strings.TrimSuffix(from, string(filepath.Separator)) + "-" + format
+	}
+
+	// A qrun release is one file and only ever one file: the header that says
+	// what the adventure is, and the release behind it. There is no folder
+	// form, because what a person is handed to play has to be able to say what
+	// it is before anything opens it — and qrun reads nothing else. See
+	// pack.QDB.
+	if format == formatQRun {
+		at := strings.TrimSuffix(out, filepath.Ext(out)) + pack.QDBSuffix
+
+		body, err := pack.QDB(release, filepath.Base(strings.TrimSuffix(at, pack.QDBSuffix)),
+			about(cmd, b))
+		if err != nil {
+			return "", err
+		}
+
+		return at, os.WriteFile(at, body, 0o644)
 	}
 
 	// A folder, for the formats that are one. The three desktop releases are

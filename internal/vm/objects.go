@@ -177,7 +177,7 @@ func boolFlag(b bool) byte {
 // the manual lists, in the order it lists them.
 func (m *Machine) get(object int) {
 	if object < 0 || object >= len(m.objects) {
-		m.say(m.texts.system, msgNoneHere, true)
+		m.say(m.texts.system, msgNoneHere, false)
 		m.fail()
 
 		return
@@ -187,13 +187,13 @@ func (m *Machine) get(object int) {
 
 	switch at := m.objects[object].location; at {
 	case LocCarried, LocWorn:
-		m.say(m.texts.system, msgAlreadyHave, true)
+		m.say(m.texts.system, msgAlreadyHave, false)
 		m.fail()
 
 		return
 	default:
 		if at != m.flags[FlagPlayer] {
-			m.say(m.texts.system, msgNoneHere, true)
+			m.say(m.texts.system, msgNoneHere, false)
 			m.fail()
 
 			return
@@ -203,21 +203,21 @@ func (m *Machine) get(object int) {
 	// Both halves are true weights, so picking up a full bag is refused for
 	// what is in it. See daad_condacts.c:706, which is this same sum.
 	if m.weightCarried()+m.objectWeight(object) > int(m.flags[FlagStrength]) {
-		m.say(m.texts.system, msgTooHeavy, true)
+		m.say(m.texts.system, msgTooHeavy, false)
 		m.fail()
 
 		return
 	}
 
 	if m.carrying() >= int(m.flags[FlagMaxCarried]) {
-		m.say(m.texts.system, msgTooMany, true)
+		m.say(m.texts.system, msgTooMany, false)
 		m.fail()
 
 		return
 	}
 
 	m.move(object, LocCarried)
-	m.say(m.texts.system, msgNowHave, true)
+	m.say(m.texts.system, msgNowHave, false)
 	m.did()
 }
 
@@ -231,7 +231,7 @@ func (m *Machine) drop(object int) {
 
 	m.note(object)
 	m.move(object, m.flags[FlagPlayer])
-	m.say(m.texts.system, msgDropped, true)
+	m.say(m.texts.system, msgDropped, false)
 	m.did()
 }
 
@@ -268,23 +268,23 @@ func (m *Machine) remove(object int) {
 	// In the hands or on the floor here: the player can see it and is not
 	// wearing it, which is the refusal that names the object.
 	case at == LocCarried || at == m.flags[FlagPlayer]:
-		m.say(m.texts.system, msgNotWearing, true)
+		m.say(m.texts.system, msgNotWearing, false)
 
 	case at != LocWorn:
-		m.say(m.texts.system, msgNotWearingThat, true)
+		m.say(m.texts.system, msgNotWearingThat, false)
 
 	case !m.objects[object].wearable:
-		m.say(m.texts.system, msgCannotRemove, true)
+		m.say(m.texts.system, msgCannotRemove, false)
 
 	// Taking something off puts it in the hands, so it can be refused for the
 	// same reason picking it up would be.
 	case m.carrying() >= int(m.flags[FlagMaxCarried]):
-		m.say(m.texts.system, msgHandsFull, true)
+		m.say(m.texts.system, msgHandsFull, false)
 
 	default:
 		m.move(object, LocCarried)
 		m.setFlag(FlagCarried, byte(m.carrying()))
-		m.say(m.texts.system, msgTakenOff, true)
+		m.say(m.texts.system, msgTakenOff, false)
 		m.did()
 
 		return
@@ -368,7 +368,7 @@ func (m *Machine) listObjects(where byte, header bool) {
 
 	if len(found) == 0 {
 		if header {
-			m.say(m.texts.system, msgNothingThere, true)
+			m.say(m.texts.system, msgNothingThere, false)
 		}
 
 		return

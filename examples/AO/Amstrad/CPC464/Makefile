@@ -10,10 +10,10 @@
 #   make dist    both tapes, in dist/
 #   make test    both walkthroughs played, built in tmp/
 #   make run     one tape built and started in caprice32
-#   make qrun    one part compiled and played here, no emulator
+#   make qrun    one part drawn and played here, no emulator
 #   make clean   neither directory left behind
 #
-# QDAAD, QPACK and QRUN are overridable, so an installed build is one
+# QDAAD, QPACK, QRUN and QTEST are overridable, so an installed build is one
 # assignment away:  make dist QDAAD=qdaad QPACK=qpack
 
 .PHONY: dist build test run qrun clean
@@ -22,6 +22,7 @@ ROOT  := ../../../..
 QDAAD ?= go run $(ROOT)/cmd/qdaad
 QPACK ?= go run $(ROOT)/cmd/qpack
 QRUN  ?= go run $(ROOT)/cmd/qrun
+QTEST ?= go run $(ROOT)/cmd/qtest
 
 # caprice32 is the one built in the repository, and it is launched from its own
 # directory because -c cap32.cfg is not optional — without it the emulator
@@ -70,14 +71,14 @@ test:
 	@for part in 1 2; do \
 		$(QDAAD) compile -i part$$part/game.sce -o tmp/qtest-part$$part \
 			-f ddb -m pc -s vga -v 3 --part $$part || exit 1; \
-		$(QRUN) -i tmp/qtest-part$$part.ddb --images $(IMAGES) \
-			-T $(TESTS)/part$$part-extended.qtest \
-			-T $(TESTS)/part$$part-death-extended.qtest || exit 1; \
+		$(QTEST) -i tmp/qtest-part$$part.ddb --images $(IMAGES) \
+			$(TESTS)/part$$part-extended.qtest \
+			$(TESTS)/part$$part-death-extended.qtest || exit 1; \
 	done
-	@$(QRUN) -i tmp/qtest-part1.ddb --images $(IMAGES1) \
-		-T $(TESTS)/inventory.qtest
-	@$(QRUN) -i tmp/qtest-part2.ddb --images $(IMAGES2) \
-		-T $(TESTS)/part2-dragon-extended.qtest
+	@$(QTEST) -i tmp/qtest-part1.ddb --images $(IMAGES1) \
+		$(TESTS)/inventory.qtest
+	@$(QTEST) -i tmp/qtest-part2.ddb --images $(IMAGES2) \
+		$(TESTS)/part2-dragon-extended.qtest
 
 # Built and started, which is the whole of what it takes to look at a change.
 # The part is asked for when it is not given:  make run PART=2
@@ -102,15 +103,26 @@ run:
 	cd $(CAP32) && exec ./cap32 -c cap32.cfg -O system.model=0 \
 		-O sound.enabled=0 --autocmd="$${keys%_}" $(DIST)/AO$$part.cdt
 
-# Played here and not on the machine: qrun reads the database this tree
-# compiles and takes what you type, which is the parser, the flags and the
-# tables with no packager and no emulator in front of them. There are no
-# pictures and no character set — that is what run is for.
+# Played here and not on the machine: qrun draws this tree's adventure on the
+# terminal — its windows where the adventure put them, its drawings where the
+# drawings were — and takes what you type. No emulator and no machine, so what
+# it will not show you is the character set and the colours of this one.
+#
+# An adventure file of its own, which is the second step below and the only
+# thing qrun reads. One .qdb: a header saying what the adventure is, and behind
+# it the database in our own container, the texts kept outside it, the cover
+# and a PNG a drawing, converted from whatever this tree happens to carry. That
+# is how a PICTURE draws rather than being announced, and it is still what
+# fails a missing one exactly as a machine does.
+#
+# Compiled for this tree's own machine and not for the PC, which it used to be
+# when qrun played a bare database. The header says which machine, and that is
+# how the console knows how wide the screen it is drawing was: an adventure
+# writes past the edge on purpose and relies on the interpreter clipping it, so
+# a window given more columns than the machine had leaves text where nothing
+# ever clears it.
 #
 # The part is asked for when it is not given:  make qrun PART=2
-#
-# --images for the reason test gives it: a PICTURE naming a drawing this tree
-# has not got fails here exactly as it does on a machine.
 qrun:
 	@part="$(PART)"; \
 	while [ "$$part" != 1 ] && [ "$$part" != 2 ]; do \
@@ -118,8 +130,9 @@ qrun:
 	done; \
 	mkdir -p tmp; \
 	$(QDAAD) compile -i part$$part/game.sce -o tmp/qrun-part$$part \
-		-f ddb -m pc -s vga -v 3 --part $$part || exit 1; \
-	exec $(QRUN) -i tmp/qrun-part$$part.ddb --images $(IMAGES)
+		-f build -m cpc -v 3 --part $$part || exit 1; \
+	$(QPACK) -f qrun -o tmp/qrun-play$$part --name AO$$part tmp/qrun-part$$part || exit 1; \
+	exec $(QRUN) -i tmp/qrun-play$$part.qdb
 
 clean:
 	@rm -rf tmp dist

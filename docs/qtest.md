@@ -4,11 +4,11 @@
 
 A walkthrough is not code. It is a list of what to type and what should come
 back, written while playing, and the place for it is a file somebody can edit
-with the game open in the other window. `qrun --test` reads that file.
+with the game open in the other window. `qtest` reads that file.
 
 ```sh
 qdaad compile -i examples/AO/ZXSpectrum/+3/part1/game.sce -m pc -s vga -f ddb -o tmp/AO1
-qrun -i tmp/AO1.ddb -T examples/AO/test/part1.qtest
+qtest -i tmp/AO1.ddb examples/AO/test/part1.qtest
 ```
 
 It exits zero if every step held, and non-zero with the line that did not:
@@ -124,50 +124,6 @@ STEP "the title screen, and then the forest"
   EXPECT  "Estás en el bosque"
 END
 ```
-
-## Stopping to play
-
-`BREAKPOINT` hands the adventure to whoever is at the terminal, in the middle
-of a script, with the game in exactly the state the script got it into. That is
-what it is for: the hard part of writing a walkthrough is knowing what the
-adventure says at turn forty, and the cheapest way to find out is to be there.
-
-```qtest
-STEP "the key, shaken out of the tree"
-  INPUT  SACUDIR RAMAS
-  EXPECT "ha caido al suelo"
-END
-
-BREAKPOINT        ; have a look around before the next bit is written
-
-STEP "and on from there"
-  INPUT  COGER LLAVE
-  EXPECT "Has cogido la llave"
-END
-```
-
-What is handed over is the console a person plays on, not an imitation of one,
-so the adventure's clock and its pauses behave exactly as they do with no
-script in the way. The script does not advance a single order however many
-turns they take, and what the adventure says goes to their screen rather than
-into the report.
-
-`CONTINUE TEST` ends it. The harness reads that line and never hands it on —
-it is a word of this language and not a command of the game — and the script
-carries on at the order after the `BREAKPOINT`. Typing it at a pause does
-nothing, because a pause wants a keypress and there is no line to read out of
-one; the way out is at the next prompt.
-
-Two things are worth knowing before leaning on it. What the person said and
-what they were told stays in the buffer the `EXPECT`s read, because the rule
-everywhere here is that the buffer is what was said and not matched, and a
-breakpoint is no reason to invent an exception. And the game is wherever they
-left it, so the steps after a breakpoint are being asked about a state the
-script did not put the adventure into — which is fine while writing one, and
-not something to commit.
-
-With nobody at a terminal there is nobody to hand it to, so it says so and
-carries on. A script with a `BREAKPOINT` left in it still runs in a suite.
 
 ## Nothing here changes what the adventure does
 
@@ -303,7 +259,6 @@ nonsense in ten places instead of the truth in one.
 | `ASSERT CARRIED\|WORN\|HERE\|PRESENT <object>` | Where an object is. `PRESENT` is carried, worn or in the room, which is what the condact of that name means. |
 | `ASSERT OBJECT <n> AT <location>` | For a location that is not one of those four. |
 | `ASSERT ENDED` | The adventure has to have ended by here. |
-| `BREAKPOINT` | Stops and hands the adventure to whoever is at the terminal, who plays it from there. `CONTINUE TEST` is read by the harness, never given to the adventure, and gives the script the adventure back at the order after the breakpoint. With nobody at a terminal it says so and carries on, so a script with one left in it still runs in a suite. |
 | `TRACE ON` / `TRACE OFF` | Turns the condact trace on and off, so `--trace` covers the stretch that matters instead of the whole run. |
 | `TIMEOUT <seconds>` | How long an `EXPECT` that does not say waits. Once per script, and about the whole of it — the `EXPECT`s above the line as well as the ones below. **5** when nothing says. |
 | `SEED <n>` | Fixes the dice. |
@@ -316,11 +271,11 @@ nonsense in ten places instead of the truth in one.
 is, and `SEED` is applied before the adventure starts, because by the time the
 first step runs whatever `CHANCE` is in the opening has already been rolled.
 
-## The flags of `qrun` that go with it
+## The flags of `qtest` that go with it
 
 | Flag | What for |
 |---|---|
-| `-T`, `--test` | The script to play. Repeat it to play several. |
+| the arguments | The scripts to play, one or more. |
 | `--show` | Print what the adventure says as well as what the steps did. Off by default, because a test is about the steps. |
 | `--transcript FILE` | Everything the adventure said, kept whatever happens. The first thing to read when a step fails for a reason the report cannot show. |
 | `--seed N` | Fix the dice for the whole run. Wins over a script's own `SEED`. |
@@ -351,6 +306,13 @@ wants, and what every script did before this.
 
 ## What it cannot do
 
-No pictures and no character set: `qrun` is an interpreter, not a Spectrum. `SAVE`, `LOAD`, `RAMSAVE` and `RAMLOAD` do nothing, so a
-script cannot checkpoint and come back; a branch is a second script with the
-same `INCLUDE` at the top of it.
+No pictures and no character set here: this is `qtest`, whose whole output is a
+report, and what a screen would have shown is said in words — `[PICTURE 46]` on
+a line of its own, which is what a script can read. `qrun` draws them; see the
+README.
+
+`SAVE` and `LOAD` do nothing, so a script cannot checkpoint to a file and come
+back; a branch is a second script with the same `INCLUDE` at the top of it.
+`RAMSAVE` and `RAMLOAD` do work — they are a snapshot of the flags and the
+objects with no file in the middle — so an adventure that offers them as orders
+can be tested through them.

@@ -62,6 +62,15 @@ type MachineData struct {
 	// interpreter clamps a window to at 0x76F7. A PC is 320 by 200, which
 	// gives 53 by 25, and 53 by 25 is what the research notes record for it.
 	//
+	// The rest were read off the sources themselves. An author asks for the
+	// whole screen by asking for too much and being clamped, but the editions
+	// of La Aventura Original do not: each asks for a largest size that is its
+	// own machine's screen — 25 by 53 on the Atari and the Amiga, 25 by 40 on
+	// the Amstrad, 32 by 90 on the PCW — and each of those is the machine's
+	// resolution divided by a font that is six pixels wide on some and eight
+	// on others. Which font a machine takes is the one thing not derivable,
+	// and the numbers are what say it.
+	//
 	// Zero means we have not established them for that machine, and a caller
 	// then has to fall back on asking for more than the screen holds and
 	// trusting the interpreter to clamp. That is what every DAAD source does —
@@ -70,6 +79,16 @@ type MachineData struct {
 	// height of 25 on a 24-row screen is the kind of bet that comes back as
 	// text wrapping to the top of the window instead of scrolling.
 	textRows, textCols uint8
+
+	// pixelWidth is how wide the screen is in pixels, which beside textCols
+	// says how much of it a drawing covers: every DAAD picture is a rectangle
+	// of the machine's own screen, so one 320 pixels wide on a 320-pixel
+	// screen is the whole width of it whatever the font.
+	//
+	// Kept beside the columns rather than worked out from them, because the
+	// two do not always divide into a whole number of pixels. See ST and
+	// AMIGA.
+	pixelWidth uint16
 
 	// bigEndian reports that DDB words are stored high byte first. Only the
 	// 68000 machines.
@@ -91,17 +110,44 @@ type MachineData struct {
 }
 
 var machines = map[Machine]MachineData{
-	PC: {name: "PC", baseAddress: 0x0000, wordAligned: true, bits: 16, textRows: 25, textCols: 53},
-	ZX: {name: "ZX", baseAddress: 0x8400, bits: 8, textRows: 24, textCols: 42},
+	PC: {name: "PC", baseAddress: 0x0000, wordAligned: true, bits: 16, textRows: 25, textCols: 53, pixelWidth: 320},
+	ZX: {name: "ZX", baseAddress: 0x8400, bits: 8, textRows: 24, textCols: 42, pixelWidth: 256},
 	// Forty columns of eight pixels, which is the VIC's text screen and the
 	// reason this machine takes the eight-pixel font where every other one
 	// takes the six. legacy.Cols says forty too.
-	C64:   {name: "C64", baseAddress: 0x3880, bits: 8, textRows: 25, textCols: 40},
-	CPC:   {name: "CPC", baseAddress: 0x2880, bits: 8},
-	MSX:   {name: "MSX", baseAddress: 0x0100, bits: 8},
-	ST:    {name: "ST", baseAddress: 0x0000, bigEndian: true, wordAligned: true, bits: 16},
-	AMIGA: {name: "AMIGA", baseAddress: 0x0000, bigEndian: true, wordAligned: true, bits: 16},
-	PCW:   {name: "PCW", baseAddress: 0x0100, bits: 8},
+	C64: {name: "C64", baseAddress: 0x3880, bits: 8, textRows: 25, textCols: 40, pixelWidth: 320},
+	// Forty by twenty-five, which is mode 1 with the eight-pixel font rather
+	// than the six: 320 over 8. The sources say so — the Amstrad edition of La
+	// Aventura Original asks for "WINSIZE 24 40" and "WINSIZE 25 40" and never
+	// for more, where the editions of the 320-pixel machines that take the
+	// six-pixel font ask for 53.
+	CPC: {name: "CPC", baseAddress: 0x2880, bits: 8, textRows: 25, textCols: 40, pixelWidth: 320},
+	// Screen 2 is 256 by 192 and the font is the six-pixel one every MSX DAAD
+	// uses — MAX_COLUMNS is SCREEN_WIDTH/FONTWIDTH, FONTWIDTH is "6/8px" and
+	// SCREEN_HEIGHT is "192 or 212", in msx2daad's daad_platform_msx2.h.
+	MSX: {name: "MSX", baseAddress: 0x0100, bits: 8, textRows: 24, textCols: 42, pixelWidth: 256},
+	// The two 68000 machines are the PC's screen: 320 by 200 with the
+	// six-pixel font, 53 by 25. drf.pas:60-137 puts all three on the same
+	// number, and so does the compiler's own table in internal/front/legacy.
+	//
+	// Their editions of La Aventura Original do not centre on it. The nine
+	// lines of the title screen are placed by hand and come out three columns
+	// right of the middle, every one of them — the same measurement lands
+	// within a column of centre on the Spectrum and the Amstrad. What that is
+	// is a layout written for one screen and used on another: those sources
+	// are shared between the Amiga, the Atari and the PC in this port, and the
+	// Amiga and the Atari never printed them at all. See the trees.
+	ST: {
+		name: "ST", baseAddress: 0x0000, bigEndian: true, wordAligned: true,
+		bits: 16, textRows: 25, textCols: 53, pixelWidth: 320,
+	},
+	AMIGA: {
+		name: "AMIGA", baseAddress: 0x0000, bigEndian: true, wordAligned: true,
+		bits: 16, textRows: 25, textCols: 53, pixelWidth: 320,
+	},
+	// Ninety by thirty-two: 720 by 256 with the eight-pixel font, and the
+	// Amstrad PCW edition asks for "WINSIZE 32 90".
+	PCW: {name: "PCW", baseAddress: 0x0100, bits: 8, textRows: 32, textCols: 90, pixelWidth: 720},
 	// The real base depends on the subtarget; see the BaseAddress method.
 	ZX81: {name: "ZX81", baseAddress: 0x0000, bits: 8},
 	CPM:  {name: "CPM", baseAddress: 0x2000, bits: 8},
@@ -118,12 +164,17 @@ var machines = map[Machine]MachineData{
 	// Text is a hardware tilemap of 80 by 32, not a bitmap the interpreter
 	// draws into, so there is only ever this one size. drf.pas:126,137 on the
 	// fork branch.
-	NEXT: {name: "NEXTDAAD", baseAddress: 0x0000, bits: 8, textRows: 32, textCols: 80},
+	NEXT: {name: "NEXTDAAD", baseAddress: 0x0000, bits: 8, textRows: 32, textCols: 80, pixelWidth: 640},
 	HTML: {name: "HTML", baseAddress: 0x0000, wordAligned: true},
-	CP4:  {name: "CP4", baseAddress: 0x7080, bits: 8},
+	// The Plus/4's interpreter is the 64's reassembled — the two build their
+	// picture filenames with the same instructions in the same order — so its
+	// screen is the 64's: forty columns of eight pixels.
+	CP4: {name: "CP4", baseAddress: 0x7080, bits: 8, textRows: 25, textCols: 40, pixelWidth: 320},
 	// MSX2 is absent from the non-zero base list in drb.php, so it falls
 	// through to the default of 0. Only MSX uses 0x0100.
-	MSX2: {name: "MSX2", baseAddress: 0x0000, bits: 8},
+	// Screen 8 is 256 by 212, which the VDP can be told to give instead of 192,
+	// and the same six-pixel font as the MSX above: 42 by 26.
+	MSX2: {name: "MSX2", baseAddress: 0x0000, bits: 8, textRows: 26, textCols: 42, pixelWidth: 256},
 }
 
 func MachineNames() []string {
@@ -214,6 +265,20 @@ func (m Machine) TextSize() (rows, cols int, known bool) {
 	}
 
 	return int(data.textRows), int(data.textCols), true
+}
+
+// ScreenPixels is how wide the screen is in pixels, and whether we know.
+//
+// It goes with TextSize and is only of use beside it: what the pair says is
+// how much of the screen a drawing of so many pixels covers, counted in the
+// columns the adventure lays its windows out in.
+func (m Machine) ScreenPixels() (int, bool) {
+	data, found := machines[m]
+	if !found || data.pixelWidth == 0 {
+		return 0, false
+	}
+
+	return int(data.pixelWidth), true
 }
 
 // The subtarget only matters for ZX81, the sole machine whose base depends on

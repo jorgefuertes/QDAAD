@@ -219,7 +219,12 @@ var condacts = map[byte]func(*Machine, []byte){
 	77: func(m *Machine, a []byte) { m.say(m.texts.messages, int(a[0]), false); m.did() }, // MES
 	54: func(m *Machine, a []byte) { m.say(m.texts.system, int(a[0]), false); m.did() },   // SYSMESS
 	19: func(m *Machine, a []byte) { // DESC
-		m.say(m.texts.locations, int(arg(a, 0)), true)
+		// No newline of our own, which is what the manual's own sentence for
+		// this condact says — "prints the text for location locno. without a
+		// NEWLINE" — and what do_DESC does. The break comes from whatever is
+		// printed next, and in the game loop that is system message 33, which
+		// is "#n> ".
+		m.say(m.texts.locations, int(arg(a, 0)), false)
 		m.did()
 	},
 	// XMES, and the one the author wrote is not this: what reaches a database
@@ -228,16 +233,16 @@ var condacts = map[byte]func(*Machine, []byte){
 	120: func(m *Machine, a []byte) { m.xmessage(int(a[0]) | int(a[1])<<8) },
 
 	// ---- the turn and the game ----
-	22:  func(m *Machine, _ []byte) { m.doneOrLoop() },                                    // DONE
-	23:  func(m *Machine, _ []byte) { m.say(m.texts.system, 15, true); m.did(); m.pop() }, // OK
-	103: func(m *Machine, _ []byte) { m.done = false; m.pop() },                           // NOTDONE
-	108: func(m *Machine, _ []byte) { m.redo() },                                          // REDO
-	117: func(m *Machine, _ []byte) { m.restart = true },                                  // RESTART
-	116: func(m *Machine, a []byte) { m.skip(int(int8(a[0]))) },                           // SKIP
-	75:  func(m *Machine, a []byte) { m.push(int(a[0])) },                                 // PROCESS
-	20:  func(m *Machine, _ []byte) { m.need(m.confirm(12)) },                             // QUIT
-	21:  func(m *Machine, _ []byte) { m.end() },                                           // END
-	24:  func(m *Machine, _ []byte) { m.console.AnyKey() },                                // ANYKEY
+	22:  func(m *Machine, _ []byte) { m.doneOrLoop() },                                     // DONE
+	23:  func(m *Machine, _ []byte) { m.say(m.texts.system, 15, false); m.did(); m.pop() }, // OK
+	103: func(m *Machine, _ []byte) { m.done = false; m.pop() },                            // NOTDONE
+	108: func(m *Machine, _ []byte) { m.redo() },                                           // REDO
+	117: func(m *Machine, _ []byte) { m.restart = true },                                   // RESTART
+	116: func(m *Machine, a []byte) { m.skip(int(int8(a[0]))) },                            // SKIP
+	75:  func(m *Machine, a []byte) { m.push(int(a[0])) },                                  // PROCESS
+	20:  func(m *Machine, _ []byte) { m.need(m.confirm(12)) },                              // QUIT
+	21:  func(m *Machine, _ []byte) { m.end() },                                            // END
+	24:  func(m *Machine, _ []byte) { m.console.AnyKey() },                                 // ANYKEY
 	// PARSE carries on with the entry when the sentence made no sense, which
 	// is the opposite way round from how it reads. The loop every adventure
 	// writes is "PARSE 0 / PROCESS 2 / REDO", and process 2 is what says "I
@@ -300,7 +305,39 @@ var condacts = map[byte]func(*Machine, []byte){
 	},
 
 	100: func(m *Machine, _ []byte) { m.whatO() }, // WHATO
-	35:  nothing,                                  // PAUSE: a console has no frames to wait for
+
+	// PAUSE: value fiftieths of a second, which is the frame of every machine
+	// DAAD was written for.
+	//
+	// Nought is two things and the version decides which. In version 3 it
+	// waits for a key and puts it in flags 60 and 61; before that it is 256
+	// frames, which is what "if (!value) value = 256" means and why no
+	// adventure here writes it. daad_condacts.c:2093.
+	//
+	// The key itself is not reported, so the two flags are cleared rather than
+	// filled: vm.Console says a key was pressed and not which, and an
+	// adventure that read one here would get the last one it was told about.
+	// Nothing in the five Aventuras AD adventures writes PAUSE 0.
+	35: func(m *Machine, a []byte) {
+		const frame = time.Second / 50
+
+		if a[0] == 0 && m.db.Version() >= 3 {
+			m.console.AnyKey()
+			m.setFlag(FlagKey1, 0)
+			m.setFlag(FlagKey2, 0)
+
+			return
+		}
+
+		value := int(a[0])
+		if value == 0 {
+			value = 256
+		}
+
+		if slow, ok := m.console.(Pauser); ok {
+			slow.Pause(time.Duration(value) * frame)
+		}
+	},
 
 	// SETCO: make an object the one the messages mean by "_", without moving
 	// it or saying anything. do_SETCO is one line — referencedObject — and
@@ -325,16 +362,49 @@ var condacts = map[byte]func(*Machine, []byte){
 		m.indir.value = m.flags[a[0]]
 	},
 
+	// ---- the screen, where there is one ----
+	//
+	// Twelve condacts that do nothing on a console that is a stream of lines
+	// and are the adventure's own layout on one that is a screen. Which it is
+	// is asked at the point of use rather than decided once, for the reason
+	// vm.Display gives: qtest has no screen and the walkthroughs read what a
+	// screen would have hidden.
+	29: func(m *Machine, _ []byte) { onScreen(m, func(s Display) { s.Cls() }) },            // CLS
+	65: func(m *Machine, a []byte) { onScreen(m, func(s Display) { s.Paper(int(a[0])) }) }, // PAPER
+	66: func(m *Machine, a []byte) { onScreen(m, func(s Display) { s.Ink(int(a[0])) }) },   // INK
+	67: func(m *Machine, a []byte) { onScreen(m, func(s Display) { s.Border(int(a[0])) }) },
+	78: func(m *Machine, a []byte) { // WINDOW
+		// The flag as well as the screen, because an adventure reads it: the
+		// manual calls 63 read-only and means the author does not write it,
+		// not that nobody does. A window number that is not one of the eight
+		// changes neither — do_WINDOW returns before both.
+		if a[0] >= windowCount {
+			return
+		}
+
+		m.setFlag(FlagCurWindow, a[0])
+		onScreen(m, func(s Display) { s.Window(int(a[0])) })
+	},
+	109: func(m *Machine, _ []byte) { onScreen(m, func(s Display) { s.Centre() }) },
+	118: func(m *Machine, a []byte) { onScreen(m, func(s Display) { s.Tab(int(a[0])) }) },
+	97:  func(m *Machine, _ []byte) { onScreen(m, func(s Display) { s.SaveAt() }) },
+	98:  func(m *Machine, _ []byte) { onScreen(m, func(s Display) { s.BackAt() }) },
+	82: func(m *Machine, a []byte) { // WINAT line col
+		onScreen(m, func(s Display) { s.WinAt(int(a[0]), int(a[1])) })
+	},
+	107: func(m *Machine, a []byte) { // WINSIZE lines cols
+		onScreen(m, func(s Display) { s.WinSize(int(a[0]), int(a[1])) })
+	},
+	99: func(m *Machine, a []byte) { // PRINTAT line col
+		onScreen(m, func(s Display) { s.PrintAt(int(a[0]), int(a[1])) })
+	},
+
 	// ---- things a console has no use for, said plainly rather than omitted ----
 	18: nothing, // SFX
 	25: nothing, // SAVE
 	26: nothing, // LOAD
 	28: nothing, // DISPLAY
-	29: nothing, // CLS: a scrolling console has no screen to clear
 	64: nothing, // BEEP
-	65: nothing, // PAPER
-	66: nothing, // INK
-	67: nothing, // BORDER
 	81: nothing, // MODE
 	// TIME: how long the player gets before the tables run on without an
 	// order, in seconds, and where else the clock is allowed to run out.
@@ -349,8 +419,9 @@ var condacts = map[byte]func(*Machine, []byte){
 		m.setFlag(FlagTime, a[0])
 		m.setFlag(FlagTimeFlags, m.flags[FlagTimeFlags]&^optionMask|a[1]&optionMask)
 	},
-	// PICTURE: there is no screen, so nothing is drawn — but the asking is
-	// said, "[PICTURE 46]" on a line of its own, and remembered. See Picture.
+	// PICTURE: drawn where there is somewhere to draw it, and said in words
+	// where there is not — "[PICTURE 46]" on a line of its own. Either way it
+	// is remembered: see Picture.
 	//
 	// Said and not only remembered, because where it happens is half of what
 	// is worth knowing. Picture() answers which one was asked for last and
@@ -371,31 +442,53 @@ var condacts = map[byte]func(*Machine, []byte){
 	84: func(m *Machine, a []byte) {
 		m.picture, m.pictured = a[0], true
 
+		screen, drawn := m.console.(Illustrator)
+
 		if m.knowsPictures && !m.pictures[a[0]] {
-			m.console.Print(fmt.Sprintf("[PICTURE %d MISSING]\n", a[0]))
+			// Said only where there is no screen. On one, a drawing that is
+			// not in the release is a drawing nobody sees and a paragraph that
+			// does not get printed, which is what the machine does; a line of
+			// our own in the middle of the adventure's layout would be this
+			// console talking over it.
+			if !drawn {
+				m.console.Print(fmt.Sprintf("[PICTURE %d MISSING]\n", a[0]))
+			}
+
 			m.fail()
+
+			return
+		}
+
+		if drawn {
+			screen.Picture(int(a[0]))
 
 			return
 		}
 
 		m.console.Print(fmt.Sprintf("[PICTURE %d]\n", a[0]))
 	},
-	86:  nothing, // MOUSE
-	87:  nothing, // GFX
-	78:  nothing, // WINDOW
-	82:  nothing, // WINAT
-	107: nothing, // WINSIZE
-	109: nothing, // CENTRE
-	118: nothing, // TAB
-	97:  nothing, // SAVEAT
-	98:  nothing, // BACKAT
-	99:  nothing, // PRINTAT
+	86: nothing, // MOUSE
+	87: nothing, // GFX
 }
+
+// windowCount is how many windows DAAD has, WINDOWS_NUM in daad.h.
+const windowCount = 8
 
 // nothing is a condact a console has no use for. It is written out rather than
 // left out of the table so that the difference between "does nothing here" and
 // "not written yet" stays visible: the second is an error.
 func nothing(_ *Machine, _ []byte) {}
+
+// onScreen does something to the screen, where the console has one.
+//
+// Where it has not, nothing happens and nothing is said: these twelve are a
+// layout and not a message, so a console without a screen is not missing
+// anything a reader of its output could use. See vm.Display.
+func onScreen(m *Machine, do func(Display)) {
+	if screen, ok := m.console.(Display); ok {
+		do(screen)
+	}
+}
 
 // at is whether an object is in a given place.
 //
@@ -496,6 +589,15 @@ func (m *Machine) resetObjects() {
 
 // say prints one text of a table, with a new line after it when the condact is
 // the kind that adds one.
+// say prints one text of a table, with a new line after it only where the
+// interpreter puts one.
+//
+// Which is hardly anywhere, and getting it wrong is three blank lines down a
+// screen rather than one. The system messages carry their own break in the
+// text — "Vale.#n", "Has cogido _.#n" — so a second one here is a blank line
+// after every answer the adventure gives. The reference calls do_NEWLINE in
+// exactly three places: after MES to make MESSAGE, after the question QUIT
+// asks, and after the one END asks. Everything else prints and stops.
 func (m *Machine) say(table []string, number int, newline bool) {
 	if number < 0 || number >= len(table) {
 		return

@@ -109,7 +109,7 @@
 > _        _        AT 2
                     ABILITY 5 255
                     LET 53 64
-                    WINAT 14 0
+                    WINAT 11 0
 
 > _        _        AT 2
                     ; MOUSE taken out: msx2daad raises Game Error 5 for it

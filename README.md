@@ -12,7 +12,7 @@ shipped on in 1989, and write a tape you can play**.
 | `qundaad` | reads a DAAD database — or the disk or tape image holding it — and gives back the source that produced it |
 | `qdaad` | compiles that source back into a database |
 | `qpack` | packages a build into the tape, disk or files a machine loads |
-| `qrun` | runs a database here, without an emulator |
+| `qrun` | plays an adventure here, on the terminal, without an emulator |
 
 The round trip is not a claim, it is a target in the Makefile.
 `examples/AO/` holds La Aventura Original decompiled, converted from version 1
@@ -69,7 +69,7 @@ emulator without building it first.
 
 ## Releases
 
-`make dist` builds the four tools for six machines and puts each set in one
+`make dist` builds the five tools for six machines and puts each set in one
 archive, with a file of checksums beside them:
 
 ```text
@@ -284,7 +284,9 @@ about one source and gives a database; packaging is about a **release**, which
 is about a machine. `qpack` writes `tap`, `tzx`, `dsk`, `dir` — everything the
 machine needs as loose files — `cdt` for an Amstrad tape, `st` and `adf` for the
 two 68000 floppies, `d64` for a Commodore one, `win`, `macos` and `linux` for a PC build around ADP that
-runs on the machine you are sitting at, and `qrun`, our own container.
+runs on the machine you are sitting at, and `qrun`, which is a `.qdb`: one file with a
+header saying what the adventure is and behind it our own container and the
+drawings as PNGs, for the console player.
 
 What goes into a release beyond the database is declared by the source, so the
 same build directory packages for any of them:
@@ -1124,23 +1126,142 @@ pictures and the whole frame.
 
 ```sh
 go build -o dist/qrun ./cmd/qrun
-qrun -i GAME.qrun
+qpack -f qrun -o GAME tmp/build-part1
+qrun -i GAME.qdb
 ```
 
-It runs a version 3 database here, on the terminal, which is how a change to
-the compiler gets tried without an emulator in the way. It is not a Spectrum:
-there are no pictures and no character set, so what it is good for is the
-parser, the flags and the process tables. `TIME` and its timeout work, because
-a question with a clock on it is a thing adventures do and a thing that is
-tedious to test by hand.
+It plays a version 3 adventure here, on the terminal, which is how a change to
+the compiler gets tried without an emulator in the way.
 
-### Testing a whole adventure: `.qtest`
+What it draws is the adventure's own screen and not a scrolling transcript. The
+eight windows are the eight: `WINAT`, `WINSIZE`, `CLS`, `PRINTAT`, `TAB`,
+`CENTRE`, `SAVEAT`, `BACKAT`, `INK`, `PAPER` and `BORDER` all do what they say,
+so the opening of La Aventura Original comes out as its author laid it out —
+twelve `PRINTAT`s spread over the screen rather than one run-on sentence. It
+is drawn inside a single-line frame, which is there to say where the machine's
+screen ends: a terminal is almost never the same size, and without it a
+42-column Spectrum adventure on an eighty-column terminal is text that stops in
+the middle of nowhere.
+
+The size it asks for is the packaged one and not a number this console picked.
+The database header says which machine it was built for, so an adventure built
+for a Spectrum wants 44 by 26 and one built for a PCW 92 by 34 — the machine's
+own screen and the two columns and two rows the frame costs. Below that it says
+so and waits, and a window dragged smaller mid-game puts the warning back until
+it is dragged out again.
+
+It opens on its cover where the adventure has one, held for three seconds:
+every machine DAAD targets shows that picture while the tape or the disk goes
+in, and here the file is open before anything is drawn, so the wait is put back
+by hand or the cover would be a frame nobody sees.
+
+### The adventure file
+
+```text
+QDAAD Adventure Authoring System
+BUILD TIMESTAMP: 1798039230
+COMPILER: 1.0.18
+TITLE: La Aventura Original I: La Búsqueda
+PART: 1
+AUTHOR: Andrés Samudio
+COMPANY: Aventuras AD
+COPYRIGHT: (C) 1989 Aventuras AD, S.L.
+---
+```
+
+Plain text, a line of three hyphens, and behind it the release as a gzipped
+tar. The header is there so a file can say what it holds before anything opens
+it, which a bare `.tar.gz` cannot: a title, who wrote it, which part it is, and
+which version of these tools built it — that last one being what says which
+player can read it back. `qrun --info` reads it out and stops, without
+unpacking a thing.
+
+The header has no declared length and no padding: it ends at the first line
+that is nothing but `---`, and the gzip begins on the byte after it. None of
+the values can hold a newline, so that line cannot be anything else.
+
+What the adventure is called and who wrote it is the adventure's own, so the
+source says it the way it says its font:
+
+```text
+; qdaad: title=La Aventura Original I: La Búsqueda
+; qdaad: author=Andrés Samudio
+; qdaad: company=Aventuras AD
+; qdaad: copyright=(C) 1989 Aventuras AD, S.L.
+```
+
+`--title`, `--author`, `--company` and `--copyright` win over those, the way
+`--loading` does, because the source knows what the adventure is and the person
+packaging knows what this build of it is for.
+
+It is still a tar. The header is a fixed block, so the archive starts at an
+offset you can type:
+
+```sh
+tail -c +$(($(grep -abm1 '^---$' GAME.qdb | cut -d: -f1) + 5)) GAME.qdb | tar xzf -
+```
+
+Nothing is encrypted and nothing is hidden. `qrun` does not extract it either —
+the largest release in the example trees is under half a megabyte, so it is
+read where it lies.
+
+That the screen is the machine's and not the terminal's is not decoration
+either. DAAD clips every window to it — `_internal_windowCheck` — and the
+authors write past the edge on purpose: La Aventura Original asks its +3
+edition for a window at column four, forty wide, which on a 42-column Spectrum
+is clipped to 38 and on a hundred-column terminal is not clipped at all. The
+four columns that only exist here are text the adventure's own `CLS` never
+clears.
+
+And it shows the drawings. `qpack -f qrun` writes an adventure file of its
+own — a `.qdb`, which is the one thing this player reads — and what is in it is
+the database in our own container, the texts kept outside it, the screen it
+opens on and a PNG a drawing. PNG because
+the machine this release is for is a terminal, and a terminal draws a picture
+by being handed one: Bubble Tea sends it over kitty, sixel or iTerm2's protocol
+and falls back to half-blocks where there is none of the three. Every format
+the nineteen example trees carry converts — the Spectrum's screen, a PCX, the
+Amstrad's mode 1, both Commodores' Art Studio, the MSX2's screen 8 and the
+PCW's bitmap — and a drawing lands in the cells it had on the machine, eight
+pixels to a cell, which is why the adventure's own `WINAT 14 0` puts its text
+clear of it.
+
+What it is not is the machine. The letters are the terminal's own — a console
+does not get to change the font — so the display face a title is printed in is
+whatever the player has, and a `#g` run that was a little drawing of an object
+comes out named rather than drawn. Those glyphs are in the `.chr` beside the
+database and drawing them is a thing that could be done; it is not done yet. A terminal cannot put text over an image
+either, so a drawing whose box has anything written in it is not shown: that
+costs the opening frame of La Aventura Original and keeps the credits inside it
+readable.
+
+`TIME` and its timeout work, because a question with a clock on it is a thing
+adventures do and a thing that is tedious to test by hand. So does `PAUSE`,
+which is the one condact whose whole effect is time passing: the death of La
+Aventura Original prints three messages three seconds apart and then clears the
+screen for the skull, and answered at once the three never existed. `qtest`
+answers every `PAUSE` at once and should — a walkthrough has no eyes, and one
+that honoured them would spend its run asleep.
+
+## qtest, the walkthroughs
+
+```sh
+go build -o dist/qtest ./cmd/qtest
+```
+
+`qrun` and `qtest` were one command until they were two, for the reason `qdaad`
+and `qpack` were split: these are two jobs. One owns a terminal and a drawing
+loop and belongs to a person; the other is a batch tool whose whole output is a
+report and an exit code, and whose player is a script. Nothing in `qtest`
+draws, and nothing in `qrun` reads a script.
+
+### A walkthrough is a file: `.qtest`
 
 A walkthrough is not code. It is a list of what to type and what should come
 back, written while playing, so it lives in a file rather than in a Go test:
 
 ```sh
-qrun -i tmp/AO1.ddb -T examples/AO/test/part1.qtest
+qtest -i tmp/AO1.ddb examples/AO/test/part1.qtest
 ```
 
 ```qtest
@@ -1196,15 +1317,14 @@ A step that does not hold stops the run and `qrun` exits non-zero. One order is
 one command — `INPUT` types its words and presses return — and `KEY` is the one
 that types without sending, for the single place that wants it: a yes-or-no
 question answered with one letter. The whole language is `EXPECT`,
-`EXPECT NOT`, `KEY`, `INPUT`, `WAIT`, `DEBUG`, `ASSERT`, `BREAKPOINT`,
-`TRACE`, `TIMEOUT`, `SEED`, `INCLUDE` and `GAME` — `qrun --help` has the
-reference, and the language's own document the whole of it:
+`EXPECT NOT`, `KEY`, `INPUT`, `WAIT`, `DEBUG`, `ASSERT`, `TRACE`, `TIMEOUT`,
+`SEED`, `INCLUDE` and `GAME` — `qtest --help` has the reference, and the
+language's own document the whole of it:
 **[docs/qtest.md](docs/qtest.md)**, or [en español](docs/qtest_ES.md).
 
-`BREAKPOINT` is the one that makes writing a walkthrough bearable: it hands the
-adventure to whoever is at the terminal, in the middle of a script, with the
-game in exactly the state the script got it into. `CONTINUE TEST` gives it
-back, and the script carries on at the order after the breakpoint.
+`DEBUG` is what makes a script that does not hold worth reading: it prints a
+flag, all of them, the location, the picture, every object, or what has been
+said and not matched yet, straight into the report at the point it is written.
 
 Nothing in it changes what the adventure does, and the pauses are where that
 shows: the adventure asked for a key, so the script presses one. Deciding that

@@ -43,24 +43,24 @@
 
 > _        _        AT 0
                     WINDOW 5
-                    PRINTAT 5 6
+                    PRINTAT 5 5
                     MES 0
-                    PRINTAT 11 9
+                    PRINTAT 11 8
                     MES 107
-                    PRINTAT 13 11
+                    PRINTAT 13 10
                     MES 61
-                    PRINTAT 7 10
+                    PRINTAT 7 9
                     MES 106
-                    PRINTAT 12 8
+                    PRINTAT 12 7
                     MES 2
-                    PRINTAT 10 8
+                    PRINTAT 10 7
                     MES 6
-                    PRINTAT 14 8
+                    PRINTAT 14 7
                     MES 77
                     PRINTAT 15 9
-                    PRINTAT 17 5
+                    PRINTAT 17 4
                     MES 83
-                    PRINTAT 9 11
+                    PRINTAT 9 10
                     MES 140
                     GOTO 1
                     INPUT 6 0

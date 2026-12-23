@@ -56,25 +56,25 @@
 
 > _        _        AT 1
                     WINDOW 5
-                    PRINTAT 5 6
+                    PRINTAT 5 8
                     MES 77
-                    PRINTAT 7 10
+                    PRINTAT 7 12
                     MES 78
-                    PRINTAT 11 9
+                    PRINTAT 11 11
                     MES 86
-                    PRINTAT 13 11
+                    PRINTAT 13 13
                     MES 85
-                    PRINTAT 9 11
+                    PRINTAT 9 13
                     MES 88
-                    PRINTAT 10 8
+                    PRINTAT 10 10
                     MES 87
-                    PRINTAT 12 8
+                    PRINTAT 12 10
                     MES 89
-                    PRINTAT 14 8
+                    PRINTAT 14 10
                     MES 92
-                    PRINTAT 14 16
+                    PRINTAT 14 18
                     MES 93
-                    PRINTAT 17 5
+                    PRINTAT 17 7
                     MES 94
                     ANYKEY
                     WINDOW 7

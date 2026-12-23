@@ -37,7 +37,7 @@ const (
 	FlagDark       = 0  // non-zero when the game is dark; see also object 0
 	FlagCarried    = 1  // how many objects the player is carrying, not counting worn
 	FlagDarkF      = 28 // what the loop sets after working out whether it is dark here
-	FlagGraphics   = 29 // what the machine can do, which here is nothing
+	FlagGraphics   = 29 // what the machine can do; bit 7 is "there are graphics"
 	FlagScore      = 30
 	FlagTurns      = 31 // two bytes, little-endian, with 32
 	FlagVerb       = 33 // the verb of the sentence being answered
@@ -115,6 +115,80 @@ type Impatient interface {
 	// InputWithin is Input with a deadline. expired says the wait ran out;
 	// the line is then meaningless and the game has not ended.
 	InputWithin(limit time.Duration) (line string, more, expired bool)
+}
+
+// Illustrator is a console with somewhere to put a drawing.
+//
+// It is an extra rather than part of Console for the reason Impatient is: most
+// drivers have no screen, and a transcript is not a place to put a picture. A
+// console that cannot do this is told in words instead — "[PICTURE 46]" on a
+// line of its own, which is what every driver got before there was one that
+// could, and what a walkthrough reads.
+type Illustrator interface {
+	// Picture shows the drawing a PICTURE names. Whether it is still on the
+	// screen a turn later is the console's own business: DAAD leaves one up
+	// until something else is drawn over it.
+	Picture(number int)
+}
+
+// Pauser is a console that can make the player wait.
+//
+// PAUSE is the one condact whose whole effect is time passing. An adventure
+// uses it to let something be read before the next thing writes over it: the
+// death of La Aventura Original prints three messages two and three seconds
+// apart and then clears the screen for the skull, and run with no wait at all
+// the three never existed.
+//
+// It is an extra rather than part of Console for the reason Impatient is, and
+// more so: a script has no eyes. qtest answers every PAUSE at once and should,
+// because a walkthrough that honoured them would spend its run asleep — the
+// first part of this adventure alone would stop for a minute and a half.
+type Pauser interface {
+	// Pause waits, or comes back early if the player has gone.
+	Pause(d time.Duration)
+}
+
+// Display is a console that is a screen rather than a stream of lines.
+//
+// It is what DAAD assumes and what nothing here could offer until there was a
+// terminal under it. An adventure of 1989 does not print a paragraph and let it
+// scroll: it puts a window where it wants one, clears it, moves the cursor to a
+// line and a column and writes there, in two colours it chose. The title screen
+// of La Aventura Original is twelve PRINTATs, and read as a stream they are one
+// run-on sentence.
+//
+// Every method is one condact, and they are together in one interface rather
+// than apart because they are one thing: a console either has a screen with
+// windows on it or it has not, and the twelve that follow are meaningless on
+// their own. A console without them is told in words — the condacts go back to
+// doing nothing, which is what a walkthrough wants and what qtest gets.
+//
+// The numbers are the condacts' own operands, unchecked: a window number that
+// is not one of the eight, a column past the edge, a colour above fifteen. What
+// the machine does with a bad one is what the interpreter did, which is
+// nothing, and where that is decided is the screen and not here.
+type Display interface {
+	// Window selects which of the eight is written into.
+	Window(n int)
+	// WinAt moves the current window, WinSize resizes it, and Centre puts it
+	// in the middle of the screen across. All three put the cursor back at the
+	// window's top left.
+	WinAt(line, col int)
+	WinSize(lines, cols int)
+	Centre()
+	// Cls clears the current window.
+	Cls()
+	// PrintAt moves the cursor, Tab moves it across only, and SaveAt and
+	// BackAt keep one position between them.
+	PrintAt(line, col int)
+	Tab(col int)
+	SaveAt()
+	BackAt()
+	// Ink is what text is written in, Paper what it is written on, and Border
+	// what surrounds the screen.
+	Ink(colour int)
+	Paper(colour int)
+	Border(colour int)
 }
 
 // Watcher is told what the machine does, for a debugger, a test or a
@@ -451,10 +525,25 @@ func (m *Machine) reset() {
 	m.indir.pending = false
 	m.picture, m.pictured = 0, false
 
-	// What the machine can do. A console has no graphics and no mouse, and
-	// saying so is better than leaving an adventure to find out.
+	// What the machine can do. Bit 7 is "there are graphics", which the
+	// interpreters set for themselves at startup — flags[fGFlags] = 0b10000000
+	// in gfxSetScreenModeFlags — and which an adventure reads to lay its
+	// screen out. Here it is whether the console can draw a picture at all.
+	//
+	// It is not decoration. La Aventura Original opens with "PRINTAT 11 26",
+	// then "LT 29 128" and "PRINTAT 11 39": the first column is where the
+	// question mark goes on a machine with graphics and the second where it
+	// goes on the eighty-column text screen of an ST or an IBM, which are the
+	// only two that leave the bit clear. Said nothing, every console got the
+	// second.
 	m.flags[FlagGraphics] = 0
+	if _, draws := m.console.(Illustrator); draws {
+		m.flags[FlagGraphics] = graphicsAvailable
+	}
 }
+
+// graphicsAvailable is bit 7 of flag 29.
+const graphicsAvailable = 0x80
 
 func (m *Machine) push(process int) {
 	m.watch.Process(process, true)

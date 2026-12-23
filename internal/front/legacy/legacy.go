@@ -71,6 +71,13 @@ func Compile(filename string, opts Options) (*ddb.DDB, *Result, error) {
 		res.Settings.Loading = header.Loading
 	}
 
+	// These four have no directive to fill in beside: there is no #title, so
+	// the header comment is the only place they are ever said.
+	res.Settings.Title = header.Title
+	res.Settings.Author = header.Author
+	res.Settings.Company = header.Company
+	res.Settings.Copyright = header.Copyright
+
 	db, err := Parse(res, opts)
 	if err != nil {
 		return nil, nil, err

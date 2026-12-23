@@ -22,9 +22,11 @@ LDFLAGS := -X github.com/jorgefuertes/QDAAD/internal/version.Version=$(VERSION)
 # so does the version, which is linked in and not a symbol.
 DIST_LDFLAGS := $(LDFLAGS) -s -w
 
-# The four tools a release is made of. qrun used to be missing from dist and
-# not from build, so the downloads had three of the four this project is.
-TOOLS := qdaad qundaad qpack qrun
+# The five tools a release is made of. qrun used to be missing from dist and
+# not from build, so the downloads had three of the four this project was; and
+# qtest was inside qrun, which made the help of the one a reference manual for
+# the other.
+TOOLS := qdaad qundaad qpack qrun qtest
 
 # Where a release goes, as a person reading the download page says it rather
 # than as Go spells it: OSX and not darwin. The architectures keep Go's own
@@ -96,13 +98,13 @@ dist: lint test
 	@ls -1 dist
 
 packager:
-	@go build -ldflags "$(LDFLAGS)" -o dist/qpack ./cmd/qpack
+	@go build -trimpath -ldflags "$(DIST_LDFLAGS)" -o dist/qpack ./cmd/qpack
 
 decompiler:
-	@go build -ldflags "$(LDFLAGS)" -o dist/qundaad ./cmd/qundaad
+	@go build -trimpath -ldflags "$(DIST_LDFLAGS)" -o dist/qundaad ./cmd/qundaad
 
 compiler:
-	@go build -ldflags "$(LDFLAGS)" -o dist/qdaad ./cmd/qdaad
+	@go build -trimpath -ldflags "$(DIST_LDFLAGS)" -o dist/qdaad ./cmd/qdaad
 
 # The timeout is what internal/pack needs. ZX0 packs a picture by searching
 # every offset at every position — a quarter of a second a screen, which is what
@@ -296,18 +298,18 @@ qtest:
 	@for part in 1 2; do \
 		go run cmd/qdaad/qdaad.go compile -i "$(AO_EX)/ZXSpectrum48K/part$$part/game.sce" \
 			-o tmp/qtest-part$$part -f ddb -m pc -s vga -v 3 --part $$part; \
-		go run ./cmd/qrun -i tmp/qtest-part$$part.ddb \
-			-T examples/AO/test/part$$part.qtest \
-			-T examples/AO/test/part$$part-death.qtest \
-			-T examples/AO/test/part$$part-qdaad.qtest; \
+		go run ./cmd/qtest -i tmp/qtest-part$$part.ddb \
+			examples/AO/test/part$$part.qtest \
+			examples/AO/test/part$$part-death.qtest \
+			examples/AO/test/part$$part-qdaad.qtest; \
 		go run cmd/qdaad/qdaad.go compile -i "$(AO_EX)/+3/part$$part/game.sce" \
 			-o tmp/qtest-x-part$$part -f ddb -m pc -s vga -v 3 --part $$part; \
-		go run ./cmd/qrun -i tmp/qtest-x-part$$part.ddb \
-			-T examples/AO/test/part$$part-extended.qtest \
-			-T examples/AO/test/part$$part-death-extended.qtest; \
+		go run ./cmd/qtest -i tmp/qtest-x-part$$part.ddb \
+			examples/AO/test/part$$part-extended.qtest \
+			examples/AO/test/part$$part-death-extended.qtest; \
 	done
 	@# The xmessages, which are the one thing no edition of 1989 exercises: the
 	@# texts live outside the database and qrun picks the .XMB up beside it.
 	@go run cmd/qdaad/qdaad.go compile -i script/sources/xmessages.sce \
 		-o tmp/qtest-xmessages -f ddb -m pc -s vga256 -v 3
-	@go run ./cmd/qrun -i tmp/qtest-xmessages.ddb -T script/sources/xmessages.qtest
+	@go run ./cmd/qtest -i tmp/qtest-xmessages.ddb script/sources/xmessages.qtest

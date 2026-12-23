@@ -70,7 +70,17 @@
                     CLS
                     WINDOW 5
 
+; Back to the left before it is widened, which the sources of the other
+; machines do with a WINAT of their own and these do not.
+;
+; The credits left this window at column four or five, and the text of this
+; screen centres itself with the spaces written into message 99 — eleven of
+; them in front of "¡LA GRAN CAVERNA!", which is the middle of a window forty
+; wide counted from its left edge. Left where the credits put it, the whole
+; introduction sits those columns right of centre and wraps that much short,
+; because WINSIZE clips the forty to what is left of the screen.
 > _        _        AT 1
+                    WINAT 0 1
                     WINSIZE 25 40
                     CLS
                     MES 99

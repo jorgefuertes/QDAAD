@@ -95,6 +95,23 @@ type Settings struct {
 	// the same way the font is — a tape of 1989 was known by it — so the
 	// source names it rather than the person compiling.
 	Loading string
+
+	// What the adventure is called and who wrote it, which nothing in a
+	// database says.
+	//
+	// A DDB holds the tables and the texts and no word about itself: not the
+	// title, not the author, not the year. The 1989 releases carried that on
+	// the cassette inlay, and the title screen the adventure prints is text
+	// like any other — there is no field to read it from.
+	//
+	// So the source says it, for the same reason it says the font: it is a
+	// property of the adventure and not a choice the person compiling makes.
+	// What reads it is the .qdb a release is handed over as, whose header is
+	// the inlay. See pack.QDB.
+	Title     string
+	Author    string
+	Company   string
+	Copyright string
 }
 
 type preprocessor struct {

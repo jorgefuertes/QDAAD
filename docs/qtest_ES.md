@@ -2,11 +2,11 @@
 
 *[In English](qtest.md)*
 
-Un walkthrough no es código. Es una lista de qué teclear y qué debería contestar, escrita mientras se juega, y su sitio es un fichero que alguien pueda editar con el juego en la otra ventana. `qrun --test` lee ese fichero.
+Un walkthrough no es código. Es una lista de qué teclear y qué debería contestar, escrita mientras se juega, y su sitio es un fichero que alguien pueda editar con el juego en la otra ventana. `qtest` lee ese fichero.
 
 ```sh
 qdaad compile -i examples/AO/ZXSpectrum/+3/part1/game.sce -m pc -s vga -f ddb -o tmp/AO1
-qrun -i tmp/AO1.ddb -T examples/AO/test/part1.qtest
+qtest -i tmp/AO1.ddb examples/AO/test/part1.qtest
 ```
 
 Sale con cero si todos los pasos se cumplieron, y distinto de cero con la línea que no:
@@ -87,32 +87,6 @@ STEP "la portada, y después el bosque"
   EXPECT  "Estás en el bosque"
 END
 ```
-
-## Pararse a jugar
-
-`BREAKPOINT` le entrega la aventura a quien esté en el terminal, en medio de un guion, con la partida exactamente en el estado al que el guion la llevó. Para eso es: lo difícil de escribir un walkthrough es saber qué dice la aventura en el turno cuarenta, y la manera más barata de averiguarlo es estar allí.
-
-```qtest
-STEP "la llave, sacudida del árbol"
-  INPUT  SACUDIR RAMAS
-  EXPECT "ha caido al suelo"
-END
-
-BREAKPOINT        ; echar un ojo antes de escribir el trozo siguiente
-
-STEP "y de ahí en adelante"
-  INPUT  COGER LLAVE
-  EXPECT "Has cogido la llave"
-END
-```
-
-Lo que se entrega es la consola en la que juega una persona, no una imitación, así que el reloj de la aventura y sus pausas se comportan igual que sin guion de por medio. El guion no avanza una sola orden por muchos turnos que esa persona se tome, y lo que la aventura diga va a su pantalla y no al informe.
-
-`CONTINUE TEST` lo termina. El arnés lee esa línea y no la entrega jamás —es una palabra de este lenguaje y no una orden del juego— y el guion sigue por la orden siguiente al `BREAKPOINT`. Teclearlo en una pausa no hace nada, porque una pausa quiere una pulsación y de una pulsación no se saca una línea; la salida está en el prompt siguiente.
-
-Dos cosas que conviene saber antes de apoyarse en él. Lo que la persona dijo y lo que le contestaron se queda en el buffer que leen los `EXPECT`, porque la regla aquí es siempre que el buffer es lo dicho y no emparejado, y un breakpoint no es motivo para inventar una excepción. Y la partida se queda donde ella la dejó, así que a los pasos de después de un breakpoint se les pregunta por un estado al que el guion no llevó la aventura — que está bien mientras se escribe, y no es para dejarlo commiteado.
-
-Sin nadie en un terminal no hay a quién entregarla, así que lo dice y sigue. Un guion con un `BREAKPOINT` dentro corre igual en una tanda.
 
 ## Nada de aquí cambia lo que hace la aventura
 
@@ -209,7 +183,6 @@ Quien imprime es `END`. Llegar hasta él significa que todo lo de dentro del pas
 | `ASSERT CARRIED\|WORN\|HERE\|PRESENT <objeto>` | Dónde está un objeto. `PRESENT` es llevado, puesto o en la habitación, que es lo que significa el condacto de ese nombre. |
 | `ASSERT OBJECT <n> AT <localidad>` | Para una localidad que no sea una de esas cuatro. |
 | `ASSERT ENDED` | La aventura tiene que haber terminado llegados aquí. |
-| `BREAKPOINT` | Para y entrega la aventura a quien esté en el terminal, que juega desde ahí. `CONTINUE TEST` lo lee el arnés, no se le da nunca a la aventura, y devuelve el mando al guion en la orden siguiente al breakpoint. Sin nadie en un terminal lo dice y sigue, así que un guion con uno dentro corre igual en una tanda. |
 | `TRACE ON` / `TRACE OFF` | Enciende y apaga la traza de condactos, para que `--trace` cubra el tramo que interesa y no la ejecución entera. |
 | `TIMEOUT <segundos>` | Cuánto espera un `EXPECT` que no lo diga. Una vez por guion, y vale para todo él — también para los `EXPECT` que estén por encima de la línea. **5** cuando nadie lo dice. |
 | `SEED <n>` | Fija los dados. |
@@ -220,11 +193,11 @@ Quien imprime es `END`. Llegar hasta él significa que todo lo de dentro del pas
 
 `SEED`, `TIMEOUT`, `TEST`, `GAME` e `INCLUDE` no son pasos: se leen cuando se lee el fichero, y el `SEED` se aplica antes de que la aventura arranque, porque para cuando corre el primer paso ya se ha tirado el `CHANCE` que hubiera en la apertura.
 
-## Las opciones de `qrun` que van con esto
+## Las opciones de `qtest` que van con esto
 
 | Opción | Para qué |
 |---|---|
-| `-T`, `--test` | El guion a jugar. Repetirla para jugar varios. |
+| los argumentos | Los guiones a jugar, uno o más. |
 | `--show` | Imprime lo que la aventura dice además de lo que hicieron los pasos. Apagado por omisión, porque un test va de los pasos. |
 | `--transcript FICHERO` | Todo lo que la aventura dijo, guardado pase lo que pase. Lo primero que hay que leer cuando un paso falla por algo que el informe no puede mostrar. |
 | `--seed N` | Fija los dados de toda la tanda. Manda sobre el `SEED` del guion. |
@@ -241,4 +214,13 @@ El directorio es el que declaran las fuentes del árbol con `; qdaad: images=`, 
 
 ## Lo que no puede hacer
 
-No hay imágenes ni juego de caracteres: `qrun` es un intérprete, no un Spectrum. `SAVE`, `LOAD`, `RAMSAVE` y `RAMLOAD` no hacen nada, así que un guion no puede guardar la partida y volver; una bifurcación es un segundo guion con el mismo `INCLUDE` en la cabecera.
+Aquí no hay imágenes ni juego de caracteres: esto es `qtest`, cuya salida entera
+es un informe, y lo que habría salido en pantalla se dice con palabras —
+`[PICTURE 46]` en una línea suya, que es lo que un guion puede leer. `qrun` sí
+las dibuja: está en el README.
+
+`SAVE` y `LOAD` no hacen nada, así que un guion no puede guardar la partida en
+un fichero y volver; una bifurcación es un segundo guion con el mismo `INCLUDE`
+en la cabecera. `RAMSAVE` y `RAMLOAD` sí funcionan —son una instantánea de las
+banderas y los objetos, sin fichero de por medio—, de modo que una aventura que
+los ofrezca como órdenes se puede probar a través de ellos.
