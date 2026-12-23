@@ -96,17 +96,27 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # The nineteen of AO_TREES, split three ways. They are named here
+          # and in the Makefile both, and TestTheExampleTreesAreAllAccountedFor
+          # holds the two against the disk — a tree added to one and not the
+          # other fails that test rather than going unplayed.
           - group: desktop
-            trees: examples/AO/Desktop
+            trees: >-
+              examples/AO/Desktop/Windows examples/AO/Desktop/MacOS
+              examples/AO/Desktop/Linux
           - group: sixteen-bit
-            trees: examples/AO/Atari/ST examples/AO/Amiga
+            trees: >-
+              examples/AO/Atari/ST examples/AO/Commodore/Amiga
+              examples/AO/PC/MSDOS
           - group: eight-bit
             trees: >-
-              examples/AO/ZXSpectrum/Next examples/AO/ZXSpectrum/48
-              examples/AO/ZXSpectrum/+3 examples/AO/ZXSpectrum/+3_Extended
-              examples/AO/Amstrad/CPC examples/AO/Amstrad/CPC464
-              examples/AO/Amstrad/PCW examples/AO/PC
-              examples/AO/Commodore/64 examples/AO/MSX2
+              examples/AO/Sinclair/ZXSpectrum48K examples/AO/Sinclair/ZXSpectrum128K
+              examples/AO/Sinclair/+3 examples/AO/Sinclair/esxDOS
+              examples/AO/Sinclair/ZXUno examples/AO/Sinclair/Next
+              examples/AO/Amstrad/CPC6128 examples/AO/Amstrad/CPC464
+              examples/AO/Amstrad/PCW examples/AO/Commodore/C64
+              examples/AO/Commodore/Plus4 examples/AO/MSX/MSX1
+              examples/AO/MSX/MSX2
     steps:
       - uses: actions/checkout@v7
 
