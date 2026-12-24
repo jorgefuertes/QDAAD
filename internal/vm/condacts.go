@@ -608,7 +608,7 @@ func (m *Machine) say(table []string, number int, newline bool) {
 		text += "\n"
 	}
 
-	m.console.Print(m.fill(expand(text)))
+	m.console.Print(m.fill(expand(text, m.glyphs)))
 }
 
 // xmessage prints a text that lives outside the database.
@@ -639,7 +639,7 @@ func (m *Machine) xmessage(offset int) {
 		return
 	}
 
-	m.console.Print(m.fill(expand(text)))
+	m.console.Print(m.fill(expand(text, m.glyphs)))
 	m.did()
 }
 
@@ -697,7 +697,7 @@ func (m *Machine) fill(text string) string {
 //
 // The number is the character's code point, which for every one of these is
 // the byte the database holds, so it is the slot to look up in the .chr.
-func expand(text string) string {
+func expand(text string, glyphs bool) string {
 	if !strings.ContainsRune(text, '#') {
 		return text
 	}
@@ -737,7 +737,14 @@ func expand(text string) string {
 		at += size
 
 		if graphics && !unicode.IsUpper(r) && r != ' ' {
-			fmt.Fprintf(&out, "[UDG:%d]", r)
+			// Marked where the console can draw it, named where it cannot.
+			// A walkthrough reads the name and a player looks at the picture;
+			// what neither wants is the other one's answer.
+			if glyphs {
+				out.WriteRune(Glyph + r)
+			} else {
+				fmt.Fprintf(&out, "[UDG:%d]", r)
+			}
 
 			continue
 		}

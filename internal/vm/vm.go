@@ -129,6 +129,34 @@ type Illustrator interface {
 	// screen a turn later is the console's own business: DAAD leaves one up
 	// until something else is drawn over it.
 	Picture(number int)
+	// Glyph says the console can draw the little pictures an adventure puts
+	// in the middle of a sentence, so that they are marked rather than named.
+	// See Glyph and expand.
+	Glyph() bool
+}
+
+// Glyph is the rune that stands for one of the drawings a "#g" run puts in
+// the middle of a sentence, so that it takes one cell as it does on the
+// machine.
+//
+// A private-use code point and not the character itself: "Una llave#g,-#t" is
+// a key drawn across two cells, and the comma and the hyphen are the slots the
+// drawing lives in rather than punctuation. Printed as themselves they read as
+// a typo; named as "[UDG:44]" they take eight cells for something that takes
+// one, which moves every word after them.
+//
+// The number is the character's code point, which is the slot in the font. The
+// drawings are in the top half of it — see internal/screen, which is what
+// turns one of these back into a picture.
+const Glyph = 0xE000
+
+// GlyphOf is the slot a glyph rune stands for, and whether it is one.
+func GlyphOf(r rune) (byte, bool) {
+	if r < Glyph || r > Glyph+0xFF {
+		return 0, false
+	}
+
+	return byte(r - Glyph), true
 }
 
 // Pauser is a console that can make the player wait.
@@ -357,6 +385,10 @@ type Machine struct {
 	pictures      map[byte]bool
 	knowsPictures bool
 
+	// glyphs is whether the console can draw the little pictures a "#g" run
+	// puts in a sentence, asked once when the machine is built. See Glyph.
+	glyphs bool
+
 	// random is the dice, made on first use. It is the machine's own rather
 	// than the package-level one so that a run can be repeated: an adventure
 	// with a CHANCE in it gives a different game every time, and a test that
@@ -385,6 +417,13 @@ func New(r *ddbfile.Reader, console Console, watch Watcher) (*Machine, error) {
 	}
 
 	m := &Machine{db: r, console: console, watch: watch}
+
+	// Asked once, because it cannot change: a console either has somewhere to
+	// draw a glyph or it has not, and what it has decides whether the texts
+	// come out marked or named. See Glyph.
+	if screen, draws := console.(Illustrator); draws {
+		m.glyphs = screen.Glyph()
+	}
 
 	// The one moment a watcher and a database are both in hand. Before this,
 	// qrun has read its flags and not yet found its file.

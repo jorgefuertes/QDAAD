@@ -54,11 +54,21 @@ type model struct {
 	// showing is the cover being up, before the adventure has been started.
 	showing bool
 
+	// sharp is whether the terminal has an image protocol rather than
+	// half-blocks. See tea.ImageSupportMsg.
+	sharp bool
+
 	typed string
 	want  want
 }
 
-func (m *model) Init() tea.Cmd { return nil }
+// Init asks the terminal how it draws pictures, before anything needs one.
+//
+// Bubble Tea asks for itself the first time a view has an image, which for an
+// adventure is a drawing of a room — and by then a text may already have
+// printed one of the little pictures its sentences carry. Asked here, the
+// answer is in before the first of them. See model.glyphs.
+func (m *model) Init() tea.Cmd { return tea.RequestImageSupport }
 
 func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
@@ -109,6 +119,14 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// said no — and what a machine does then is give you back the system
 		// prompt. See do_END and _internal_exit.
 		return m, tea.Quit
+
+	case tea.ImageSupportMsg:
+		// Whether the terminal draws a picture or paints half-blocks in its
+		// place. A drawing of a room survives that; one of a key, which is a
+		// single cell, comes out as two coloured dots. See images.
+		m.sharp = msg.Protocol != tea.ImageProtocolHalfBlocks
+
+		return m, nil
 
 	case tea.KeyPressMsg:
 		return m.key(msg)
@@ -410,16 +428,16 @@ func (m *model) typedOver() (content string, x, y int) {
 func (m *model) images() []tea.Image {
 	art := m.screen.art
 	if art == nil {
-		return nil
+		return m.glyphs()
 	}
 
 	x, y, width, height := m.screen.pictureBox(art)
 
 	if !m.screen.canvas.clear(x, y, width, height) {
-		return nil
+		return m.glyphs()
 	}
 
-	return []tea.Image{{
+	return append([]tea.Image{{
 		Image:  art,
 		Key:    fmt.Sprintf("picture-%d", m.screen.artNumber),
 		X:      frameLeft + x,
@@ -427,7 +445,56 @@ func (m *model) images() []tea.Image {
 		Width:  width,
 		Height: height,
 		Fit:    tea.FitStretch,
-	}}
+	}}, m.glyphs()...)
+}
+
+// glyphs are the little drawings the texts put in the middle of a sentence,
+// one image to the cell they are in.
+//
+// One apiece and not one a run, because that is what they are: each is a
+// character of the font and takes a character's cell, so a key written across
+// two of them is two of these side by side. Key is the slot and the colours,
+// so the same drawing printed twice is sent to the terminal once.
+//
+// Nothing where the terminal has no image protocol. One cell of half-blocks is
+// two coloured dots, and two dots in the middle of a sentence read as damage;
+// the box the canvas left is a better answer, and it is in the right place.
+func (m *model) glyphs() []tea.Image {
+	if !m.sharp || m.screen.font == nil {
+		return nil
+	}
+
+	c := m.screen.canvas
+
+	var out []tea.Image
+
+	for y := range c.height {
+		for x := range c.width {
+			at := c.cells[y*c.width+x]
+
+			slot, is := glyphAt(at)
+			if !is {
+				continue
+			}
+
+			drawn := m.screen.font.at(slot, at.ink, at.paper)
+			if drawn == nil {
+				continue
+			}
+
+			out = append(out, tea.Image{
+				Image:  drawn,
+				Key:    fmt.Sprintf("glyph-%d-%d-%d", slot, at.ink, at.paper),
+				X:      frameLeft + x,
+				Y:      frameTop + y,
+				Width:  1,
+				Height: 1,
+				Fit:    tea.FitStretch,
+			})
+		}
+	}
+
+	return out
 }
 
 // pictureBox is which cells of the screen a drawing covers.

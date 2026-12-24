@@ -362,7 +362,7 @@ func (m *Machine) listObjects(where byte, header bool) {
 		}
 
 		if i < len(m.texts.objects) {
-			found = append(found, strings.TrimSpace(expand(m.texts.objects[i])))
+			found = append(found, strings.TrimSpace(expand(m.texts.objects[i], m.glyphs)))
 		}
 	}
 
@@ -487,7 +487,7 @@ func (m *Machine) objectName(capital bool) string {
 
 	// A name is read into a sentence, so whatever ended the line it was
 	// written on is not part of it.
-	name := strings.TrimRight(expand(m.texts.objects[n]), " .\n")
+	name := strings.TrimRight(expand(m.texts.objects[n], m.glyphs), " .\n")
 
 	switch article, rest := splitArticle(name, m.spanish); {
 	case article == "":

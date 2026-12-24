@@ -89,6 +89,9 @@ const (
 	// they are in the .chr beside the database — and it is not done here.
 	cellWidth  = 6
 	cellHeight = 8
+	// glyphBox is what stands in for one of the drawings a text prints, in the
+	// one cell the drawing takes. See glyphs.go.
+	glyphBox = '▫'
 	// blank is what an empty cell holds. A space would do as well; this makes
 	// a cell that was never written tell itself apart from one that holds a
 	// space, which is the difference between a window that was cleared and one
@@ -493,6 +496,15 @@ func (c *canvas) render() string {
 		for x := range c.width {
 			at := c.cells[y*c.width+x]
 
+			// A cell holding one of the drawings a text prints keeps a box
+			// rather than the rune itself, which is a private-use code point
+			// no font has. The drawing goes over it where there is a terminal
+			// that can draw one; where there is not, the box is what is left
+			// and it is in the right cell. See glyphs.go.
+			if _, is := glyphAt(at); is {
+				at.ch = glyphBox
+			}
+
 			if at.ink != ink {
 				out.WriteString(foreground(at.ink))
 
@@ -524,7 +536,12 @@ func (c *canvas) text() string {
 
 	for y := range c.height {
 		for x := range c.width {
-			out.WriteRune(c.cells[y*c.width+x].ch)
+			at := c.cells[y*c.width+x]
+			if _, is := glyphAt(at); is {
+				at.ch = glyphBox
+			}
+
+			out.WriteRune(at.ch)
 		}
 
 		if y < c.height-1 {

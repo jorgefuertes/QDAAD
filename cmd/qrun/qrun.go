@@ -104,6 +104,12 @@ func run(_ context.Context, cmd *cli.Command) error {
 	if rows, cols, known := machine.TextSize(); known {
 		pixels, _ := machine.ScreenPixels()
 		s.Machine(rows, cols, pixels)
+
+		// And the font, for the drawings its texts print in the middle of a
+		// sentence. As wide as a character of that machine, which is its
+		// screen over the columns it holds — six on a Spectrum, eight on an
+		// Amstrad — because a drawing is a character and sits in one cell.
+		s.Charset(adventure.Files[pack.QRunCharsetName], pixels/cols)
 	}
 
 	return s.Play(func(c vm.Console) error {

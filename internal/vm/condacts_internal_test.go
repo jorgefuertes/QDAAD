@@ -235,9 +235,42 @@ func TestTheGraphicsHalfIsEitherALetterOrADrawing(t *testing.T) {
 		},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			require.Equal(t, c.want, expand(c.text))
+			require.Equal(t, c.want, expand(c.text, false))
 		})
 	}
+}
+
+// And where the console can draw one, a sprite is one cell and not its name.
+//
+// Eight cells of "[UDG:44]" for something that is one on the machine moves
+// every word after it: the line wraps where it never wrapped, and a window
+// sized for the screen it was written for comes out short. The letters of the
+// display face are not touched either way — they are the words they spell.
+func TestADrawingIsOneCellWhereItCanBeDrawn(t *testing.T) {
+	for _, c := range []struct{ name, text, want string }{
+		{
+			name: "a drawing is a cell apiece",
+			text: "Una llave#g#f,-#t",
+			want: "Una llave " + string(rune(Glyph+',')) + string(rune(Glyph+'-')),
+		},
+		{
+			name: "and a title is still its letters",
+			text: "#gAVENTURA ORIGINAL I#t",
+			want: "AVENTURA ORIGINAL I",
+		},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			require.Equal(t, c.want, expand(c.text, true))
+		})
+	}
+
+	// And it comes back out as the slot it names.
+	slot, is := GlyphOf(Glyph + ',')
+	require.True(t, is)
+	require.Equal(t, byte(','), slot)
+
+	_, is = GlyphOf('a')
+	require.False(t, is)
 }
 
 // The dwarf's axe, which is the bug this was found as.

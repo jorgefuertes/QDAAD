@@ -53,6 +53,9 @@ const (
 	// named and not numbered because nothing asks for it by number: no condact
 	// names it and the player shows it once, on the way in.
 	QRunCoverName = "loading" + QRunPictureSuffix
+	// QRunCharsetName is the adventure's own font, which is where the little
+	// drawings a "#g" run prints come from. See internal/screen.
+	QRunCharsetName = "charset.chr"
 	// zxScreenSize is a Spectrum screen, and zxPixelPlane where its colours
 	// start.
 	zxScreenSize = 6912

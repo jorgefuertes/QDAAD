@@ -123,6 +123,16 @@ func QRunRelease(
 		release.Add(QRunCoverName, "the cover, held for three seconds before the game", cover)
 	}
 
+	// The font, because the drawings an adventure puts in the middle of a
+	// sentence live in it: the top half of a .chr is where "Una llave#g,-#t"
+	// goes to find its key. Two kilobytes, and without them those two cells
+	// are two empty boxes.
+	if len(opts.Charset) > 0 {
+		release.Add(QRunCharsetName,
+			fmt.Sprintf("%d bytes of font, for the drawings in the texts", len(opts.Charset)),
+			opts.Charset)
+	}
+
 	numbers := make([]int, 0, len(opts.Images))
 	for n := range opts.Images {
 		numbers = append(numbers, n)
@@ -141,7 +151,7 @@ func QRunRelease(
 		release.Add(QRunPictureName(n), fmt.Sprintf("picture %d, as a PNG", n), picture)
 	}
 
-	release.Owns("*"+QRunPictureSuffix, "*.qrun", "*.xmb", QRunCoverName)
+	release.Owns("*"+QRunPictureSuffix, "*.qrun", "*.xmb", QRunCoverName, QRunCharsetName)
 
 	return release, nil
 }

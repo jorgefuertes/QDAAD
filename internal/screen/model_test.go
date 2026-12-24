@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jorgefuertes/QDAAD/internal/vm"
+
 	tea "charm.land/bubbletea/v2"
 	"github.com/stretchr/testify/require"
 )
@@ -255,6 +257,40 @@ func TestTheCoverIsHeldBeforeTheAdventure(t *testing.T) {
 	m.Update(shownMsg{})
 	require.Equal(t, 1, starts, "it never started")
 	require.False(t, m.showing)
+}
+
+// A drawing a text prints is one image in the one cell it takes, and only
+// where the terminal can draw one.
+//
+// Half-blocks in a single cell are two coloured dots, which in the middle of a
+// sentence read as damage; the box the canvas left is better and is in the
+// right place either way. What must not change is the width: the cell is the
+// cell whether anything is drawn in it or not.
+func TestAGlyphIsOneCellDrawnOrNot(t *testing.T) {
+	s := New()
+	s.Machine(24, 42, 256)
+
+	font := make([]byte, 256*8)
+	font[(','+graphicsHalf)*8] = 0xFC
+	s.Charset(font, 6)
+
+	m := &model{start: func() {}, screen: s}
+	m.Update(tea.WindowSizeMsg{Width: 46, Height: 26})
+	s.Print("Una llave " + string(rune(vm.Glyph+',')))
+
+	// Without an image protocol: a box, and nothing sent to the terminal.
+	require.Contains(t, s.canvas.text(), "Una llave ▫")
+	require.Empty(t, m.View().Images)
+
+	// With one: the same cell, and the drawing over it.
+	m.Update(tea.ImageSupportMsg{Protocol: tea.ImageProtocolKitty, CellWidth: 10, CellHeight: 20})
+
+	images := m.View().Images
+	require.Len(t, images, 1)
+	require.Equal(t, 1, images[0].Width)
+	require.Equal(t, 1, images[0].Height)
+	require.Equal(t, frameLeft+10, images[0].X, "it is not over the cell the glyph is in")
+	require.Contains(t, s.canvas.text(), "Una llave ▫", "the cell moved")
 }
 
 func size(s *Screen) [2]int {

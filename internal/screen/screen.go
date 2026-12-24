@@ -87,6 +87,10 @@ type Screen struct {
 	// cover is the screen held before the adventure starts. See Cover.
 	cover image.Image
 
+	// font is the adventure's own, for the drawings its texts print. See
+	// glyphs.go.
+	font *glyphs
+
 	// rows and cols are the machine's own screen and pixels how wide it is in
 	// pixels, nought when they are not known. See Machine.
 	rows, cols, pixels int
@@ -177,6 +181,19 @@ const CoverFor = 3 * time.Second
 
 // Cover is the screen to hold before the adventure starts, or nothing.
 func (s *Screen) Cover(art image.Image) { s.cover = art }
+
+// Charset is the adventure's own font and how wide a character of its machine
+// is, which is what the drawings in its texts are read out of. See glyphs.go.
+func (s *Screen) Charset(font []byte, width int) { s.font = newGlyphs(font, width) }
+
+// Glyph is vm.Illustrator: whether a drawing in the middle of a sentence is
+// marked for this console to draw or named for a reader.
+//
+// It is the font that decides and not the terminal. A release with none has
+// nothing to draw either way, and one that has it is better off with the cell
+// the drawing takes even where the terminal cannot fill it — the words after
+// it are then where the author put them. See model.images.
+func (s *Screen) Glyph() bool { return s.font != nil }
 
 // Drawings hands over the release's pictures, which is what makes this a
 // vm.Illustrator rather than a console that prints "[PICTURE 46]".
