@@ -388,6 +388,21 @@ func (c *canvas) erase(x, y, w, h int) {
 	}
 }
 
+// paper is what the screen is on, which is the colour of its top left corner.
+//
+// Taken from a cell rather than from a window, because a window is whichever
+// one the adventure is writing into at this instant and the screen is not: it
+// was cleared to a colour once and that is what is behind everything. The
+// corner is the plainest cell to ask, and under a drawing it is the paper
+// erase left there.
+func (c *canvas) paper() byte {
+	if len(c.cells) == 0 {
+		return defaultPaper
+	}
+
+	return c.cells[0].paper
+}
+
 // clear says whether a rectangle of the screen has nothing written in it.
 //
 // It is what decides whether a drawing can be shown: see model.images.
@@ -464,6 +479,15 @@ func wordLength(text string) int {
 // here — and on the 8-bit machines, whose order is the Spectrum's, it is the
 // one place this console is its own machine rather than theirs.
 func foreground(n byte) string {
+	// The colour every window starts in is not a colour: it is "the adventure
+	// has not said", and what a terminal writes in when nobody has said is
+	// its own. Asking for white would be this console choosing, and on a
+	// terminal whose text is grey the adventure would be the one thing on the
+	// screen in a different white.
+	if n == defaultInk {
+		return "\x1b[39m"
+	}
+
 	n &= 15
 	if n < 8 {
 		return fmt.Sprintf("\x1b[%dm", 30+n)
@@ -473,6 +497,14 @@ func foreground(n byte) string {
 }
 
 func background(n byte) string {
+	// The same, and it shows more. Colour 0 is "black" and a terminal paints
+	// it the black of its palette, which is almost never the background of
+	// its theme: a screen filled with it is a black rectangle sitting in a
+	// window of dark grey.
+	if n == defaultPaper {
+		return "\x1b[49m"
+	}
+
 	n &= 15
 	if n < 8 {
 		return fmt.Sprintf("\x1b[%dm", 40+n)

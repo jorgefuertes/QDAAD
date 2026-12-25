@@ -401,8 +401,14 @@ var condacts = map[byte]func(*Machine, []byte){
 
 	// ---- things a console has no use for, said plainly rather than omitted ----
 	18: nothing, // SFX
-	25: nothing, // SAVE
-	26: nothing, // LOAD
+	// SAVE and LOAD: a position kept under a name, where the console has
+	// somewhere to keep one. See savegame.go.
+	//
+	// The operand is the "opt" of the manual, which chose between tape and
+	// disc on the machines that had both. The reference steps over it without
+	// reading it and so does this: there is one place a position goes here.
+	25: func(m *Machine, _ []byte) { m.save() },
+	26: func(m *Machine, _ []byte) { m.load() },
 	28: nothing, // DISPLAY
 	64: nothing, // BEEP
 	81: nothing, // MODE

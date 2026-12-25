@@ -2,6 +2,7 @@ package screen
 
 import (
 	"image"
+	"image/color"
 	"strings"
 	"testing"
 
@@ -156,8 +157,27 @@ func TestTheGameScreenIsTheSizeOfTheTerminal(t *testing.T) {
 	// terminal exactly.
 	drawn := strings.Split(m.View().Content, "\n")
 	require.Len(t, drawn, MinHeight)
-	require.True(t, strings.HasPrefix(drawn[0], "┌"))
-	require.True(t, strings.HasSuffix(drawn[MinHeight-1], "┘"))
+	require.Contains(t, drawn[0], "┌")
+	require.Contains(t, drawn[MinHeight-1], "┘")
+}
+
+// The frame is on the screen's own paper and not the terminal's.
+//
+// A strip of the terminal's background between the frame and the adventure's
+// reads as a gap that is not there: what the player should see is one screen
+// with a line around it.
+func TestTheFrameIsOnTheScreensPaper(t *testing.T) {
+	m := &model{start: func() {}, screen: New()}
+	m.Update(tea.WindowSizeMsg{Width: MinWidth, Height: MinHeight})
+
+	m.screen.Window(0)
+	m.screen.Paper(4)
+	m.screen.Cls()
+
+	top := strings.Split(m.View().Content, "\n")[0]
+	require.True(t, strings.HasPrefix(top, background(4)),
+		"the top of the frame is not on the paper the screen was cleared to")
+	require.Contains(t, top, "┌")
 }
 
 // The terminal an adventure asks for is the screen of the machine it was built
@@ -282,8 +302,15 @@ func TestAGlyphIsOneCellDrawnOrNot(t *testing.T) {
 	require.Contains(t, s.canvas.text(), "Una llave ▫")
 	require.Empty(t, m.View().Images)
 
-	// With one: the same cell, and the drawing over it.
+	// With one but no colour from the terminal: still nothing. A glyph in a
+	// colour this console picked would belong to neither the adventure nor
+	// the terminal, and the box says the same and claims less.
 	m.Update(tea.ImageSupportMsg{Protocol: tea.ImageProtocolKitty, CellWidth: 10, CellHeight: 20})
+	require.Empty(t, m.View().Images, "it drew in a colour nobody chose")
+
+	// And with the colour the terminal writes in: the same cell, and the
+	// drawing over it.
+	m.Update(tea.ForegroundColorMsg{Color: color.RGBA{R: 0xD0, G: 0xD0, B: 0xD0, A: 0xFF}})
 
 	images := m.View().Images
 	require.Len(t, images, 1)

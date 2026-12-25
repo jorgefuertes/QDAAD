@@ -24,6 +24,7 @@ import (
 	"bytes"
 	"fmt"
 	"image"
+	"image/color"
 	"image/png"
 	"sync"
 	"time"
@@ -90,6 +91,10 @@ type Screen struct {
 	// font is the adventure's own, for the drawings its texts print. See
 	// glyphs.go.
 	font *glyphs
+
+	// saves is where a saved position goes, or nothing where the adventure
+	// was opened from somewhere there is nowhere to put one. See saves.go.
+	saves *saveFolder
 
 	// rows and cols are the machine's own screen and pixels how wide it is in
 	// pixels, nought when they are not known. See Machine.
@@ -185,6 +190,14 @@ func (s *Screen) Cover(art image.Image) { s.cover = art }
 // Charset is the adventure's own font and how wide a character of its machine
 // is, which is what the drawings in its texts are read out of. See glyphs.go.
 func (s *Screen) Charset(font []byte, width int) { s.font = newGlyphs(font, width) }
+
+// Writes is what the terminal writes in, which is the colour a drawing takes
+// where the adventure has not chosen one. See glyphs.at.
+func (s *Screen) Writes(ink color.Color) {
+	if s.font != nil {
+		s.font.terminal = ink
+	}
+}
 
 // Glyph is vm.Illustrator: whether a drawing in the middle of a sentence is
 // marked for this console to draw or named for a reader.

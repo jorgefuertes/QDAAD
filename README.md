@@ -1155,6 +1155,38 @@ every machine DAAD targets shows that picture while the tape or the disk goes
 in, and here the file is open before anything is drawn, so the wait is put back
 by hand or the cover would be a frame nobody sees.
 
+### Saving a game
+
+`SAVE` and `LOAD` do what the manual says and keep what `RAMSAVE` keeps: every
+flag and where every object is. The file goes in a `saves` folder beside the
+`.qdb`, named after the player with `.save` after it, so an adventure and its
+games travel together.
+
+The messages are the manual's. `SAVE` asks with system message 60 and refuses a
+name that is not letters, digits, underscores or hyphens — at most 25 of
+them — with 59. A disk with no room is 58, and anything else is 57 with the
+reason printed under it. `LOAD` lists the ten most recent positions before it
+asks which.
+
+One message is not the manual's: **21 is a position that is not there**. It is
+here because the reference has nothing better — a name that was never saved
+under comes out of `do_LOAD` as "I/O error" and a restarted game, and
+mistyping a filename should not cost you the game you are in. A file that *is*
+there and will not be read still ends the game, which is what the reference
+does.
+
+21 took finding. 53 was the obvious guess, being empty in every edition of La
+Aventura Original, and it is wrong: the manual gives it to `LISTAT` — "if any
+objects are present then they are listed, otherwise SM53 ('nothing.') is
+printed" — so an adventure with it filled in says "file not found" on every
+turn with nothing on the floor. 21 is empty in all thirty-eight of this port's
+message files, no table prints it, the manual never names it, and what DAAD
+meant it for is the score report that no interpreter here writes.
+
+An adventure built for qrun should fill 21 in. One that leaves it empty prints
+nothing and carries on, which is better than what it replaced and worse than a
+sentence.
+
 ### The adventure file
 
 ```text

@@ -89,6 +89,10 @@ func run(_ context.Context, cmd *cli.Command) error {
 	s := screen.New()
 	s.Drawings(adventure.Files)
 
+	// And where a saved position goes: a folder beside the file the adventure
+	// came out of, so that the two travel together.
+	s.Saves(cmd.String("input"))
+
 	// The screen the release opens on, where it carries one. See
 	// screen.CoverFor for why it is held rather than loaded behind.
 	cover, err := screen.ReadCover(adventure.Files)

@@ -316,6 +316,38 @@ El tamaño que pide es el empaquetado y no un número que haya elegido esta cons
 
 Abre con su portada cuando la aventura la tiene, tres segundos: en toda máquina a la que apunta DAAD esa imagen es lo que miras mientras entra la cinta o el disco, y aquí el fichero ya está abierto antes de dibujar nada, así que la espera se repone a mano o la portada sería un fotograma que nadie ve.
 
+### Grabar la partida
+
+`SAVE` y `LOAD` hacen lo que dice el manual y guardan lo mismo que `RAMSAVE`:
+todas las banderas y dónde está cada objeto. El fichero va a una carpeta
+`saves` junto al `.qdb`, con el nombre que diera el jugador y `.save` detrás,
+así que una aventura y sus partidas viajan juntas.
+
+Los mensajes son los del manual. `SAVE` pregunta con el mensaje de sistema 60 y
+rechaza con el 59 un nombre que no sean letras, dígitos, subrayados o
+guiones —como mucho 25—. Un disco sin sitio es el 58, y cualquier otra cosa el
+57 con el motivo impreso debajo. `LOAD` lista las diez partidas más recientes
+antes de preguntar cuál.
+
+Un mensaje no es del manual: **el 21 es una partida que no está**. Está aquí
+porque la referencia no tiene nada mejor —un nombre bajo el que nunca se grabó
+sale de `do_LOAD` como «error de entrada/salida» y la partida reiniciada, y
+equivocarse tecleando un nombre no debería costar la partida que llevas—. Un
+fichero que sí está y no se puede leer sigue acabando la partida, que es lo
+que hace la referencia.
+
+Encontrar el 21 costó. El 53 era la suposición obvia, porque está vacío en
+todas las ediciones de La Aventura Original, y es la equivocada: el manual se
+lo da a `LISTAT` —«si hay objetos se listan; si no, se imprime el SM53
+("nothing.")»—, así que una aventura con él relleno dice «fichero no
+encontrado» en cada turno en que no hay nada en el suelo. El 21 está vacío en
+los treinta y ocho ficheros de mensajes de este port, ninguna tabla lo
+imprime, el manual no lo nombra y para lo que DAAD lo reservaba —el informe de
+puntuación— no hay intérprete aquí que lo escriba.
+
+Una aventura hecha para qrun debería rellenar el 21. La que lo deje vacío no
+imprime nada y sigue, que es mejor que lo que sustituye y peor que una frase.
+
 ### El fichero de aventura
 
 ```text

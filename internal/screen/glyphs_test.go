@@ -29,24 +29,50 @@ func TestAGlyphComesOutOfTheTopHalfOfTheFont(t *testing.T) {
 
 	g := newGlyphs(font, 6)
 
-	drawn := g.at(',', 7, 0)
+	drawn := g.at(',', 7)
 	require.NotNil(t, drawn)
 	require.Equal(t, 6, drawn.Bounds().Dx(), "as wide as a character of the machine")
 	require.Equal(t, 8, drawn.Bounds().Dy())
 
-	ink, paper := zxPalette(7), zxPalette(0)
-
 	for x := range 6 {
-		require.Equal(t, color.Color(ink), drawn.At(x, 0),
+		require.Equal(t, color.Color(zxPalette(7)), drawn.At(x, 0),
 			"the top row of the key is not drawn at column %d", x)
 	}
 
-	require.Equal(t, color.Color(paper), drawn.At(0, 1),
-		"something was drawn where the font says nothing")
+	// And what the font says nothing about is transparent, so the cell the
+	// console already painted shows through: the paper of a cell is an ANSI
+	// colour and what that looks like is the terminal's to decide.
+	_, _, _, alpha := drawn.At(0, 1).RGBA()
+	require.Zero(t, alpha, "the glyph has a background of its own")
 
 	// Drawn once: the same key printed twice is one picture.
-	require.Same(t, drawn, g.at(',', 7, 0))
-	require.NotSame(t, drawn, g.at(',', 2, 0), "a different ink is a different picture")
+	require.Same(t, drawn, g.at(',', 7))
+	require.NotSame(t, drawn, g.at(',', 2), "a different ink is a different picture")
+}
+
+// Where the adventure has not chosen an ink, the colour is the terminal's and
+// not one of ours — and until the terminal has said, nothing is drawn.
+//
+// The letters beside the drawing are in that colour and nothing here can know
+// what it is: a glyph in white of our own on a terminal that writes in grey is
+// the one thing on the screen belonging to neither.
+func TestTheDefaultInkIsTheTerminalsOrNothing(t *testing.T) {
+	font := make([]byte, 256*8)
+	font[(','+graphicsHalf)*8] = 0xFC
+
+	g := newGlyphs(font, 6)
+
+	require.Nil(t, g.at(',', defaultInk), "it drew in a colour nobody chose")
+
+	// An ink the adventure asked for is drawn whatever the terminal says,
+	// because that one is the adventure's.
+	require.NotNil(t, g.at(',', 2))
+
+	g.terminal = color.NRGBA{R: 0xD0, G: 0xD0, B: 0xD0, A: 0xFF}
+
+	drawn := g.at(',', defaultInk)
+	require.NotNil(t, drawn)
+	require.Equal(t, color.Color(g.terminal), drawn.At(0, 0))
 }
 
 // A release with no font draws nothing and says so, which is what makes the
@@ -76,7 +102,7 @@ func TestTheRealFontHasTheBottleWhereTheTextSaysItIs(t *testing.T) {
 	// for. Both have something in them, and the hollow bottle and the one with
 	// water are different drawings.
 	for _, slot := range []byte{'&', '\''} {
-		drawn := g.at(slot, 7, 0)
+		drawn := g.at(slot, 7)
 		require.NotNil(t, drawn, "slot %q is empty", slot)
 	}
 

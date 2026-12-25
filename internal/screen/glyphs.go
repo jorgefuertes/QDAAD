@@ -45,19 +45,22 @@ type glyphs struct {
 	// width is how many of the eight bits of a row are the character.
 	width int
 
+	// terminal is what the terminal writes in, asked of it rather than
+	// chosen here. See at.
+	terminal color.Color
+
 	// drawn are the ones already built, by slot and by the colours they were
 	// wanted in: an adventure that prints the same key twice draws it once.
 	drawn map[glyphKey]image.Image
 }
 
-// glyphKey is one glyph in one pair of colours.
+// glyphKey is one glyph in one colour.
 //
-// The colours are part of it because a glyph is text: it is printed in the
-// window's ink on its paper, the way a letter is, so the same key in a
-// different window is a different picture.
+// The ink is part of it because a glyph is text: it is printed in the window's
+// ink the way a letter is, so the same key in a different window is a
+// different picture. The paper is not, because a glyph has none — see at.
 type glyphKey struct {
-	slot       byte
-	ink, paper byte
+	slot, ink byte
 }
 
 const (
@@ -79,14 +82,43 @@ func newGlyphs(font []byte, width int) *glyphs {
 	return &glyphs{font: font, width: width, drawn: map[glyphKey]image.Image{}}
 }
 
-// at is the picture of one slot, in one pair of colours, or nothing where the
-// font has no such glyph.
-func (g *glyphs) at(slot, ink, paper byte) image.Image {
+// at is the picture of one slot, in one ink, or nothing where it cannot be
+// drawn without choosing a colour nobody asked for.
+//
+// # The paper
+//
+// Transparent, and not a colour of ours. The paper of a cell is written as an
+// ANSI colour and what that looks like is the terminal's to decide: colour 0
+// is "black" and almost every theme paints it a dark grey. Filled in here with
+// the black of the table below, a glyph came out as a black stamp on a grey
+// line — the one thing about it that had to match was the one thing that could
+// not be known. Left transparent, the cell the console already painted shows
+// through. Bubble Tea sends the picture as a PNG with its alpha for kitty and
+// iTerm2, and sixel has a transparent colour of its own.
+//
+// # The ink
+//
+// The same question and the same answer. Where the adventure has chosen an
+// ink — anything but the one every window starts in — that choice is honoured
+// out of the table below, because a drawing printed in red is the adventure
+// saying red. Where it has not, the colour is the terminal's own, asked of it
+// with tea.RequestForegroundColor rather than guessed at: the letters beside
+// the drawing are in that colour and nothing here can know what it is.
+//
+// And where the terminal never answered, nothing is drawn at all. A glyph in
+// a colour this console picked would be the one thing on the screen that
+// belongs to neither the adventure nor the terminal; the box the canvas left
+// says the same and claims less. See model.glyphs.
+func (g *glyphs) at(slot, ink byte) image.Image {
 	if g == nil {
 		return nil
 	}
 
-	key := glyphKey{slot: slot, ink: ink, paper: paper}
+	if ink == defaultInk && g.terminal == nil {
+		return nil
+	}
+
+	key := glyphKey{slot: slot, ink: ink}
 	if drawn, built := g.drawn[key]; built {
 		return drawn
 	}
@@ -97,9 +129,12 @@ func (g *glyphs) at(slot, ink, paper byte) image.Image {
 		return nil
 	}
 
-	out := image.NewRGBA(image.Rect(0, 0, g.width, glyphRows))
+	out := image.NewNRGBA(image.Rect(0, 0, g.width, glyphRows))
 
-	on, off := zxPalette(ink), zxPalette(paper)
+	on := color.Color(zxPalette(ink))
+	if ink == defaultInk {
+		on = g.terminal
+	}
 
 	for y := range glyphRows {
 		row := g.font[from+y]
@@ -107,8 +142,6 @@ func (g *glyphs) at(slot, ink, paper byte) image.Image {
 		for x := range g.width {
 			if row&(0x80>>x) != 0 {
 				out.Set(x, y, on)
-			} else {
-				out.Set(x, y, off)
 			}
 		}
 	}
@@ -118,13 +151,15 @@ func (g *glyphs) at(slot, ink, paper byte) image.Image {
 	return out
 }
 
-// zxPalette is one of the sixteen a cell is written in, as a modern screen
+// zxPalette is one of the sixteen a glyph is drawn in, as a modern screen
 // shows them.
 //
-// The same table and the same order the canvas renders text with — see
-// foreground — because a glyph is text: it has to come out in the colours the
-// letters beside it did, or it reads as something pasted in.
-func zxPalette(n byte) color.RGBA {
+// The same order the canvas writes text in — see foreground — because a glyph
+// is text and has to come out in the colour the letters beside it did. It is
+// our own table and not the terminal's, which is a difference that shows only
+// where an adventure prints a drawing in a colour: the letters are in the
+// terminal's idea of that colour and the drawing in ours.
+func zxPalette(n byte) color.NRGBA {
 	inks := [16][3]uint8{
 		{0x00, 0x00, 0x00},
 		{0xCC, 0x00, 0x00},
@@ -146,7 +181,7 @@ func zxPalette(n byte) color.RGBA {
 
 	at := inks[n&15]
 
-	return color.RGBA{R: at[0], G: at[1], B: at[2], A: 0xFF}
+	return color.NRGBA{R: at[0], G: at[1], B: at[2], A: 0xFF}
 }
 
 // glyphAt is the slot a cell holds, and whether it holds one.

@@ -62,13 +62,16 @@ type model struct {
 	want  want
 }
 
-// Init asks the terminal how it draws pictures, before anything needs one.
+// Init asks the terminal two things, before anything needs either.
 //
-// Bubble Tea asks for itself the first time a view has an image, which for an
-// adventure is a drawing of a room — and by then a text may already have
-// printed one of the little pictures its sentences carry. Asked here, the
-// answer is in before the first of them. See model.glyphs.
-func (m *model) Init() tea.Cmd { return tea.RequestImageSupport }
+// How it draws pictures, because Bubble Tea would ask for itself only when a
+// view first has one — which for an adventure is a drawing of a room, and by
+// then a text may already have printed one of the little pictures its
+// sentences carry. And what colour it writes in, which is what those drawings
+// are drawn in where the adventure has not chosen. See model.glyphs.
+func (m *model) Init() tea.Cmd {
+	return tea.Batch(tea.RequestImageSupport, tea.RequestForegroundColor)
+}
 
 func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
@@ -125,6 +128,11 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// place. A drawing of a room survives that; one of a key, which is a
 		// single cell, comes out as two coloured dots. See images.
 		m.sharp = msg.Protocol != tea.ImageProtocolHalfBlocks
+
+		return m, nil
+
+	case tea.ForegroundColorMsg:
+		m.screen.Writes(msg.Color)
 
 		return m, nil
 
@@ -313,7 +321,7 @@ func (m *model) game() (string, []tea.Image, *tea.Cursor) {
 		cursor = tea.NewCursor(x+frameLeft, y+frameTop)
 	}
 
-	return framed(content, m.screen.canvas.width), m.images(), cursor
+	return framed(content, m.screen.canvas.width, m.screen.canvas.paper()), m.images(), cursor
 }
 
 // held is the cover, on an empty screen.
@@ -327,7 +335,7 @@ func (m *model) held() (string, []tea.Image) {
 
 	x, y, width, height := m.screen.pictureBox(m.screen.cover)
 
-	return framed(m.screen.canvas.render(), m.screen.canvas.width), []tea.Image{{
+	return framed(m.screen.canvas.render(), m.screen.canvas.width, m.screen.canvas.paper()), []tea.Image{{
 		Image:  m.screen.cover,
 		Key:    "cover",
 		X:      frameLeft + x,
@@ -345,18 +353,28 @@ func (m *model) held() (string, []tea.Image) {
 // own foreground is. That is the right way round — the frame is this console
 // saying where the machine's screen ends, and not something the adventure
 // drew.
-func framed(content string, width int) string {
+func framed(content string, width int, paper byte) string {
 	bar := strings.Repeat("─", width+frameWide-2)
+
+	// On the screen's own paper rather than on the terminal's. The frame is
+	// around a machine's screen and a strip of the terminal's background
+	// between the two reads as a gap that is not there — see canvas.paper.
+	// The line itself is left in whatever the terminal writes in, because it
+	// is this console's and not the adventure's.
+	on, off := background(paper), "\x1b[0m"
 
 	var out strings.Builder
 
-	out.WriteString("┌" + bar + "┐\n")
+	out.WriteString(on + "┌" + bar + "┐" + off + "\n")
 
+	// The column of air each side is the frame's and takes its colour; the
+	// line between them ends in a reset of its own, which is why the paper is
+	// put back before the bar on the right.
 	for _, line := range strings.Split(content, "\n") {
-		out.WriteString("│ " + line + " │\n")
+		out.WriteString(on + "│ " + line + on + " │" + off + "\n")
 	}
 
-	out.WriteString("└" + bar + "┘")
+	out.WriteString(on + "└" + bar + "┘" + off)
 
 	return out.String()
 }
@@ -477,14 +495,14 @@ func (m *model) glyphs() []tea.Image {
 				continue
 			}
 
-			drawn := m.screen.font.at(slot, at.ink, at.paper)
+			drawn := m.screen.font.at(slot, at.ink)
 			if drawn == nil {
 				continue
 			}
 
 			out = append(out, tea.Image{
 				Image:  drawn,
-				Key:    fmt.Sprintf("glyph-%d-%d-%d", slot, at.ink, at.paper),
+				Key:    fmt.Sprintf("glyph-%d-%d", slot, at.ink),
 				X:      frameLeft + x,
 				Y:      frameTop + y,
 				Width:  1,
