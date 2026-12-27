@@ -2,7 +2,7 @@
 
 Reimplementación en Go del sistema DAAD de creación de aventuras conversacionales.
 
-Cuatro herramientas, y entre ellas un viaje de ida y vuelta: **leer una aventura de la cinta en que salió en 1989 y escribir una cinta que se pueda jugar**.
+Cinco herramientas, y entre ellas un viaje de ida y vuelta: **leer una aventura de la cinta en que salió en 1989 y escribir una cinta que se pueda jugar**.
 
 | | |
 |---|---|
@@ -10,6 +10,7 @@ Cuatro herramientas, y entre ellas un viaje de ida y vuelta: **leer una aventura
 | `qdaad` | compila ese fuente y vuelve a dar una base de datos |
 | `qpack` | empaqueta una compilación en la cinta, el disco o los ficheros que carga cada máquina |
 | `qrun` | juega una aventura aquí, en el terminal, sin emulador |
+| `qserver` | sirve un directorio de ellas por SSH, con una cuenta y una partida guardada para cada jugador |
 
 El viaje de ida y vuelta no es una afirmación, es un objetivo del Makefile. En `examples/AO/` está La Aventura Original descompilada, convertida de la versión 1 a la 3 y corregida a mano donde la conversión todavía no llega; `make example-ao` la construye en todos los medios que tiene el port: diecinueve árboles, cada uno con su Makefile. La parte 1 del disco se ha jugado entera en ZEsarUX, y la 2 hasta donde se ha llegado. Ver [su README](examples/AO/README.md), en inglés.
 
@@ -487,6 +488,40 @@ Nada de esto cambia lo que hace la aventura, y donde más se nota es en las paus
 Los segundos son segundos, y un paso que espera, espera. Así es como «El tiempo pasa... ¡Y no vuelve!» y el enano que entra en la habitación se pueden probar: el guion se calla el tiempo suficiente para que venza el `TIME` de la aventura, y el runtime corre ese turno por sus propios motivos. Informar de un plazo vencido que no venció no costaría nada y haría que la aventura corriese un turno que no habría corrido — observar la partida alterándola. Un `EXPECT` que falla paga sus segundos; uno que acierta no cuesta nada, porque lo que busca ya se dijo antes de que la aventura pidiera una orden.
 
 En `examples/AO/test` está la primera parte de La Aventura Original ganada —84 órdenes, una conversación, una cadena de cuatro fases y la clave de acceso que imprime al final— y la segunda recorrida. `make qtest` compila las bases de datos y las juega; la suite las juega también, contra el mismo walkthrough que usan los tests de Go, así que si alguna vez no coinciden, uno de los dos miente.
+
+## qserver, el servidor de aventuras
+
+```sh
+go build -o dist/qserver ./cmd/qserver
+./dist/qserver --adventures examples --listen :2222 --state ./qserver-state
+```
+
+`qrun` para más de una persona. Toma un directorio, lee la cabecera de cada `.qdb` que hay debajo, y esas cabeceras son el menú: un idioma, una aventura, la edición de qué máquina, y qué parte. Después juega la que se elija, en el terminal del jugador y con sus propias partidas guardadas.
+
+```text
+7 adventures in 1 work, read in 18ms
+
+SPANISH
+  La Aventura Original I: La Búsqueda  [la-aventura-original], 2 parts
+    AMIGA                        part 1, part 2
+    CPC                          part 1
+    PC vga256                    part 1
+    ST                           part 1
+    ZX 48k                       part 1
+    ZX plus3                     part 1
+```
+
+Eso es `--scan-only`, que lee el directorio, imprime lo que se le ofrecería a un jugador y para. Dice también qué ha tenido que adivinar —un `.qdb` de antes de que la cabecera dijera a qué obra pertenece saca una del título— y qué no se va a servir y por qué. Cada línea de lo primero es una aventura que conviene reempaquetar.
+
+**El servidor SSH es suyo.** Las cuentas de aquí son del juego y no de la máquina: un nombre, una clave y una dirección a la que mandar otra. Jugar no es tener un shell, y registrarse no es llamar a nadie por teléfono. El saludo acepta a cualquiera y lo primero que pregunta la pantalla es quién es usted. La clave de host se crea en el primer arranque y su huella se imprime donde alguien la vaya a leer: es lo que se le pide al jugador que se crea, y una clave cuya huella no vio nunca nadie es una clave cuyo reemplazo parecerá un día exactamente alguien escuchando por medio.
+
+**La partida sigue al jugador.** La posición se guarda al principio de cada turno —todos los flags y dónde está cada objeto, los mismos bytes que escribe SAVE—, así que a quien se le corte la conexión vuelve donde estaba y no donde empezó. Lo que eso no devuelve es la pantalla: continuar significa que la aventura corre su primer turno desde arriba, borra, describe la habitación y vuelve a preguntar, que es lo que hace también un LOAD.
+
+Una partida se identifica por lo que es y no por el fichero del que salió: la obra, la parte, la máquina y el idioma. Una aventura recompilada es la misma aventura. Una reconstruida con otro número de objetos no lo es, y ahí la posición se aparta en vez de destruirse y la partida empieza de nuevo.
+
+**Una conexión por partida.** Abrir la misma aventura dos veces —otra ventana, o una reconexión antes de que la sesión vieja se entere de que su TCP está muerto— serían dos partidas autoguardando sobre la misma clave y colapsando en la que escribiera la última. Se la queda la más nueva, que es en la que está sentado el jugador; a la vieja se le dice y se la devuelve al menú con su posición a salvo.
+
+Conviene una ventana mayor de 80×25. La pantalla del +3 pide 46×26 con su marco y la del PC 57×27, así que en el terminal más común del mundo no cabe ninguna: el menú lo dice una vez, arriba, y marca cada edición con lo que necesita al lado de lo que mide la ventana.
 
 ## Con qué se ha probado
 

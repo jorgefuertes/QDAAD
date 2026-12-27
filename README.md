@@ -13,6 +13,7 @@ shipped on in 1989, and write a tape you can play**.
 | `qdaad` | compiles that source back into a database |
 | `qpack` | packages a build into the tape, disk or files a machine loads |
 | `qrun` | plays an adventure here, on the terminal, without an emulator |
+| `qserver` | serves a directory of them over SSH, with an account and a saved game apiece |
 
 The round trip is not a claim, it is a target in the Makefile.
 `examples/AO/` holds La Aventura Original decompiled, converted from version 1
@@ -1416,6 +1417,70 @@ never reaches it: the tables of 1989 left ending a game to the interpreter, so
 what the player sees after dying is the port's own and nothing else tests it.
 Both scripts walk to a death, check the turn report, answer the question that
 has to follow, and play the new game that answer starts.
+
+## qserver, the adventure server
+
+```sh
+go build -o dist/qserver ./cmd/qserver
+./dist/qserver --adventures examples --listen :2222 --state ./qserver-state
+```
+
+`qrun` for more than one person. It takes a directory, reads the header of
+every `.qdb` under it, and the headers are the menu: a language, an adventure,
+which machine's edition of it, and which part. Then it plays the one that was
+picked, on the player's own terminal, with their own saved games.
+
+```text
+7 adventures in 1 work, read in 18ms
+
+SPANISH
+  La Aventura Original I: La Búsqueda  [la-aventura-original], 2 parts
+    AMIGA                        part 1, part 2
+    CPC                          part 1
+    PC vga256                    part 1
+    ST                           part 1
+    ZX 48k                       part 1
+    ZX plus3                     part 1
+```
+
+That is `--scan-only`, which reads the directory, prints what a player would
+be offered, and stops. It also names what it had to guess at — a `.qdb` from
+before the header said which work it belongs to gets one from its title — and
+what is not being served and why. Every line of the first list is an adventure
+to repackage.
+
+**The SSH server is its own.** Accounts here belong to the game and not to the
+machine: a name, a password, an address to send a new one to. Playing does not
+mean having a shell, and signing up does not mean telephoning anybody. The
+handshake accepts everyone and the first thing the screen asks is who you are.
+The server's host key is made on the first start, and its fingerprint is
+printed where somebody will read it — that is what a player is being asked to
+trust, and a key whose fingerprint nobody ever saw is one whose replacement
+will one day look exactly like somebody listening in.
+
+**A game follows the player.** The position is kept at the top of every turn —
+every flag and where every object is, the same bytes SAVE writes — so somebody
+cut off comes back where they were rather than where they started. What that
+cannot bring back is the screen: carrying on means the adventure runs its
+first turn from the top, clears, describes the room and asks again, which is
+what LOAD does too.
+
+A game is keyed by what it is of and not by the file it came out of: the work,
+the part, the machine and the language. An adventure recompiled is the same
+adventure. One rebuilt with a different number of objects is not, and there
+the position is put aside rather than destroyed and the game starts again.
+
+**One connection to a game.** Opening the same adventure twice — a second
+window, or a reconnection before the old session noticed its TCP was dead —
+would otherwise be two games autosaving over one key and collapsing into
+whichever wrote last. The newest takes it, which is the one the player is
+sitting at; the older is told and sent back to the menu with its position
+safe.
+
+A window bigger than 80×25 is wanted. A +3 screen is 46×26 with its frame and
+a PC's 57×27, so the commonest terminal there is fits nothing at all — the
+menu says so once, at the top, and marks every edition with what it needs
+beside what the window is.
 
 ## What it has been tested with
 
