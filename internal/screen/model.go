@@ -36,7 +36,15 @@ const (
 	wantNothing want = iota
 	wantLine
 	wantKey
+	// wantSecret is a line that is not shown as it is typed. No adventure asks
+	// for one; the menu in front of them asks for a password. See
+	// Screen.Secret.
+	wantSecret
 )
+
+// typing says whether a keypress is a letter in a line rather than the press
+// ANYKEY waits for.
+func (w want) typing() bool { return w == wantLine || w == wantSecret }
 
 // model is the screen: the canvas the adventure writes on, what is being
 // typed, and how big the terminal is.
@@ -165,7 +173,9 @@ func (m *model) key(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 
 		return m, send(m.screen.keys, struct{}{})
 
-	case wantLine:
+	case wantLine, wantSecret:
+		secret := m.want == wantSecret
+
 		switch msg.String() {
 		case "enter":
 			line := m.typed
@@ -175,7 +185,19 @@ func (m *model) key(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			// The machine echoes nothing — the interpreter of the period drew
 			// each character as it was typed — so the line is put on the
 			// canvas here, where the prompt left the cursor.
-			m.screen.draw(func(c *canvas) { c.print(line + "\n") })
+			//
+			// A secret is not put there at all. What typedOver drew while it
+			// was being typed was stars, and a line that appeared in full the
+			// moment it was entered would undo the whole point of them.
+			m.screen.draw(func(c *canvas) {
+				if secret {
+					c.print("\n")
+
+					return
+				}
+
+				c.print(line + "\n")
+			})
 
 			return m, send(m.screen.lines, line)
 
@@ -317,7 +339,7 @@ func (m *model) game() (string, []tea.Image, *tea.Cursor) {
 	content, x, y := m.typedOver()
 
 	var cursor *tea.Cursor
-	if m.want == wantLine {
+	if m.want.typing() {
 		cursor = tea.NewCursor(x+frameLeft, y+frameTop)
 	}
 
@@ -402,11 +424,26 @@ func (m *model) typedOver() (content string, x, y int) {
 
 	shadow := *c
 	shadow.cells = append([]cell(nil), c.cells...)
-	shadow.print(m.typed)
+	shadow.print(m.shown())
 
 	x, y = shadow.cursor()
 
 	return shadow.render(), x, y
+}
+
+// shown is what the typing looks like on the screen, which for a password is
+// not what it is.
+//
+// A star a character rather than a fixed-width blob, because the cursor is
+// drawn after it: a player backspacing has to see something move. Asterisks
+// and not bullets because this is a screen of 1989 drawn in a character set
+// that has one.
+func (m *model) shown() string {
+	if m.want != wantSecret {
+		return m.typed
+	}
+
+	return strings.Repeat("*", len([]rune(m.typed)))
 }
 
 // images is the drawing that is up, in the box it would have had on the

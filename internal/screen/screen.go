@@ -27,6 +27,7 @@ import (
 	"image/color"
 	"image/png"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -71,7 +72,16 @@ const (
 // on the canvas under the lock and what it waits for goes through a channel;
 // nothing here touches the terminal.
 type Screen struct {
-	program *tea.Program
+	// program is set by Play and read by everything that waits or wakes.
+	//
+	// Atomic because those are two goroutines and a third arrived: a console
+	// at the far end of a connection has somebody forwarding window sizes into
+	// Resize, and that one can be running before Play has assigned it. What
+	// made the plain field safe until now was an accident of order — the
+	// closure that starts the adventure is called by the program itself, so
+	// the write happened first — and an accident is not a thing to add a
+	// goroutine to.
+	program atomic.Pointer[tea.Program]
 
 	// mu guards the canvas and the picture, which the adventure's goroutine
 	// writes and the program's goroutine reads to draw a frame. It is a lock
@@ -100,6 +110,12 @@ type Screen struct {
 	// pixels, nought when they are not known. See Machine.
 	rows, cols, pixels int
 
+	// term is how big the terminal last said it was, packed into one word. It
+	// is remembered so that the canvas can go back to it when the machine
+	// changes between one adventure and the next, which is what a menu in
+	// front of them needs. See resettle.
+	term atomic.Uint64
+
 	// drawings are the release's pictures, by the name it gave them, and
 	// nothing where the adventure was opened without one. See Picture.
 	drawings map[string][]byte
@@ -109,10 +125,17 @@ type Screen struct {
 	lines chan string
 	keys  chan struct{}
 
-	// over is closed when the player has gone — Ctrl+C, or the window closing.
-	// Every wait selects on it, so a goroutine blocked for input comes back
-	// with "no more input", which is how vm.Console spells the end of a game.
-	over chan struct{}
+	// over is closed when the player has gone — Ctrl+C, the window closing, a
+	// connection dropping. Every wait selects on it, so a goroutine blocked
+	// for input comes back with "no more input", which is how vm.Console
+	// spells the end of a game.
+	//
+	// Closed through once, because the two things that close it can both
+	// happen: Play defers it and a server may have called Stop first. Closing
+	// a closed channel is a panic, and a panic in a session goroutine is a
+	// player's game.
+	over     chan struct{}
+	overOnce sync.Once
 }
 
 // New builds a screen that is not running yet. Play starts it.
@@ -149,8 +172,18 @@ func New() *Screen {
 // arch.Machine.TextSize — and then the terminal is what there is. It is the
 // wrong answer and it is the only one available; what it costs is those four
 // columns, on the four machines still missing from that table.
+// Called before Play, which is qrun's way, and between one adventure and the
+// next, which is a server's: a player who leaves a Spectrum game and picks an
+// Amiga one is on a screen of another size, and nought for all three puts the
+// canvas back to the terminal's own, which is where a menu belongs.
 func (s *Screen) Machine(rows, cols, pixels int) {
 	s.rows, s.cols, s.pixels = rows, cols, pixels
+
+	// Before Play this does nothing, because nothing has said how big the
+	// terminal is: the first WindowSizeMsg settles it. After Play it is the
+	// whole point of the call.
+	s.resettle()
+	s.wake()
 }
 
 // cells is how many columns a drawing of so many pixels covers.
@@ -224,7 +257,12 @@ func (s *Screen) Drawings(files map[string][]byte) { s.drawings = files }
 // it is handed over as a function rather than started by the caller: on a
 // small window the first thing a player sees is the warning and not half a
 // game they cannot read.
-func (s *Screen) Play(adventure func(vm.Console) error) error {
+//
+// The options are for a program that is not on this terminal. Nothing here
+// needs any — qrun passes none — and a console at the far end of an SSH
+// session is all of them: which reader, which writer, which TERM, how big the
+// window is. That is the whole of what this file knows about being remote.
+func (s *Screen) Play(adventure func(vm.Console) error, options ...tea.ProgramOption) error {
 	done := make(chan error, 1)
 
 	m := &model{
@@ -238,21 +276,32 @@ func (s *Screen) Play(adventure func(vm.Console) error) error {
 				// asked before ending is what the player just answered.
 				done <- err
 
-				s.program.Send(endedMsg{})
+				s.send(endedMsg{})
 			}()
 		},
 	}
 
+	// Closing over is deferred rather than done after Run, and that is a bug
+	// fix and not a tidy-up.
+	//
+	// Run returns an error whenever the program was stopped from outside,
+	// which on a connection is the ordinary way a session ends: the context
+	// goes and Run comes back with ErrProgramKilled. Returning that error
+	// early skipped the close, and the adventure's goroutine stayed blocked in
+	// Input for ever, holding a Machine and the release it was reading. One
+	// per player who shut their window.
+	//
+	// It never showed on a terminal because there the process exits.
+	defer s.stop()
+
 	// The alternate screen is asked for by the view rather than by an option
 	// here — tea.View.AltScreen — so it is the model that decides, frame by
 	// frame, and this only has to start the program.
-	s.program = tea.NewProgram(m)
+	s.program.Store(tea.NewProgram(m, options...))
 
-	if _, err := s.program.Run(); err != nil {
+	if _, err := s.program.Load().Run(); err != nil {
 		return err
 	}
-
-	close(s.over)
 
 	// A game the player walked out of has no error to report: quitting is an
 	// ordinary way to stop playing.
@@ -262,6 +311,21 @@ func (s *Screen) Play(adventure func(vm.Console) error) error {
 	default:
 		return nil
 	}
+}
+
+// Stop ends the waits, for a caller that has to let a screen go without the
+// program having finished — a server shutting down with players still in a
+// turn, or a session whose connection died.
+//
+// Everything waiting comes back with "there is nobody to ask", the adventure's
+// goroutine unblocks and returns, and the game is over as far as vm is
+// concerned. It is safe to call more than once and from anywhere.
+func (s *Screen) Stop() { s.stop() }
+
+// stop closes over, once. Once because Play defers it and a caller may have
+// called Stop already, and closing a closed channel is a panic.
+func (s *Screen) stop() {
+	s.overOnce.Do(func() { close(s.over) })
 }
 
 // with does something to the screen and asks for it to be drawn. It is the
@@ -291,14 +355,33 @@ func (s *Screen) draw(do func(*canvas)) {
 	do(s.canvas)
 }
 
-// wake asks for a frame. Before Play there is no program to ask, which is the
-// state a test builds one in.
-func (s *Screen) wake() {
-	if s.program == nil {
-		return
+// send hands a message to the program, and says whether there was one to hand
+// it to.
+//
+// There is not, in two states. Before Play, which is how a test builds a
+// screen; and after it, which is where a player who closed the window leaves
+// one. Both mean the same thing to everything below — there is nobody to ask —
+// and that is an answer vm.Console already has a spelling for.
+//
+// Every wait in this file went through program.Send without asking, and only
+// wake checked. On a terminal that was safe by the order things happen in: the
+// closure that starts the adventure is called by the program, so the program
+// existed before anything could want anything. A console on a connection has
+// no such guarantee.
+func (s *Screen) send(msg tea.Msg) bool {
+	program := s.program.Load()
+	if program == nil {
+		return false
 	}
 
-	s.program.Send(drawnMsg{})
+	program.Send(msg)
+
+	return true
+}
+
+// wake asks for a frame.
+func (s *Screen) wake() {
+	s.send(drawnMsg{})
 }
 
 // settle fixes the size of the screen, once, when there is first room to play.
@@ -315,8 +398,31 @@ func (s *Screen) wake() {
 // again until the next turn. Now the terminal's size decides one thing only —
 // whether the warning is up — and underneath it the screen is still there.
 //
-// It is the model's to call, from the program's own goroutine.
+// It is the model's to call, from the program's own goroutine, and Machine's
+// between one adventure and the next.
 func (s *Screen) settle(width, height int) {
+	s.term.Store(packSize(width, height))
+
+	s.resettle()
+}
+
+// resettle puts the canvas back to whatever it should be now: the machine's
+// screen where one is known, and the terminal's otherwise.
+//
+// Settling twice is not what the comment above forbids. What must not happen
+// is a resize *during* a game — that is what left a dragged window blank — and
+// what this is for is the moment between two games, when the machine changes
+// because the player picked a different one. The canvas keeps its contents
+// through it; see canvas.resize, which clips rather than clears.
+func (s *Screen) resettle() {
+	width, height := unpackSize(s.term.Load())
+	if width == 0 {
+		// Nothing has said how big the terminal is yet, so there is nothing to
+		// fall back to and nothing to do: the first WindowSizeMsg will settle
+		// it.
+		return
+	}
+
 	if s.cols > 0 {
 		width = s.cols
 	}
@@ -326,6 +432,33 @@ func (s *Screen) settle(width, height int) {
 	}
 
 	s.draw(func(c *canvas) { c.resize(max(width, 1), max(height, 1)) })
+}
+
+// The terminal's size as one number, because it is read and written by two
+// goroutines and the two halves of it have to agree: a width from before a
+// resize beside a height from after it is a canvas that was never a terminal.
+//
+// A mutex would do and would mean taking one in Resize, which is called for
+// every drag of a window edge. See Resize.
+func packSize(width, height int) uint64 {
+	return uint64(uint32(width))<<32 | uint64(uint32(height)) //nolint:gosec // sizes are small and positive
+}
+
+func unpackSize(packed uint64) (width, height int) {
+	return int(uint32(packed >> 32)), int(uint32(packed)) //nolint:gosec // see packSize
+}
+
+// Resize tells the screen the terminal has changed size.
+//
+// For a console at the far end of a connection, where there is no SIGWINCH to
+// notice it: an SSH session is told in a window-change request and has to pass
+// it on. On a terminal Bubble Tea does this for itself and nothing calls this.
+//
+// Before Play there is no program to tell, and the size is remembered anyway,
+// so a forwarder started before the program loses nothing.
+func (s *Screen) Resize(width, height int) {
+	s.term.Store(packSize(width, height))
+	s.send(tea.WindowSizeMsg{Width: width, Height: height})
 }
 
 // needs is how big a terminal this adventure wants: the machine's screen and
@@ -414,7 +547,25 @@ func (s *Screen) PrintAt(line, col int) {
 // The second result is false when there is nobody left to ask, which is what
 // ends the game — see vm.Console.
 func (s *Screen) Input() (string, bool) {
-	s.program.Send(wantMsg{what: wantLine})
+	return s.ask(wantLine)
+}
+
+// Secret is a line that is not drawn where it is typed, for a password.
+//
+// It is not vm's: no condact asks for one and no adventure has a use for one.
+// It is here because the menu in front of the adventures is drawn on this same
+// screen by the same code, and a sign-in that echoed would be a sign-in
+// everybody behind the player can read. See internal/qserver/tui.
+func (s *Screen) Secret() (string, bool) {
+	return s.ask(wantSecret)
+}
+
+// ask is the two of them: say what is wanted, then wait for it or for the
+// player to be gone.
+func (s *Screen) ask(what want) (string, bool) {
+	if !s.send(wantMsg{what: what}) {
+		return "", false
+	}
 
 	select {
 	case line := <-s.lines:
@@ -427,7 +578,9 @@ func (s *Screen) Input() (string, bool) {
 // InputWithin is vm.Impatient: the same with a deadline, which is what a TIME
 // gives the player.
 func (s *Screen) InputWithin(limit time.Duration) (string, bool, bool) {
-	s.program.Send(wantMsg{what: wantLine, limit: limit})
+	if !s.send(wantMsg{what: wantLine, limit: limit}) {
+		return "", false, false
+	}
 
 	timer := time.NewTimer(limit)
 	defer timer.Stop()
@@ -438,7 +591,7 @@ func (s *Screen) InputWithin(limit time.Duration) (string, bool, bool) {
 	case <-timer.C:
 		// The cursor has to come down with the clock, or the player goes on
 		// typing into a turn that has already been taken for them.
-		s.program.Send(wantMsg{what: wantNothing})
+		s.send(wantMsg{what: wantNothing})
 
 		return "", true, true
 	case <-s.over:
@@ -448,7 +601,9 @@ func (s *Screen) InputWithin(limit time.Duration) (string, bool, bool) {
 
 // AnyKey is vm.Console: wait for a keypress.
 func (s *Screen) AnyKey() {
-	s.program.Send(wantMsg{what: wantKey})
+	if !s.send(wantMsg{what: wantKey}) {
+		return
+	}
 
 	select {
 	case <-s.keys:
