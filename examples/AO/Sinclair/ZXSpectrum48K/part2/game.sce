@@ -23,6 +23,9 @@
 ; qdaad: images=gfx/scr
 ; qdaad: loading=gfx/loading.scr
 ; qdaad: title=La Aventura Original II: El Encuentro
+; qdaad: work=la-aventura-original
+; qdaad: part=2
+; qdaad: parts=2
 ; qdaad: author=Andrés Samudio
 ; qdaad: company=Aventuras AD
 ; qdaad: copyright=(C) 1989 Aventuras AD, S.L.

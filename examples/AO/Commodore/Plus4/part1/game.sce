@@ -34,6 +34,9 @@
 ; qdaad: charset=gfx/chr/udg.chr
 ; qdaad: images=gfx/scr
 ; qdaad: title=La Aventura Original I: La Búsqueda
+; qdaad: work=la-aventura-original
+; qdaad: part=1
+; qdaad: parts=2
 ; qdaad: author=Andrés Samudio
 ; qdaad: company=Aventuras AD
 ; qdaad: copyright=(C) 1989 Aventuras AD, S.L.
