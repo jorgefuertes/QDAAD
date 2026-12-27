@@ -29,6 +29,7 @@ import (
 
 	"github.com/jorgefuertes/QDAAD/internal/catalogue"
 	"github.com/jorgefuertes/QDAAD/internal/qserver"
+	"github.com/jorgefuertes/QDAAD/internal/qserver/store"
 	"github.com/jorgefuertes/QDAAD/internal/version"
 	"github.com/jorgefuertes/QDAAD/pkg/log"
 	"github.com/urfave/cli/v3"
@@ -83,6 +84,10 @@ func command() *cli.Command {
 				Aliases: []string{"s"},
 				Value:   "./qserver-state",
 				Usage:   "Directory the host key and the database of players live in.",
+			},
+			&cli.StringFlag{
+				Name:  "database",
+				Usage: "Who plays here and where they had got to. Default <state>/qserver.db.",
 			},
 			&cli.StringFlag{
 				Name:  "host-key",
@@ -182,10 +187,18 @@ func run(_ context.Context, cmd *cli.Command) error {
 
 	state := cmd.String("state")
 
+	db, err := store.Open(pathOr(cmd.String("database"), filepath.Join(state, "qserver.db")))
+	if err != nil {
+		return err
+	}
+
+	defer func() { _ = db.Close() }()
+
 	server, err := qserver.New(qserver.Config{
 		Listen:      cmd.String("listen"),
 		HostKey:     pathOr(cmd.String("host-key"), filepath.Join(state, "host_ed25519")),
 		Catalogue:   cat,
+		Store:       db,
 		MaxSessions: cmd.Int("max-sessions"),
 		MaxPerHost:  cmd.Int("max-per-host"),
 		IdleTimeout: cmd.Duration("idle-timeout"),

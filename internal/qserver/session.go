@@ -12,6 +12,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/gliderlabs/ssh"
 	"github.com/jorgefuertes/QDAAD/internal/catalogue"
+	"github.com/jorgefuertes/QDAAD/internal/qserver/store"
 	"github.com/jorgefuertes/QDAAD/internal/screen"
 	"github.com/jorgefuertes/QDAAD/internal/vm"
 )
@@ -23,14 +24,36 @@ import (
 // a panic in a condact or a player who pulls the cable are one session's
 // problem, and twenty other people are mid-turn.
 
-// session is a connection that is being played on.
-type session struct {
+// conn is a connection that is being played on.
+//
+// Named for the connection and not for the session, which is the word for
+// it, because internal/session is the package that opens an adventure and
+// this file would have to rename one of the two.
+type conn struct {
 	id     uint64
 	server *Server
 	ssh    ssh.Session
 	screen *screen.Screen
 	// remote is the address, kept for the log after the session has gone.
 	remote string
+
+	// who is the player once they have signed in, for the lines the shutdown
+	// and the panic handler write: both of them run on another goroutine, so
+	// it is read and written by two and kept where that is safe.
+	who atomic.Pointer[string]
+}
+
+// named records who signed in, so that what the server says about this session
+// says their name.
+func (p *conn) named(name string) { p.who.Store(&name) }
+
+// name is who is playing, or the address where nobody has signed in yet.
+func (p *conn) name() string {
+	if who := p.who.Load(); who != nil {
+		return *who
+	}
+
+	return p.remote
 }
 
 // nextSession numbers them, for the log. A number and not an address: two
@@ -83,7 +106,7 @@ func (s *Server) handle(sess ssh.Session) {
 	s.cfg.Log.Info("[#%d] %s connected on a %s of %dx%d, client %q",
 		id, remote, pty.Term, pty.Window.Width, pty.Window.Height, clientOf(sess))
 
-	player := &session{
+	player := &conn{
 		id: id, server: s, ssh: sess,
 		screen: screen.New(), remote: remote,
 	}
@@ -104,7 +127,7 @@ func (s *Server) handle(sess ssh.Session) {
 		s.cfg.Log.Error("[#%d] %v", id, err)
 	}
 
-	s.cfg.Log.Info("[#%d] %s left", id, remote)
+	s.cfg.Log.Info("[#%d] %s left", id, player.name())
 }
 
 // play is the one Bubble Tea program this session runs, for its whole life.
@@ -113,39 +136,19 @@ func (s *Server) handle(sess ssh.Session) {
 // adventures are both drawn inside it, which is what the closure is: Play
 // starts the program and calls this back on a goroutine of its own once the
 // terminal is big enough.
-func (p *session) play(pty ssh.Pty) error {
+func (p *conn) play(pty ssh.Pty) error {
 	return p.screen.Play(func(console vm.Console) error {
 		return p.lobby(console)
 	}, Options(p.ssh, pty)...)
 }
 
-// lobby is what a player does from the moment there is a screen until they go.
-//
-// The menu, the sign-in and the adventures live here. For now it is a line of
-// text and a keypress, which is what proves the bridge: a player who sees their
-// own terminal size through an SSH session is a player whose screen, keyboard
-// and window size are all arriving.
-func (p *session) lobby(console vm.Console) error {
-	width, height := p.screen.Size()
-
-	console.Print("\n  QDAAD\n\n")
-	console.Print(fmt.Sprintf("  Your terminal is %d by %d.\n", width, height))
-	console.Print(fmt.Sprintf("  There are %d adventures here.\n\n", p.server.catalogue().Len()))
-	console.Print("  Resize the window and this line follows it.\n")
-	console.Print("  Press a key to leave.\n")
-
-	console.AnyKey()
-
-	return nil
-}
-
 // watchShutdown tells the player the server is going down and lets the screen
 // go, which brings the adventure's goroutine back out of whatever it is
 // waiting for.
-func (p *session) watchShutdown() {
+func (p *conn) watchShutdown() {
 	select {
 	case <-p.server.going:
-		p.server.cfg.Log.Debug("[#%d] told the server is going down", p.id)
+		p.server.cfg.Log.Debug("[#%d] %s told the server is going down", p.id, p.name())
 		_, _ = fmt.Fprint(p.ssh, "\r\nThe server is going down. Your game is saved.\r\n")
 		p.stop()
 
@@ -156,7 +159,7 @@ func (p *session) watchShutdown() {
 
 // stop lets the screen go. Safe more than once, which it has to be: a shutdown
 // and a disconnection can arrive together.
-func (p *session) stop() { p.screen.Stop() }
+func (p *conn) stop() { p.screen.Stop() }
 
 // wentAway says whether an error from Play is a player leaving rather than
 // something going wrong.
@@ -217,14 +220,14 @@ func (s *Server) giveSeat(remote string) {
 	}
 }
 
-func (s *Server) remember(p *session) {
+func (s *Server) remember(p *conn) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	s.sessions[p] = struct{}{}
 }
 
-func (s *Server) forget(p *session) {
+func (s *Server) forget(p *conn) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -274,3 +277,6 @@ func clientOf(sess ssh.Session) string {
 
 	return "unknown"
 }
+
+// store is where players and their games are kept.
+func (s *Server) store() store.Store { return s.cfg.Store }

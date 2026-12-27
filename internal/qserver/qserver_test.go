@@ -17,6 +17,7 @@ import (
 	"github.com/jorgefuertes/QDAAD/internal/catalogue"
 	"github.com/jorgefuertes/QDAAD/internal/definitions/arch"
 	"github.com/jorgefuertes/QDAAD/internal/pack"
+	"github.com/jorgefuertes/QDAAD/internal/qserver/store"
 	"github.com/jorgefuertes/QDAAD/internal/screen"
 	"github.com/stretchr/testify/require"
 	gossh "golang.org/x/crypto/ssh"
@@ -192,10 +193,32 @@ func TestAPlayerLeavingIsNotAnError(t *testing.T) {
 func TestAServerWithNothingToServe(t *testing.T) {
 	_, err := New(Config{
 		HostKey: filepath.Join(t.TempDir(), "k"),
+		Store:   newStore(t),
 		Log:     &recorder{},
 	})
 
 	require.ErrorContains(t, err, "nothing to serve")
+
+	// And one with nowhere to keep a game cannot have players at all.
+	_, err = New(Config{
+		HostKey:   filepath.Join(t.TempDir(), "k2"),
+		Catalogue: oneAdventure(t),
+		Log:       &recorder{},
+	})
+
+	require.ErrorContains(t, err, "nowhere to keep a game")
+}
+
+// newStore is a database of its own for one test.
+func newStore(t *testing.T) store.Store {
+	t.Helper()
+
+	s, err := store.Open(filepath.Join(t.TempDir(), "qserver.db"))
+	require.NoError(t, err)
+
+	t.Cleanup(func() { require.NoError(t, s.Close()) })
+
+	return s
 }
 
 // The server says what it is and what it is serving, including the fingerprint
@@ -208,6 +231,7 @@ func TestWhatAServerSaysWhenItStarts(t *testing.T) {
 		Listen:      "127.0.0.1:0",
 		HostKey:     filepath.Join(dir, "host_ed25519"),
 		Catalogue:   oneAdventure(t),
+		Store:       newStore(t),
 		MaxSessions: 4,
 		Log:         log,
 	})
@@ -225,8 +249,8 @@ func TestWhatAServerSaysWhenItStarts(t *testing.T) {
 	// the listener exists.
 	waitFor(t, func() bool { return server.Addr() != "127.0.0.1:0" })
 
-	require.Contains(t, log.all(), "1 adventure, 4 seats",
-		"one adventure and four seats, in words that read")
+	require.Contains(t, log.all(), "2 adventures, 4 seats",
+		"two adventures and four seats, in words that read")
 
 	cancel()
 
@@ -254,6 +278,7 @@ func TestAClientIsDrawnToAndItsKeyArrives(t *testing.T) {
 		Listen:      "127.0.0.1:0",
 		HostKey:     filepath.Join(t.TempDir(), "host_ed25519"),
 		Catalogue:   oneAdventure(t),
+		Store:       newStore(t),
 		MaxSessions: 4,
 		MaxPerHost:  4,
 		Log:         log,
@@ -298,27 +323,47 @@ func TestAClientIsDrawnToAndItsKeyArrives(t *testing.T) {
 	require.NoError(t, sess.RequestPty("xterm-256color", height, width, gossh.TerminalModes{}))
 	require.NoError(t, sess.Shell())
 
-	// The screen says how big it thinks the terminal is, which is the size
-	// above less the frame around the machine's screen.
-	want := fmt.Sprintf("%d by %d", width-2*2, height-2*1)
+	// The sign-in is the first thing drawn, in Spanish, because that is the
+	// only language this catalogue holds and one language is not a question.
 	require.Eventually(t, func() bool {
-		return strings.Contains(readSoFar(out), want)
-	}, 15*time.Second, 50*time.Millisecond, "the screen never said the terminal's size")
+		return strings.Contains(readSoFar(out), "Registrarse")
+	}, 15*time.Second, 50*time.Millisecond, "the sign-in never arrived: %s", readSoFar(out))
 
-	drawn := readSoFar(out)
-	require.Contains(t, drawn, "QDAAD")
-	require.Contains(t, drawn, "1 adventure", "the catalogue reached the session")
+	require.Contains(t, readSoFar(out), "QDAAD")
 
-	// And a keypress gets through to the goroutine waiting in AnyKey, which
-	// ends the lobby and with it the session.
-	_, err = in.Write([]byte("x"))
+	// Sign up, which is what a new player does, and which proves the keyboard
+	// reaches the goroutine the menu is running on.
+	for _, line := range []string{
+		"2\r", "Queru\r", "ábrete-sésamo\r", "ábrete-sésamo\r", "\r",
+	} {
+		time.Sleep(300 * time.Millisecond)
+
+		_, err = in.Write([]byte(line))
+		require.NoError(t, err)
+	}
+
+	require.Eventually(t, func() bool {
+		return strings.Contains(log.all(), "signed in as Queru")
+	}, 20*time.Second, 50*time.Millisecond, "the sign-up never went through: %s", readSoFar(out))
+
+	// What was typed as a password is not in what was drawn.
+	require.NotContains(t, readSoFar(out), "ábrete-sésamo")
+
+	require.Contains(t, log.all(), "connected on a xterm-256color of 96x31")
+
+	// The machine menu is up, because there are two editions and the window
+	// fits both: that is what the player is asked next.
+	require.Eventually(t, func() bool {
+		return strings.Contains(readSoFar(out), "ZX plus3")
+	}, 15*time.Second, 50*time.Millisecond, "the machines were never offered: %s", readSoFar(out))
+
+	// And the player leaves from it, which ends the session.
+	_, err = in.Write([]byte("q\r"))
 	require.NoError(t, err)
 
 	require.Eventually(t, func() bool {
 		return strings.Contains(log.all(), "left")
-	}, 15*time.Second, 50*time.Millisecond, "the keypress never reached the adventure")
-
-	require.Contains(t, log.all(), "connected on a xterm-256color of 96x31")
+	}, 15*time.Second, 50*time.Millisecond, "the session never ended")
 
 	// Nothing about it was a fault: a player leaving is how every session ends.
 	require.NotContains(t, log.all(), "ERROR")
@@ -376,21 +421,34 @@ var readers struct {
 	of map[io.Reader]*strings.Builder
 }
 
-// oneAdventure is a catalogue with a single .qdb in it, headers only: nothing
-// here plays anything.
+// oneAdventure is a catalogue of one work on two machines, headers only:
+// nothing in here will play, because the bodies are not databases.
+//
+// Two machines rather than one on purpose. With a single edition that fits the
+// window there is nothing to ask, so the menu would go straight to opening a
+// file that is not an adventure — and a test that walks a menu needs a menu.
 func oneAdventure(t *testing.T) *catalogue.Catalogue {
 	t.Helper()
 
 	dir := t.TempDir()
 
-	release := pack.NewRelease(pack.File{Name: "a.qrun", Body: []byte("not a database")})
+	for i, machine := range []struct {
+		arch arch.Machine
+		sub  string
+	}{
+		{arch.ZX, "plus3"},
+		{arch.AMIGA, ""},
+	} {
+		release := pack.NewRelease(pack.File{Name: "a.qrun", Body: []byte("not a database")})
 
-	file, err := pack.QDB(release, "a", pack.QDBAbout{
-		Work: "la-aventura-original", Title: "La Aventura Original I: La Búsqueda",
-		Part: 1, Parts: 1, Machine: arch.ZX, HasMachine: true, Subtarget: "plus3",
-	})
-	require.NoError(t, err)
-	require.NoError(t, os.WriteFile(filepath.Join(dir, "one.qdb"), file, 0o600))
+		file, err := pack.QDB(release, "a", pack.QDBAbout{
+			Work: "la-aventura-original", Title: "La Aventura Original I: La Búsqueda",
+			Part: 1, Parts: 1, Machine: machine.arch, HasMachine: true, Subtarget: machine.sub,
+		})
+		require.NoError(t, err)
+		require.NoError(t, os.WriteFile(
+			filepath.Join(dir, fmt.Sprintf("%d.qdb", i)), file, 0o600))
+	}
 
 	cat, problems, err := catalogue.Scan(dir, 0)
 	require.NoError(t, err)

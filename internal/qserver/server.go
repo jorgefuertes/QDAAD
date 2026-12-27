@@ -37,6 +37,7 @@ import (
 
 	"github.com/gliderlabs/ssh"
 	"github.com/jorgefuertes/QDAAD/internal/catalogue"
+	"github.com/jorgefuertes/QDAAD/internal/qserver/store"
 	"github.com/jorgefuertes/QDAAD/internal/util"
 	"github.com/jorgefuertes/QDAAD/internal/version"
 )
@@ -50,6 +51,8 @@ type Config struct {
 	HostKey string
 	// Catalogue is the adventures, already scanned.
 	Catalogue *catalogue.Catalogue
+	// Store is who plays here and where they had got to.
+	Store store.Store
 
 	// MaxSessions is how many players at once, and MaxPerHost how many of them
 	// may come from one address.
@@ -105,7 +108,7 @@ type Server struct {
 
 	// sessions is every screen that is up, so that a shutdown can tell them
 	// all at once.
-	sessions map[*session]struct{}
+	sessions map[*conn]struct{}
 
 	// going is closed when the server is shutting down, which every session
 	// selects on: a restart that costs nobody their game is the whole reason
@@ -120,6 +123,10 @@ func New(cfg Config) (*Server, error) {
 		return nil, errors.New("a server with no adventures has nothing to serve")
 	}
 
+	if cfg.Store == nil {
+		return nil, errors.New("a server with nowhere to keep a game cannot have players")
+	}
+
 	signer, made, err := HostKey(cfg.HostKey)
 	if err != nil {
 		return nil, err
@@ -130,7 +137,7 @@ func New(cfg Config) (*Server, error) {
 		signer:   signer,
 		seats:    make(chan struct{}, max(cfg.MaxSessions, 1)),
 		perHost:  map[string]int{},
-		sessions: map[*session]struct{}{},
+		sessions: map[*conn]struct{}{},
 		going:    make(chan struct{}),
 	}
 
@@ -254,7 +261,7 @@ const shutdownGrace = 5 * time.Second
 
 func (s *Server) stopSessions() {
 	s.mu.Lock()
-	open := make([]*session, 0, len(s.sessions))
+	open := make([]*conn, 0, len(s.sessions))
 
 	for sess := range s.sessions {
 		open = append(open, sess)
