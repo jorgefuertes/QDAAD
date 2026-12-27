@@ -299,17 +299,23 @@ func TestAGlyphIsOneCellDrawnOrNot(t *testing.T) {
 	s.Print("Una llave " + string(rune(vm.Glyph+',')))
 
 	// Without an image protocol: a box, and nothing sent to the terminal.
+	// Half blocks in a cell are two coloured squares and can make nothing of a
+	// drawing this size, so the box is what is left and it is in the right
+	// cell.
 	require.Contains(t, s.canvas.text(), "Una llave ▫")
 	require.Empty(t, m.View().Images)
 
-	// With one but no colour from the terminal: still nothing. A glyph in a
-	// colour this console picked would belong to neither the adventure nor
-	// the terminal, and the box says the same and claims less.
+	// With one, the drawing is made, whether or not the terminal has said what
+	// colour it writes in.
+	//
+	// It used to wait for that answer and draw nothing until it came. Over a
+	// connection the answer often never comes — it goes out as an OSC and has
+	// to find its way back through somebody's client — so what the waiting
+	// produced was a game with no glyphs in it at all. See glyphs.at.
 	m.Update(tea.ImageSupportMsg{Protocol: tea.ImageProtocolKitty, CellWidth: 10, CellHeight: 20})
-	require.Empty(t, m.View().Images, "it drew in a colour nobody chose")
+	require.Len(t, m.View().Images, 1, "a terminal that can draw it should have been sent it")
 
-	// And with the colour the terminal writes in: the same cell, and the
-	// drawing over it.
+	// And when the terminal does say, that is the colour it takes.
 	m.Update(tea.ForegroundColorMsg{Color: color.RGBA{R: 0xD0, G: 0xD0, B: 0xD0, A: 0xFF}})
 
 	images := m.View().Images

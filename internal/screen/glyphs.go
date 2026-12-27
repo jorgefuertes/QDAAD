@@ -105,16 +105,34 @@ func newGlyphs(font []byte, width int) *glyphs {
 // with tea.RequestForegroundColor rather than guessed at: the letters beside
 // the drawing are in that colour and nothing here can know what it is.
 //
-// And where the terminal never answered, nothing is drawn at all. A glyph in
-// a colour this console picked would be the one thing on the screen that
-// belongs to neither the adventure nor the terminal; the box the canvas left
-// says the same and claims less. See model.glyphs.
-func (g *glyphs) at(slot, ink byte) image.Image {
+// And where the terminal never answered, the drawing is made in the colour
+// the table gives that ink, which is the white the letters beside it are
+// already being written in.
+//
+// That used to be a refusal: nothing was drawn, on the grounds that a glyph in
+// a colour this console picked belongs to neither the adventure nor the
+// terminal, and that the box the canvas left says the same and claims less.
+// The reasoning holds and the case it was written for does not. It assumed a
+// terminal that does not answer is unusual; over a connection it is the rule,
+// because the question goes out as an OSC and an answer has to find its way
+// back through a client that may not pass it. What the refusal produced there
+// was a server on which no player ever saw a single glyph — "Una botella ▫▫"
+// on every terminal, including the ones that would have drawn it.
+//
+// A guess that matches the text beside it is worth more than a box. See
+// model.glyphs, and Screen.Writes for the answer when it does arrive.
+// forget drops what has been built, for when the colour they were built in
+// turns out not to be the one the terminal writes in. See Screen.Writes.
+func (g *glyphs) forget() {
 	if g == nil {
-		return nil
+		return
 	}
 
-	if ink == defaultInk && g.terminal == nil {
+	clear(g.drawn)
+}
+
+func (g *glyphs) at(slot, ink byte) image.Image {
+	if g == nil {
 		return nil
 	}
 
@@ -132,7 +150,7 @@ func (g *glyphs) at(slot, ink byte) image.Image {
 	out := image.NewNRGBA(image.Rect(0, 0, g.width, glyphRows))
 
 	on := color.Color(zxPalette(ink))
-	if ink == defaultInk {
+	if ink == defaultInk && g.terminal != nil {
 		on = g.terminal
 	}
 

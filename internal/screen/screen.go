@@ -238,10 +238,19 @@ func (s *Screen) Charset(font []byte, width int) { s.font = newGlyphs(font, widt
 
 // Writes is what the terminal writes in, which is the colour a drawing takes
 // where the adventure has not chosen one. See glyphs.at.
+//
+// The answer can arrive after drawings have already been made, because it is
+// an OSC the terminal replies to in its own time and an adventure does not
+// wait for it. The ones made in the meantime were made in the colour the table
+// gives, so they are dropped and built again: what the terminal says about
+// itself beats what this worked out, whenever it says it.
 func (s *Screen) Writes(ink color.Color) {
-	if s.font != nil {
-		s.font.terminal = ink
+	if s.font == nil {
+		return
 	}
+
+	s.font.terminal = ink
+	s.font.forget()
 }
 
 // Glyph is vm.Illustrator: whether a drawing in the middle of a sentence is
