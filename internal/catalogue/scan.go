@@ -11,6 +11,7 @@ import (
 
 	"github.com/jorgefuertes/QDAAD/internal/pack"
 	"github.com/jorgefuertes/QDAAD/internal/session"
+	"github.com/jorgefuertes/QDAAD/internal/util"
 )
 
 // DefaultLimit is how big a file may be and still be catalogued.
@@ -96,25 +97,15 @@ type Report struct {
 
 func (r Report) String() string {
 	out := fmt.Sprintf("%s in %s, read in %s",
-		plural(r.Files, "adventure"), plural(r.Works, "work"),
+		util.Plural(r.Files, "adventure"), util.Plural(r.Works, "work"),
 		r.Elapsed.Round(time.Millisecond))
 
 	if r.Opened > 0 {
 		out += fmt.Sprintf("; %s did not say what it was built for and was opened to find out",
-			plural(r.Opened, "adventure"))
+			util.Plural(r.Opened, "adventure"))
 	}
 
 	return out
-}
-
-// plural saves the reports from "1 works". Only the nouns this file uses, all
-// of which take an s.
-func plural(n int, noun string) string {
-	if n == 1 {
-		return "1 " + noun
-	}
-
-	return fmt.Sprintf("%d %ss", n, noun)
 }
 
 // ScanWithReport is Scan and what it cost.

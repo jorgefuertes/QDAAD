@@ -5,6 +5,19 @@ import (
 	"time"
 )
 
+// Plural saves a report from saying "1 works".
+//
+// Only the regular nouns, which is all the ones that are counted here:
+// adventures, works, seats, parts, players. An irregular one would want a
+// second argument and there is not one to want it.
+func Plural(n int, noun string) string {
+	if n == 1 {
+		return "1 " + noun
+	}
+
+	return fmt.Sprintf("%d %ss", n, noun)
+}
+
 func HumanBytes(b int64) string {
 	const unit = 1024
 	if b < unit {

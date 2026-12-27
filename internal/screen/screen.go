@@ -448,6 +448,16 @@ func unpackSize(packed uint64) (width, height int) {
 	return int(uint32(packed >> 32)), int(uint32(packed)) //nolint:gosec // see packSize
 }
 
+// Size is how big the terminal last said it was, nought before it has said.
+//
+// It is the terminal's own and not the canvas's, which is the question a menu
+// in front of the adventures has to ask: a Spectrum game wants 44 by 26 and a
+// PCW one 92 by 34, so a player on an 80-column window should be told which of
+// them will not fit before they choose rather than after.
+func (s *Screen) Size() (width, height int) {
+	return unpackSize(s.term.Load())
+}
+
 // Resize tells the screen the terminal has changed size.
 //
 // For a console at the far end of a connection, where there is no SIGWINCH to

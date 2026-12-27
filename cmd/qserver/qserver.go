@@ -20,11 +20,17 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"os/signal"
+	"path/filepath"
 	"sort"
 	"strings"
+	"syscall"
+	"time"
 
 	"github.com/jorgefuertes/QDAAD/internal/catalogue"
+	"github.com/jorgefuertes/QDAAD/internal/qserver"
 	"github.com/jorgefuertes/QDAAD/internal/version"
+	"github.com/jorgefuertes/QDAAD/pkg/log"
 	"github.com/urfave/cli/v3"
 )
 
@@ -65,9 +71,68 @@ func command() *cli.Command {
 				Usage: "Read the directory, print what is in it, and stop. What a player " +
 					"would be offered, and what had to be guessed at.",
 			},
+			&cli.StringFlag{
+				Name:    "listen",
+				Aliases: []string{"l"},
+				Value:   ":2222",
+				Usage: "Address to listen on. Not port 22, because a default that needs " +
+					"a privilege is a default that ends up running as root.",
+			},
+			&cli.StringFlag{
+				Name:    "state",
+				Aliases: []string{"s"},
+				Value:   "./qserver-state",
+				Usage:   "Directory the host key and the database of players live in.",
+			},
+			&cli.StringFlag{
+				Name:  "host-key",
+				Usage: "The server's own identity. Made on the first start. Default <state>/host_ed25519.",
+			},
+			&cli.IntFlag{
+				Name:  "max-sessions",
+				Value: 32,
+				Usage: "How many players at once. A full server says so and hangs up.",
+			},
+			&cli.IntFlag{
+				Name:  "max-per-host",
+				Value: 4,
+				Usage: "How many of those may come from one address, so that nobody takes every seat.",
+			},
+			&cli.DurationFlag{
+				Name:  "idle-timeout",
+				Value: 30 * time.Minute,
+				Usage: "How long a connection may say nothing. Generous on purpose: an " +
+					"adventure waiting at its prompt is idle, and so is a player reading.",
+			},
+			&cli.StringFlag{
+				Name:  "log-level",
+				Value: "info",
+				Usage: "debug, info, warning or error.",
+			},
+			&cli.BoolFlag{
+				Name: "allow-root",
+				Usage: "Run as root anyway. This listens on a socket and reads files " +
+					"somebody else wrote, so it would rather not.",
+			},
 		},
 		Action: run,
 	}
+}
+
+// logger hands pkg/log to the server, which asks for an interface so that a
+// test can hold what was said.
+type logger struct{}
+
+func (logger) Debug(format string, args ...any)   { log.Debug(format, args...) }
+func (logger) Info(format string, args ...any)    { log.Info(format, args...) }
+func (logger) Warning(format string, args ...any) { log.Warning(format, args...) }
+func (logger) Error(format string, args ...any)   { log.Error(format, args...) }
+
+// levels are what --log-level takes, by the names pkg/log prints.
+var levels = map[string]log.LogLevel{
+	"debug": log.DebugLevel, "info": log.InfoLevel,
+	"warning": log.WarningLevel, "warn": log.WarningLevel,
+	"error": log.ErrorLevel,
 }
 
 func run(_ context.Context, cmd *cli.Command) error {
@@ -77,16 +142,76 @@ func run(_ context.Context, cmd *cli.Command) error {
 		return err
 	}
 
-	fmt.Print(describe(cat, problems, report))
+	if cmd.Bool("scan-only") {
+		fmt.Print(describe(cat, problems, report))
 
-	if !cmd.Bool("scan-only") {
-		// The server itself is the next phase. Until then this says what it
-		// would serve, which is better than starting something that cannot
-		// listen yet.
-		fmt.Println("\nThere is no listener yet. Use --scan-only to silence this.")
+		return nil
 	}
 
-	return nil
+	if level, known := levels[strings.ToLower(cmd.String("log-level"))]; known {
+		log.SetLevel(level)
+	} else {
+		return fmt.Errorf("%q is not a log level, it is debug, info, warning or error",
+			cmd.String("log-level"))
+	}
+
+	log.SetOutput(os.Stdout)
+
+	// It listens on a socket and reads files somebody else wrote. Neither of
+	// those wants to be root, and a server that is root by accident is a
+	// server nobody noticed was root.
+	if os.Geteuid() == 0 && !cmd.Bool("allow-root") {
+		return fmt.Errorf("this is running as root; use --allow-root if you mean it")
+	}
+
+	log.Info("%s", report)
+
+	// What was guessed at and what is not being served, before anything
+	// listens: both are things the person starting a server should see, and
+	// neither is a reason not to start one.
+	for _, line := range strings.Split(strings.TrimRight(deductions(cat)+notServed(problems), "\n"), "\n") {
+		if line != "" {
+			log.Warning("%s", line)
+		}
+	}
+
+	if cat.Len() == 0 {
+		return fmt.Errorf("%s holds no adventures, so there is nothing to serve",
+			cmd.String("adventures"))
+	}
+
+	state := cmd.String("state")
+
+	server, err := qserver.New(qserver.Config{
+		Listen:      cmd.String("listen"),
+		HostKey:     pathOr(cmd.String("host-key"), filepath.Join(state, "host_ed25519")),
+		Catalogue:   cat,
+		MaxSessions: cmd.Int("max-sessions"),
+		MaxPerHost:  cmd.Int("max-per-host"),
+		IdleTimeout: cmd.Duration("idle-timeout"),
+		Log:         logger{},
+	})
+	if err != nil {
+		return err
+	}
+
+	// One place that hears SIGINT and SIGTERM, and every session hears about
+	// it from the server. Bubble Tea's own signal handler is turned off per
+	// program for the same reason: forty programs each reacting to the
+	// operator's Ctrl+C is forty answers to one question.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	return server.ListenAndServe(ctx)
+}
+
+// pathOr is a flag that was given or a default built from another one.
+func pathOr(said, fallback string) string {
+	if said != "" {
+		return said
+	}
+
+	return fallback
 }
 
 // describe writes the menu as a tree, which is the shape a player meets it in:
