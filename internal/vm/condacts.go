@@ -975,6 +975,14 @@ const timedOut = 0x80
 func (m *Machine) waitForLine() (line string, more, expired bool) {
 	m.setFlag(FlagTimeFlags, m.flags[FlagTimeFlags]&^timedOut)
 
+	// The top of a turn, which is the one moment the game is whole: the tables
+	// have finished answering the last order and have not begun the next. A
+	// console that wants the position kept as the game goes is handed it here
+	// and nowhere else. See Keeper.
+	if keeper, keeps := m.console.(Keeper); keeps {
+		keeper.Keep(m.position())
+	}
+
 	seconds := m.flags[FlagTime]
 
 	impatient, canWait := m.console.(Impatient)

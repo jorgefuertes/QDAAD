@@ -8,8 +8,12 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// keeper is a player with somewhere to put a saved position.
-type keeper struct {
+// filing is a player with somewhere to put a saved position: a vm.Store.
+//
+// Named for what it does and not "filing", which is the console that wants
+// a position kept as the game goes. Those are two different interfaces and
+// one of them is this one.
+type filing struct {
 	script
 
 	kept  map[string][]byte
@@ -18,11 +22,11 @@ type keeper struct {
 	full  bool
 }
 
-func newKeeper(lines ...string) *keeper {
-	return &keeper{script: script{lines: lines}, kept: map[string][]byte{}}
+func newFiling(lines ...string) *filing {
+	return &filing{script: script{lines: lines}, kept: map[string][]byte{}}
 }
 
-func (k *keeper) Save(name string, position []byte) error {
+func (k *filing) Save(name string, position []byte) error {
 	if k.fail != nil {
 		return k.fail
 	}
@@ -36,7 +40,7 @@ func (k *keeper) Save(name string, position []byte) error {
 	return nil
 }
 
-func (k *keeper) Load(name string) ([]byte, error) {
+func (k *filing) Load(name string) ([]byte, error) {
 	position, there := k.kept[name]
 	if !there {
 		return nil, errNoPosition
@@ -45,13 +49,13 @@ func (k *keeper) Load(name string) ([]byte, error) {
 	return position, nil
 }
 
-func (k *keeper) Full(error) bool        { return k.full }
-func (k *keeper) Missing(err error) bool { return errors.Is(err, errNoPosition) }
+func (k *filing) Full(error) bool        { return k.full }
+func (k *filing) Missing(err error) bool { return errors.Is(err, errNoPosition) }
 
 // errNoPosition is a name nothing was ever saved under.
 var errNoPosition = errors.New("no such position")
 
-func (k *keeper) Saved() []string { return k.order }
+func (k *filing) Saved() []string { return k.order }
 
 // A position saved under a name comes back under it.
 //
@@ -60,7 +64,7 @@ func (k *keeper) Saved() []string { return k.order }
 // moves, saves, moves again and loads, and the flag that says where the player
 // is has to be the one that was saved.
 func TestAPositionIsKeptAndComesBack(t *testing.T) {
-	player := newKeeper("sv", "aqui", "s", "ld", "aqui", "fin", "s")
+	player := newFiling("sv", "aqui", "s", "ld", "aqui", "fin", "s")
 
 	said := playWith(t, savingSource(t), player)
 
@@ -76,7 +80,7 @@ func TestAPositionIsKeptAndComesBack(t *testing.T) {
 func TestANameThatIsAPathIsRefused(t *testing.T) {
 	for _, name := range []string{"../fuera", "con espacio", "", strings.Repeat("x", 26)} {
 		t.Run(name, func(t *testing.T) {
-			player := newKeeper("sv", name, "fin", "s")
+			player := newFiling("sv", name, "fin", "s")
 
 			said := playWith(t, savingSource(t), player)
 
@@ -86,7 +90,7 @@ func TestANameThatIsAPathIsRefused(t *testing.T) {
 	}
 
 	// And twenty-five of them is still a name.
-	player := newKeeper("sv", strings.Repeat("x", 25), "fin", "s")
+	player := newFiling("sv", strings.Repeat("x", 25), "fin", "s")
 	playWith(t, savingSource(t), player)
 	require.Len(t, player.kept, 1)
 }
@@ -96,14 +100,14 @@ func TestANameThatIsAPathIsRefused(t *testing.T) {
 // The message of 1989 was all a machine could say; the reason under it is for
 // a player who can do something about it.
 func TestWhatSaveSaysWhenItCannot(t *testing.T) {
-	full := newKeeper("sv", "lleno", "fin", "s")
+	full := newFiling("sv", "lleno", "fin", "s")
 	full.fail, full.full = errors.New("no space left on device"), true
 
 	said := playWith(t, savingSource(t), full)
 	require.Contains(t, said, "El disco o el directorio puede estar lleno")
 	require.NotContains(t, said, "Error de entrada/salida")
 
-	other := newKeeper("sv", "roto", "fin", "s")
+	other := newFiling("sv", "roto", "fin", "s")
 	other.fail = errors.New("permission denied")
 
 	said = playWith(t, savingSource(t), other)
@@ -114,7 +118,7 @@ func TestWhatSaveSaysWhenItCannot(t *testing.T) {
 // LOAD prints what there is before it asks which, newest first and ten at
 // most: a player who has been away does not remember what they called it.
 func TestLoadListsWhatThereIs(t *testing.T) {
-	player := newKeeper("ld", "una", "fin", "s")
+	player := newFiling("ld", "una", "fin", "s")
 	for _, name := range []string{
 		"doce", "once", "diez", "nueve", "ocho", "siete",
 		"seis", "cinco", "cuatro", "tres", "dos", "una",
@@ -141,7 +145,7 @@ func TestLoadListsWhatThereIs(t *testing.T) {
 // System message 53 is empty in every edition and in the template, which is
 // why it was free to take.
 func TestANameThatWasNeverSavedUnder(t *testing.T) {
-	player := newKeeper("ld", "ninguna", "fin", "s")
+	player := newFiling("ld", "ninguna", "fin", "s")
 
 	said := playWith(t, savingSource(t), player)
 
@@ -153,7 +157,7 @@ func TestANameThatWasNeverSavedUnder(t *testing.T) {
 // leaving it half restored, which is what the reference does: the message,
 // the player at location zero and a restart.
 func TestAPositionThatWillNotBeRead(t *testing.T) {
-	player := newKeeper("ld", "rota", "fin", "s")
+	player := newFiling("ld", "rota", "fin", "s")
 	player.kept["rota"] = []byte("esto no es una partida")
 	player.order = []string{"rota"}
 

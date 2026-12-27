@@ -120,6 +120,18 @@ func playWith(t *testing.T, source string, player interface {
 ) string {
 	t.Helper()
 
+	machine := machineFor(t, source, player)
+	require.NoError(t, machine.Run())
+
+	return player.transcript()
+}
+
+// machineFor builds one and does not start it, for a test that has something
+// to say to it first — Continue, which is a game being carried on rather than
+// begun.
+func machineFor(t *testing.T, source string, player vm.Console) *vm.Machine {
+	t.Helper()
+
 	opts := legacy.Options{
 		Machine: arch.PC, Subtarget: "VGA",
 		Language: language.LanguageSpanish, Version: 3,
@@ -139,9 +151,8 @@ func playWith(t *testing.T, source string, player interface {
 
 	machine, err := vm.New(r, player, nil)
 	require.NoError(t, err)
-	require.NoError(t, machine.Run())
 
-	return player.transcript()
+	return machine
 }
 
 // The template is the smallest adventure there is and it is in the checkout,

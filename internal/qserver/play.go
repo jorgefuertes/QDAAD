@@ -148,8 +148,14 @@ func (p *conn) one(player *tui.Player, entry *catalogue.Entry) error {
 	// 42-column box.
 	defer p.screen.Machine(0, 0, 0)
 
+	// The screen with its saved games in the database rather than in a folder
+	// beside a file. It is what vm is handed, and vm finds the five methods of
+	// a Store on it the same way it would find them on the screen.
+	keep := newKeeper(p.screen, p.server.store(), player.Name, entry.Key().String())
+	defer keep.stop()
+
 	// No watcher: a trace is qtest's, the same way qrun passes none.
-	machineVM, err := vm.New(release.Database, p.screen, nil)
+	machineVM, err := vm.New(release.Database, keep, nil)
 	if err != nil {
 		return err
 	}
@@ -157,15 +163,69 @@ func (p *conn) one(player *tui.Player, entry *catalogue.Entry) error {
 	machineVM.SetXMessages(release.XMessages)
 	machineVM.SetPictures(release.Pictures())
 
-	p.server.cfg.Log.Info("[#%d] %s started %s, part %d, on a %s, drawing with %s",
-		p.id, player.Name, entry.Work, entry.Part, entry.Port(), p.drawnWith())
+	carried := p.carryOn(machineVM, keep, player, entry)
+
+	p.server.cfg.Log.Info("[#%d] %s started %s, part %d, on a %s, drawing with %s%s",
+		p.id, player.Name, entry.Work, entry.Part, entry.Port(), p.drawnWith(), carried)
 
 	if err := machineVM.Run(); err != nil {
 		return err
 	}
 
-	p.server.cfg.Log.Info("[#%d] %s finished with %s, part %d",
-		p.id, player.Name, entry.Work, entry.Part)
+	keep.stop()
+
+	if said, wrong := keep.Trouble(); wrong {
+		// Said once, at the end, rather than on every turn. A database that
+		// will not take a position will not take the next one either, and a
+		// player told so forty times learns nothing the first time did not
+		// tell them.
+		p.server.cfg.Log.Error("[#%d] %s: the game could not be saved: %s",
+			p.id, player.Name, said)
+	}
+
+	p.server.cfg.Log.Info("[#%d] %s finished with %s, part %d after %d turns",
+		p.id, player.Name, entry.Work, entry.Part, keep.turns.Load())
 
 	return nil
+}
+
+// carryOn hands the machine the position this player was last at, where there
+// is one and it still fits.
+//
+// What comes back is a phrase for the log, which is all the caller wants: the
+// player is told by the adventure itself, which draws the room they are in as
+// its first turn.
+//
+// A position that no longer fits is one whose adventure was rebuilt with a
+// different number of objects. It is put aside rather than destroyed — a
+// player who has to start again should not also lose the bytes — and the game
+// begins from the beginning.
+func (p *conn) carryOn(machine *vm.Machine, keep *keeper,
+	player *tui.Player, entry *catalogue.Entry,
+) string {
+	position, found := keep.Resume()
+	if !found {
+		return ", a new game"
+	}
+
+	// Whether it fits is the machine's to say, and it says it by refusing:
+	// vm.restore counts the objects and names both counts. Asked here rather
+	// than after Run so that the refusal does not come back as a failed game.
+	if objects := len(position) - 257; objects != machine.Objects() {
+		why := fmt.Sprintf("rebuilt with %d objects and the position has %d",
+			machine.Objects(), objects)
+
+		p.server.cfg.Log.Warning("[#%d] %s: %s was %s, so the saved game was put aside",
+			p.id, player.Name, entry.Work, why)
+
+		if err := keep.Forget(why); err != nil {
+			p.server.cfg.Log.Error("[#%d] the stale position could not be put aside: %v", p.id, err)
+		}
+
+		return ", starting again because the adventure was rebuilt"
+	}
+
+	machine.Continue(position)
+
+	return ", carried on"
 }

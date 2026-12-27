@@ -41,6 +41,18 @@ func (m *Machine) ObjectAt(object int) (where byte, exists bool) {
 // knows where to stop.
 func (m *Machine) Objects() int { return len(m.objects) }
 
+// Position is the game as a saved one: every flag, and where every object is.
+//
+// The same bytes SAVE writes and the same ones Keep is handed. For a caller
+// that wants one without waiting for a turn to come round — a server shutting
+// down with players mid-game, which is the one time a position is wanted and
+// nobody is at the top of a turn.
+//
+// Reading it from another goroutine while a turn is running would read a game
+// halfway through answering an order, which is not a position of anything. The
+// goroutine that owns the machine is the one to ask.
+func (m *Machine) Position() []byte { return m.position() }
+
 // Ended says whether the game is over, which is QUIT or the input running out
 // rather than any process returning. See Run.
 func (m *Machine) Ended() bool { return m.finished }

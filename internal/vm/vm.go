@@ -345,6 +345,11 @@ type Machine struct {
 	// of whether a turn got anywhere. See Run.
 	inputs int
 
+	// resume is a position to begin from rather than from the start of the
+	// adventure, set by Continue and applied once by Run. Nothing after that
+	// reads it.
+	resume []byte
+
 	// literal is the phrase the player put in quotes, kept back from the
 	// sentence it was typed in so that PARSE 1 can have it.
 	//
@@ -503,6 +508,18 @@ func (m *Machine) condactName(opcode byte) string {
 // here — see docs/DAAD_v2_v3_Research/07-daad-v3.md section 11.
 func (m *Machine) Run() error {
 	m.reset()
+
+	// A game being carried on rather than started, which is what a player
+	// reconnecting to a server is. After the reset, because the reset is what
+	// decides the flags a fresh game begins with and this is replacing them.
+	if m.resume != nil {
+		position := m.resume
+		m.resume = nil
+
+		if err := m.restore(position); err != nil {
+			return err
+		}
+	}
 
 	// Turns that have gone round without the player saying anything. A RESTART
 	// is how the loop asks for another go, and the one thing it cannot do is

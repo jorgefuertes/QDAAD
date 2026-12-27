@@ -82,6 +82,36 @@ type Store interface {
 	Saved() []string
 }
 
+// Keeper is a console that wants the position kept as the game goes, so that
+// a player who is cut off comes back where they were rather than where they
+// started.
+//
+// It is an extra and not part of Store for the reason Impatient is not part of
+// Console: a folder of named positions is one thing and a game that follows a
+// player between connections is another, and most consoles want neither. A
+// script has nowhere to put one and a person at a terminal has the game in
+// front of them.
+type Keeper interface {
+	// Keep is handed the position at the top of every turn, before the player
+	// is asked for an order.
+	//
+	// That is the one moment the game is whole and nothing is half done: the
+	// tables have finished answering the last order and have not begun the
+	// next. It is not every time a line is read — the yes or no of a QUIT goes
+	// through the same Input and is not a turn.
+	//
+	// It can be called more than once between two orders, because the loop
+	// reaches PARSE more than once in a turn where a condact asks the player
+	// something. Nothing is wrong with that and nothing has to be done about
+	// it: the flags and the objects are the same both times, so the position
+	// written is the same position.
+	//
+	// It is called from the adventure's goroutine and must not block it. The
+	// bytes are the machine's own and are not kept: an implementation that
+	// wants them later has to copy them.
+	Keep(position []byte)
+}
+
 // saveName is what a filename may be: letters, digits, underscores and
 // hyphens, between one and twenty-five of them.
 //
@@ -243,6 +273,27 @@ func (m *Machine) position() []byte {
 	return out
 }
 
+// Continue starts the next Run from a kept position rather than from the
+// beginning of the adventure.
+//
+// For a server handing a player back the game they were cut off from. The
+// position is the one Keep was given; what it restores is the flags and where
+// the objects are, and that is all a position is.
+//
+// What it is not is a screen. Carrying on means the adventure runs its first
+// turn from the top, which clears the screen, describes the room the player is
+// in and asks again — the same thing LOAD does. The text that was above,
+// the half-typed line, the windows the last turn left and any RAMSAVE taken
+// are not in a position and do not come back.
+//
+// Called before Run and from the goroutine that owns the machine, which is
+// what keeps it out of the way of a turn in progress. Restore is deliberately
+// not exported: called from anywhere else it would be the mutation inspect.go
+// says this type does not take.
+func (m *Machine) Continue(position []byte) {
+	m.resume = position
+}
+
 // restore puts one back.
 func (m *Machine) restore(position []byte) error {
 	const flags = 256
@@ -266,6 +317,24 @@ func (m *Machine) restore(position []byte) error {
 
 	for i, where := range position[flags+1:] {
 		m.objects[i].location = where
+	}
+
+	// Flag 29 is the one that is not the game's, and it was being overwritten
+	// along with the rest.
+	//
+	// It says what the machine can do — bit 7 is "there are graphics" — and
+	// reset works it out from what the console is. A position taken on a
+	// console that draws and restored on one that does not arrives with the
+	// bit set, and the adventure then lays its screen out for a machine it is
+	// not on: La Aventura Original puts its text in a window under a picture
+	// that is never going to be there.
+	//
+	// It bites a LOAD between two consoles and it would bite every resumed
+	// game on a server. What the console can do now is what counts.
+	m.setFlag(FlagGraphics, 0)
+
+	if _, draws := m.console.(Illustrator); draws {
+		m.setFlag(FlagGraphics, graphicsAvailable)
 	}
 
 	return nil
