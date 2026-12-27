@@ -333,9 +333,10 @@ func (l *linker) header() {
 // languageBit is the low nibble of byte 1, and it is one bit wide: an
 // interpreter only needs to know whether the parser is the Spanish one.
 //
-// Our own numbering is not this one — it has an undefined at zero — so the two
-// are mapped rather than cast. Portuguese shares the Spanish parser where DAAD
-// READY builds it, which is the same rule at drb.php:1840.
+// Our own numbering is not this one — it has Spanish at zero and this has it
+// at one — so the two are mapped rather than cast. Portuguese shares the
+// Spanish parser where DAAD READY builds it, which is the same rule at
+// drb.php:1840.
 func (l *linker) languageBit() byte {
 	if l.opts.Language == language.LanguageSpanish {
 		return 1

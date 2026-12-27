@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 )
 
@@ -35,6 +36,15 @@ import (
 //	; qdaad: author=Andrés Samudio
 //	; qdaad: company=Aventuras AD
 //	; qdaad: copyright=(C) 1989 Aventuras AD, S.L.
+//	; qdaad: work=la-aventura-original
+//	; qdaad: part=1
+//	; qdaad: parts=2
+//
+// The last three have directives of their own as well — #work, #part and
+// #parts — because what they say is about the adventure rather than about how
+// to build it, and a source that would rather state them in its grammar than
+// in a comment should be able to. Where a source does both the directive wins,
+// which is the way round the other settings already work: see Compile.
 //
 // Only the header is read — everything before the first directive line — so
 // that a setting cannot hide a thousand lines into the tables, and so that
@@ -151,14 +161,85 @@ func (s *Settings) set(body, dir string) error {
 	case "copyright":
 		s.Copyright = value
 
+	// Nor these two, which say which adventure this is rather than what it is
+	// called. The machine and the language are not here and must not be: the
+	// same source is built for nineteen of them, and a source that named one
+	// would be a source that could disagree with its own build.
+	case "work":
+		s.Work = value
+
+	case "part", "parts":
+		n, err := strconv.Atoi(value)
+		if err != nil {
+			return fmt.Errorf("%s: %w", name, err)
+		}
+
+		if n < 1 {
+			return fmt.Errorf("%s: %d is not a part number, they count from one", name, n)
+		}
+
+		if name == "part" {
+			s.Part = n
+		} else {
+			s.Parts = n
+		}
+
 	default:
 		return fmt.Errorf(
 			"%q is not a setting this knows; it knows charset, images, sounds, "+
-				"loading, title, author, company and copyright",
+				"loading, title, author, company, copyright, work, part and parts",
 			name)
 	}
 
 	return nil
+}
+
+// fillFrom takes what the header comments said into settings the directives
+// have already had their turn at.
+//
+// Three groups, and which group a setting is in is decided by whether it has a
+// directive to disagree with:
+//
+//   - Said in two places. Work, Part and Parts have a directive of their own,
+//     so "beside and not over" is a question with teeth here and the answer is
+//     that the directive wins: it is stated in the source's own grammar, where
+//     a reader of the source will see it, and a comment is the fallback.
+//   - Said in one place, which may be blank. The four paths have no directive,
+//     so the test is only there to stop an unsaid comment blanking a setting
+//     that something else filled in. It settles no precedence.
+//   - Said in one place and nowhere else. There is no #title, so the credits
+//     are copied over whatever is there, which is nothing.
+func (s *Settings) fillFrom(header Settings) {
+	if s.Work == "" {
+		s.Work = header.Work
+	}
+
+	if s.Part == 0 {
+		s.Part = header.Part
+	}
+
+	if s.Parts == 0 {
+		s.Parts = header.Parts
+	}
+
+	for _, field := range []struct {
+		into *string
+		said string
+	}{
+		{&s.Charset, header.Charset},
+		{&s.Images, header.Images},
+		{&s.Sounds, header.Sounds},
+		{&s.Loading, header.Loading},
+	} {
+		if field.said != "" {
+			*field.into = field.said
+		}
+	}
+
+	s.Title = header.Title
+	s.Author = header.Author
+	s.Company = header.Company
+	s.Copyright = header.Copyright
 }
 
 // resolve makes a path from the source relative to the source.

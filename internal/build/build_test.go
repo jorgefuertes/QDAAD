@@ -105,6 +105,7 @@ func TestAManifestWeDoNotUnderstand(t *testing.T) {
 		`machine = "una tostadora"`,
 		"machine",
 		`language = "klingon"`,
+		"machine = \"zx\"\nparts = dos",
 	} {
 		_, err := parseManifest(text)
 		require.Error(t, err, "manifest %q was accepted", text)
@@ -150,4 +151,53 @@ func TestTwoPartsHaveToBeTheSameAdventure(t *testing.T) {
 			"a part for a %s %q speaking %s was accepted beside a %s %q speaking %s",
 			other.Machine, other.Subtarget, other.Language, zx.Machine, zx.Subtarget, zx.Language)
 	}
+
+	// And about which adventure they are parts of, which catches the other
+	// half of the mistake: not two parts built for different machines, but two
+	// parts of different adventures.
+	busqueda := zx
+	busqueda.Part, busqueda.About = 1, About{Work: "la-aventura-original", Parts: 2}
+
+	encuentro := zx
+	encuentro.Part, encuentro.About = 2, About{Work: "la-aventura-original", Parts: 2}
+
+	require.NoError(t, SameAdventure([]Build{busqueda, encuentro}))
+
+	jabato := encuentro
+	jabato.About.Work = "el-jabato"
+	require.ErrorContains(t, SameAdventure([]Build{busqueda, jabato}), "el-jabato")
+
+	disagrees := encuentro
+	disagrees.About.Parts = 3
+	require.ErrorContains(t, SameAdventure([]Build{busqueda, disagrees}), "3")
+
+	// The same part handed over twice is a mistake too, and one that would
+	// otherwise pass every check above.
+	require.ErrorContains(t, SameAdventure([]Build{busqueda, busqueda}), "twice")
+
+	// But a source written before any of this says neither, and a build of one
+	// of those is not a mistake.
+	require.NoError(t, SameAdventure([]Build{busqueda, func() Build {
+		said := encuentro
+		said.About = About{}
+
+		return said
+	}()}))
+}
+
+// A build says which adventure it is part of, and the manifest carries it
+// across the seam between the compiler and the packager.
+func TestABuildSaysWhichWorkItIsPartOf(t *testing.T) {
+	b, err := parseManifest("machine = \"zx\"\nlanguage = \"Spanish\"\npart = 2\n" +
+		"work = \"la-aventura-original\"\nparts = 2")
+
+	require.NoError(t, err)
+	require.Equal(t, "la-aventura-original", b.About.Work)
+	require.Equal(t, 2, b.About.Parts)
+	require.Equal(t, 2, b.Part)
+
+	// And it comes back out the way it went in.
+	again, err := parseManifest(b.manifest())
+	require.NoError(t, err)
+	require.Equal(t, b.About, again.About)
 }

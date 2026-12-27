@@ -162,10 +162,9 @@ func options(cmd *cli.Command) (legacy.Options, error) {
 		return legacy.Options{}, err
 	}
 
-	lang := language.LanguageUndefined.Parse(cmd.String("language"))
-	if !lang.IsValid() {
-		return legacy.Options{}, fmt.Errorf("%q is not a language, it is english or spanish",
-			cmd.String("language"))
+	lang, err := language.Parse(cmd.String("language"))
+	if err != nil {
+		return legacy.Options{}, err
 	}
 
 	when, err := parseDate(cmd.String("date"))

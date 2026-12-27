@@ -55,28 +55,7 @@ func Compile(filename string, opts Options) (*ddb.DDB, *Result, error) {
 		return nil, nil, err
 	}
 
-	if header.Charset != "" {
-		res.Settings.Charset = header.Charset
-	}
-
-	if header.Images != "" {
-		res.Settings.Images = header.Images
-	}
-
-	if header.Sounds != "" {
-		res.Settings.Sounds = header.Sounds
-	}
-
-	if header.Loading != "" {
-		res.Settings.Loading = header.Loading
-	}
-
-	// These four have no directive to fill in beside: there is no #title, so
-	// the header comment is the only place they are ever said.
-	res.Settings.Title = header.Title
-	res.Settings.Author = header.Author
-	res.Settings.Company = header.Company
-	res.Settings.Copyright = header.Copyright
+	res.Settings.fillFrom(header)
 
 	db, err := Parse(res, opts)
 	if err != nil {

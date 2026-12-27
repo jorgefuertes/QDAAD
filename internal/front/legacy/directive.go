@@ -22,6 +22,13 @@ const (
 	DirSfx
 	DirDebug
 	DirClassic
+	// Ours rather than the reference compiler's, and the only ones here that
+	// are. They say which adventure the source is and which part of it, which
+	// nothing in a database says and nothing else could work out. See
+	// Settings.
+	DirWork
+	DirPart
+	DirParts
 
 	// Passed through to the parser.
 	DirDB
@@ -46,6 +53,9 @@ var directiveNames = map[string]DirectiveID{
 	"#sfx":     DirSfx,
 	"#debug":   DirDebug,
 	"#classic": DirClassic,
+	"#work":    DirWork,
+	"#part":    DirPart,
+	"#parts":   DirParts,
 	"#db":      DirDB,
 	"#defb":    DirDB,
 	"#dw":      DirDW,
@@ -69,6 +79,7 @@ var directiveCanonical = [...]string{
 	DirEndif: "#endif", DirElse: "#else", DirEcho: "#echo",
 	DirExtern: "#extern", DirInt: "#int", DirSfx: "#sfx",
 	DirDebug: "#debug", DirClassic: "#classic",
+	DirWork: "#work", DirPart: "#part", DirParts: "#parts",
 	DirDB: "#db", DirDW: "#dw", DirHex: "#hex",
 	DirIncbin: "#incbin", DirUserptr: "#userptr",
 }

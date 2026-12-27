@@ -1,6 +1,7 @@
 package compile
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -102,6 +103,19 @@ func Command() *cli.Command {
 				Value:    1,
 				Usage: "Which part of the adventure this is. A two-part release names " +
 					"its files by part, and nothing in a database says which one it is.",
+			},
+			&cli.UintFlag{
+				Name:     "parts",
+				Category: "compiler flags",
+				Usage: "How many parts the whole adventure has, which a part cannot " +
+					"count by looking at itself. Overrides what the source said.",
+			},
+			&cli.StringFlag{
+				Name:     "work",
+				Category: "compiler flags",
+				Usage: "Which adventure this is, as against which part of it: the " +
+					"parts of one work have different titles and the same work. " +
+					"Written the way a filename is. Overrides what the source said.",
 			},
 			&cli.StringFlag{
 				Name:     "charset",
@@ -249,7 +263,7 @@ func compileAction(_ context.Context, cmd *cli.Command) error {
 			Subtarget: opts.Subtarget,
 			Language:  opts.Language,
 			Version:   opts.Version,
-			Part:      int(cmd.Uint("part")),
+			Part:      part(cmd, read.Settings.Part),
 			Tokens:    layout.Tokens,
 			Database:  image,
 			Charset:   charset,
@@ -259,6 +273,12 @@ func compileAction(_ context.Context, cmd *cli.Command) error {
 				Author:    read.Settings.Author,
 				Company:   read.Settings.Company,
 				Copyright: read.Settings.Copyright,
+				// Said on the command line or said by the source, the flag
+				// winning, which is the way round qpack's own --title works.
+				// Nought and empty mean "not said" for both of these, so
+				// cmp.Or is the whole of the rule.
+				Work:  cmp.Or(cmd.String("work"), read.Settings.Work),
+				Parts: cmp.Or(int(cmd.Uint("parts")), read.Settings.Parts),
 			},
 			Images:    images,
 			Palettes:  palettes,
@@ -332,16 +352,30 @@ func report(
 	t.Print()
 }
 
+// part is which part of the adventure is being built: what --part says, or
+// what the source said, the flag winning.
+//
+// IsSet rather than comparing against nought, because --part has a default of
+// one and a flag that defaults to a legal value cannot be told from a flag
+// somebody typed. Without that, a source saying it is part two would build as
+// part one and nothing would say why.
+func part(cmd *cli.Command, said int) int {
+	if cmd.IsSet("part") || said < 1 {
+		return int(cmd.Uint("part"))
+	}
+
+	return said
+}
+
 func options(cmd *cli.Command) (legacy.Options, error) {
 	machine, err := arch.Parse(cmd.String("machine"))
 	if err != nil {
 		return legacy.Options{}, err
 	}
 
-	lang := language.LanguageUndefined.Parse(cmd.String("language"))
-	if !lang.IsValid() {
-		return legacy.Options{}, fmt.Errorf("%q is not a language, it is english or spanish",
-			cmd.String("language"))
+	lang, err := language.Parse(cmd.String("language"))
+	if err != nil {
+		return legacy.Options{}, err
 	}
 
 	opts := legacy.Options{

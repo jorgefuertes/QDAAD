@@ -39,6 +39,79 @@ _
 	require.Equal(t, filepath.Join(dir, "gfx/chr/udg.chr"), got.Charset)
 }
 
+// Which adventure a source is, and which part of it, said as settings.
+//
+// Nothing in a database says either, and a reader holding the two parts of La
+// Aventura Original cannot tell they belong together: their titles are "La
+// Búsqueda" and "El Encuentro" and they share none.
+func TestASourceSaysWhichAdventureItIsPartOf(t *testing.T) {
+	dir := t.TempDir()
+	source := filepath.Join(dir, "game.sce")
+
+	require.NoError(t, os.WriteFile(source, []byte(
+		"; qdaad: work=la-aventura-original\n"+
+			"; qdaad: part=2\n"+
+			"; qdaad: parts=2\n"+
+			"; qdaad: title=La Aventura Original II: El Encuentro\n"), 0o600))
+
+	got, err := readHeaderSettings(source)
+	require.NoError(t, err)
+	require.Equal(t, "la-aventura-original", got.Work)
+	require.Equal(t, 2, got.Part)
+	require.Equal(t, 2, got.Parts)
+}
+
+// Where a source says the same thing twice, the directive wins and the comment
+// fills in around it.
+//
+// Worth its own test because the two ways in arrived at different times and
+// the settings that have both are the only ones where the order is a question
+// at all. Fixing it the wrong way round is invisible: the build succeeds and
+// carries the value nobody looking at the source would expect.
+func TestADirectiveWinsOverAHeaderComment(t *testing.T) {
+	said := Settings{Work: "obra-por-directiva", Part: 1, Parts: 7}
+	said.fillFrom(Settings{
+		Work: "la-aventura-original", Part: 2, Parts: 2,
+		Charset: "gfx/udg.chr", Title: "La Aventura Original I: La Búsqueda",
+	})
+
+	require.Equal(t, "obra-por-directiva", said.Work)
+	require.Equal(t, 1, said.Part)
+	require.Equal(t, 7, said.Parts)
+
+	// And the comment is still the only place the rest is ever said.
+	require.Equal(t, "gfx/udg.chr", said.Charset)
+	require.Equal(t, "La Aventura Original I: La Búsqueda", said.Title)
+
+	// Said in only one of the two, the one that said it is what counts.
+	quiet := Settings{}
+	quiet.fillFrom(Settings{Work: "la-aventura-original", Part: 2, Parts: 2})
+
+	require.Equal(t, "la-aventura-original", quiet.Work)
+	require.Equal(t, 2, quiet.Part)
+	require.Equal(t, 2, quiet.Parts)
+
+	// And an unsaid comment does not blank a path something else filled in.
+	kept := Settings{Charset: "gfx/udg.chr"}
+	kept.fillFrom(Settings{})
+
+	require.Equal(t, "gfx/udg.chr", kept.Charset)
+}
+
+// Parts count from one. Nought is not the first part, it is nothing said, and
+// a source that wrote it meant something else.
+func TestAPartNumberCountsFromOne(t *testing.T) {
+	dir := t.TempDir()
+
+	for _, bad := range []string{"part=0", "parts=0", "part=-1", "part=dos"} {
+		source := filepath.Join(dir, "game.sce")
+		require.NoError(t, os.WriteFile(source, []byte("; qdaad: "+bad+"\n"), 0o600))
+
+		_, err := readHeaderSettings(source)
+		require.Error(t, err, "%q was accepted", bad)
+	}
+}
+
 // Only the header is read. A setting a thousand lines into the tables would be
 // a setting nobody finds, and looking for one would mean reading the whole
 // source twice.

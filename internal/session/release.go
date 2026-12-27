@@ -41,20 +41,41 @@ type Release struct {
 	About pack.QDBAbout
 }
 
-// Head is what an adventure file says about itself, without reading the
-// archive behind it. See pack.QDBHead.
+// Peek is what an adventure file says about itself, read from the front of it.
+//
+// The front and no more: a header is a dozen short lines and this opens the
+// file, reads enough of it to find the end of them, and closes it again. What
+// needs that is anything looking at more than one adventure at a time — see
+// internal/catalogue, which does this to every file in a directory and would
+// otherwise read every megabyte of them to print a menu.
+func Peek(path string) (pack.QDBAbout, error) {
+	about, _, err := peek(path)
+
+	return about, err
+}
+
+// Head is the same thing as the block was written, for printing. See
+// pack.ReadQDBHead for why both are wanted and neither comes from the other.
 func Head(path string) (string, error) {
-	body, err := os.ReadFile(path)
+	_, head, err := peek(path)
+
+	return head, err
+}
+
+func peek(path string) (pack.QDBAbout, string, error) {
+	file, err := os.Open(path)
 	if err != nil {
-		return "", err
+		return pack.QDBAbout{}, "", err
 	}
 
-	head, err := pack.QDBHead(body)
+	defer func() { _ = file.Close() }()
+
+	about, head, err := pack.ReadQDBHead(file)
 	if err != nil {
-		return "", fmt.Errorf("%s: %w", path, err)
+		return pack.QDBAbout{}, "", fmt.Errorf("%s: %w", path, err)
 	}
 
-	return head, nil
+	return about, head, nil
 }
 
 // Open reads an adventure file.

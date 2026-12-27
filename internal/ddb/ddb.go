@@ -21,11 +21,15 @@ func (id ID16) Int() int {
 }
 
 type DDB struct {
-	Version       uint8             `valid:"required,min=1,max=3"`
-	MachineID     arch.Machine      `valid:"required"`
-	Language      language.Language `valid:"required"`
-	VideoMode     byte              // MSX2
-	ExternVectors []uint32          // 16b in 8bit machines, 32b in >=16bit machines
+	Version   uint8        `valid:"required,min=1,max=3"`
+	MachineID arch.Machine `valid:"required"`
+	// No "required" on the language, because required means "not the zero
+	// value" and the zero value is Spanish — which is most of the corpus. The
+	// machine above has the same trap waiting in it, arch.PC being 0x00, and
+	// it has never been sprung because nothing calls the validator on a DDB.
+	Language      language.Language
+	VideoMode     byte     // MSX2
+	ExternVectors []uint32 // 16b in 8bit machines, 32b in >=16bit machines
 	// NullWord is the character /CTL declares, which ends up in byte 2 of the
 	// binary. It is a relic, but it is the source's to say and the back end's
 	// to write, so it travels here rather than being worked out again.

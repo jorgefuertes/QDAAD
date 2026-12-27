@@ -13,6 +13,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -107,6 +108,17 @@ func main() {
 			&cli.StringFlag{
 				Name:  "copyright",
 				Usage: "The copyright line, as it should be read. As --title.",
+			},
+			&cli.StringFlag{
+				Name: "work",
+				Usage: "Which adventure this is, as against which part of it: the " +
+					"parts of one work have different titles and the same work. " +
+					"As --title, and the source says it with \"; qdaad: work=\".",
+			},
+			&cli.UintFlag{
+				Name: "parts",
+				Usage: "How many parts the whole adventure has, which a part cannot " +
+					"count by looking at itself. As --title.",
 			},
 			&cli.BoolFlag{
 				Name: "tar",
@@ -421,9 +433,22 @@ func about(cmd *cli.Command, b build.Build) pack.QDBAbout {
 		Author:    pick("author", b.About.Author),
 		Company:   pick("company", b.About.Company),
 		Copyright: pick("copyright", b.About.Copyright),
+		Work:      pick("work", b.About.Work),
 		Part:      b.Part,
-		Compiler:  version.Version,
-		Built:     time.Now(),
+		Parts:     cmp.Or(int(cmd.Uint("parts")), b.About.Parts),
+
+		// What it was built for comes from the build and has no flag of its
+		// own. The other fields are what the adventure is and a person
+		// packaging may know better; these are what this particular database
+		// actually is, and a flag that could disagree with it would be a way
+		// to write a header that lies about which interpreter to run.
+		Language:   b.Language,
+		Machine:    b.Machine,
+		HasMachine: true,
+		Subtarget:  b.Subtarget,
+
+		Compiler: version.Version,
+		Built:    time.Now(),
 	}
 }
 

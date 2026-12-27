@@ -112,6 +112,14 @@ type About struct {
 	Author    string
 	Company   string
 	Copyright string
+	// Work is which adventure this is, as against which part of it or which
+	// machine it was built for: the two parts of La Aventura Original have
+	// different titles and are one work. Written the way a filename is, and
+	// the only field here that is not prose. See legacy.Settings.
+	Work string
+	// Parts is how many parts the whole work has, which a part cannot count by
+	// looking at itself.
+	Parts int
 }
 
 // Write lays the build out in a directory, making it if it is not there.
@@ -240,9 +248,9 @@ func readImages(dir, extension string) (map[int][]byte, error) {
 // for.
 //
 // It is TOML, in the sense that TOML would read it. Nothing reads it but us
-// and it holds six keys, so it is written and read here rather than by a
-// library — the same choice as the header comments a source carries, and for
-// the same reason.
+// and it holds a dozen keys of one line each, so it is written and read here
+// rather than by a library — the same choice as the header comments a source
+// carries, and for the same reason.
 func (b Build) manifest() string {
 	var sb strings.Builder
 
@@ -265,10 +273,17 @@ func (b Build) manifest() string {
 		{"author", b.About.Author},
 		{"company", b.About.Company},
 		{"copyright", b.About.Copyright},
+		{"work", b.About.Work},
 	} {
 		if field.value != "" {
 			fmt.Fprintf(&sb, "%-9s = %q\n", field.name, field.value)
 		}
+	}
+
+	// Parts is a count and not a name, so it is left out the way part is
+	// written: nought parts is not a number of parts, it is nothing said.
+	if b.About.Parts > 0 {
+		fmt.Fprintf(&sb, "parts     = %d\n", b.About.Parts)
 	}
 
 	return sb.String()
@@ -385,9 +400,9 @@ func (b *Build) set(key, value string) error {
 		b.Subtarget = value
 
 	case "language":
-		lang := language.LanguageUndefined.Parse(value)
-		if !lang.IsValid() {
-			return fmt.Errorf("%q is not a language", value)
+		lang, err := language.Parse(value)
+		if err != nil {
+			return err
 		}
 
 		b.Language = lang
@@ -415,6 +430,16 @@ func (b *Build) set(key, value string) error {
 		b.About.Company = value
 	case "copyright":
 		b.About.Copyright = value
+	case "work":
+		b.About.Work = value
+
+	case "parts":
+		n, err := strconv.Atoi(value)
+		if err != nil {
+			return fmt.Errorf("parts: %w", err)
+		}
+
+		b.About.Parts = n
 
 	default:
 		return fmt.Errorf("%q is not something a build says about itself", key)
@@ -431,12 +456,25 @@ func (b *Build) set(key, value string) error {
 // the language. Two parts that disagree is the kind of mistake that produces a
 // disk rather than an error — one that boots, loads part one, and does
 // something unaccountable when the player asks for part two.
+//
+// The work and the number of them are checked too, where the sources said
+// them. Those catch the other half of the mistake: not two parts built for
+// different machines, but two parts of different adventures, or the same part
+// handed over twice.
 func SameAdventure(parts []Build) error {
 	if len(parts) < 2 {
 		return nil
 	}
 
 	first := parts[0]
+
+	// Numbered parts only. Nought is "not said" everywhere else here — see
+	// pack.partOf — and two parts that never said which they are do not
+	// collide, they are just two parts nobody numbered.
+	seen := map[int]bool{}
+	if first.Part > 0 {
+		seen[first.Part] = true
+	}
 
 	for _, p := range parts[1:] {
 		switch {
@@ -447,6 +485,21 @@ func SameAdventure(parts []Build) error {
 				first.Machine, first.Subtarget, p.Subtarget)
 		case p.Language != first.Language:
 			return fmt.Errorf("one part speaks %s and another %s", first.Language, p.Language)
+
+		// Only where both said, because a source written before this existed
+		// says neither, and a build of one of those is not a mistake.
+		case first.About.Work != "" && p.About.Work != "" && p.About.Work != first.About.Work:
+			return fmt.Errorf("one part is of %q and another of %q", first.About.Work, p.About.Work)
+		case first.About.Parts > 0 && p.About.Parts > 0 && p.About.Parts != first.About.Parts:
+			return fmt.Errorf("one part says the work has %d parts and another says %d",
+				first.About.Parts, p.About.Parts)
+
+		case p.Part > 0 && seen[p.Part]:
+			return fmt.Errorf("part %d is here twice", p.Part)
+		}
+
+		if p.Part > 0 {
+			seen[p.Part] = true
 		}
 	}
 

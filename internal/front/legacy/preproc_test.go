@@ -57,6 +57,69 @@ func texts(tokens []Token) []string {
 	return out
 }
 
+// settingsOf runs a snippet for what it says about itself rather than for what
+// is left of it.
+func settingsOf(t *testing.T, source string) (Settings, error) {
+	t.Helper()
+
+	var lines []Line
+	for i, text := range strings.Split(source, "\n") {
+		lines = append(lines, Line{File: "t.sce", Num: i + 1, Text: text})
+	}
+
+	// The scanner's errors come back rather than stopping the test: "#part -1"
+	// is refused before the preprocessor sees it, and where a source is
+	// refused matters less than that it is.
+	tokens, err := Scan(lines)
+	if err != nil {
+		return Settings{}, err
+	}
+
+	res, err := Preprocess(tokens, testOptions())
+	if err != nil {
+		return Settings{}, err
+	}
+
+	return res.Settings, nil
+}
+
+// A source can say which adventure it is and which part of it in its own
+// grammar, rather than in a comment the scanner never sees.
+//
+// Both ways exist because the two readerships differ: a decompiled source
+// carries its settings in header comments, and one somebody is writing would
+// rather state them where the rest of the adventure is stated.
+func TestASourceCanStateItsAdventureAsDirectives(t *testing.T) {
+	got, err := settingsOf(t, "#work \"la-aventura-original\"\n#part 2\n#parts 2\n")
+
+	require.NoError(t, err)
+	require.Equal(t, "la-aventura-original", got.Work)
+	require.Equal(t, 2, got.Part)
+	require.Equal(t, 2, got.Parts)
+}
+
+// And they are refused the way the settings are: a part number counts from
+// one, and the operands are not optional.
+func TestTheAdventureDirectivesWantWhatTheyWant(t *testing.T) {
+	for _, bad := range []string{
+		"#part 0\n", "#parts 0\n", "#part -1\n",
+		"#part\n", "#parts\n", "#work\n",
+		"#part \"dos\"\n", "#work la-aventura-original\n",
+	} {
+		_, err := settingsOf(t, bad)
+		require.Error(t, err, "%q was accepted", bad)
+	}
+}
+
+// They belong to the preprocessor and not to the grammar: what they say is
+// about the adventure, so nothing of them reaches the parser.
+func TestTheAdventureDirectivesDoNotReachTheParser(t *testing.T) {
+	tokens, _, err := preprocess(t, "#work \"la-aventura-original\"\n#part 1\n#parts 2\n")
+
+	require.NoError(t, err)
+	require.Empty(t, texts(tokens))
+}
+
 func TestPreprocessorResolvesDefines(t *testing.T) {
 	_, symbols, err := preprocess(t, `
 #define fDark 0

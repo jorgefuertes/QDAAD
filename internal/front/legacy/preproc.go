@@ -112,6 +112,36 @@ type Settings struct {
 	Author    string
 	Company   string
 	Copyright string
+
+	// Work is which adventure this is, as against which part of it. The two
+	// parts of La Aventura Original are titled "La Búsqueda" and "El
+	// Encuentro", so their titles say they are two things and nothing says
+	// they are one; and the same part built for a Spectrum and for an Amiga
+	// has the same title and is the same work twice.
+	//
+	// A title is for reading and this is for matching, so it is written the
+	// way a filename is — la-aventura-original — and is the only field here
+	// that is not prose.
+	//
+	// What needs it is anything holding more than one adventure at a time: a
+	// menu of them has to know which belong together before it can offer the
+	// parts of one. See internal/catalogue.
+	Work string
+	// Part is which part of the work this source is, counting from one.
+	//
+	// It is also a flag of qdaad compile, and was only that until now, which
+	// is the odd one out here: the number of a part is a property of the
+	// source in exactly the way the title is. The flag still wins, because a
+	// build directory is named by part and whoever is building may be putting
+	// one source somewhere it did not expect.
+	Part int
+	// Parts is how many parts the whole work has.
+	//
+	// A part cannot count them by looking at itself — the database says
+	// nothing about the adventure, let alone about its siblings — so the one
+	// that knows is the source, and it has to say "of two" or a reader has
+	// only the part it is holding.
+	Parts int
 }
 
 type preprocessor struct {
@@ -195,9 +225,47 @@ func (p *preprocessor) directive(t Token) error {
 		p.settings.Classic = true
 
 		return nil
+
+	case DirWork:
+		work, err := p.expectString(t, "#work")
+		if err != nil {
+			return err
+		}
+
+		p.settings.Work = work
+
+		return nil
+
+	case DirPart, DirParts:
+		return p.partCount(t)
 	}
 
 	return fmt.Errorf("%s: %s is not handled by the preprocessor", t.Where(), t.Directive)
+}
+
+// partCount reads #part and #parts, which differ only in which field they
+// land in and are wrong in exactly the same ways.
+func (p *preprocessor) partCount(t Token) error {
+	n, err := p.expect(Number, t, t.Directive.String()+" needs a number")
+	if err != nil {
+		return err
+	}
+
+	// Counting from one, like the manual's parts and unlike an index: part
+	// nought is not the first part, it is nothing said, and a source that said
+	// it meant something else.
+	if n.Num < 1 {
+		return fmt.Errorf("%s: %s %d, and they count from one",
+			n.Where(), t.Directive, n.Num)
+	}
+
+	if t.Directive == DirPart {
+		p.settings.Part = n.Num
+	} else {
+		p.settings.Parts = n.Num
+	}
+
+	return nil
 }
 
 func (p *preprocessor) define(t Token) error {
