@@ -458,8 +458,19 @@ func TestAClientIsDrawnToAndItsKeyArrives(t *testing.T) {
 	require.NoError(t, sess.RequestPty("xterm-256color", height, width, gossh.TerminalModes{}))
 	require.NoError(t, sess.Shell())
 
-	// The sign-in is the first thing drawn, in Spanish, because that is the
-	// only language this catalogue holds and one language is not a question.
+	// The language is the first thing asked, always: it is the language of the
+	// screens and not only of the games. This catalogue holds Spanish, so
+	// English is on the list and refused.
+	require.Eventually(t, func() bool {
+		return strings.Contains(readSoFar(out), "Idioma / Language")
+	}, 15*time.Second, 50*time.Millisecond, "the language was never asked: %s", readSoFar(out))
+
+	time.Sleep(300 * time.Millisecond)
+
+	_, err = in.Write([]byte("\r"))
+	require.NoError(t, err)
+
+	// And then who the player is.
 	require.Eventually(t, func() bool {
 		return strings.Contains(readSoFar(out), "Registrarse")
 	}, 15*time.Second, 50*time.Millisecond, "the sign-in never arrived: %s", readSoFar(out))
@@ -468,12 +479,18 @@ func TestAClientIsDrawnToAndItsKeyArrives(t *testing.T) {
 
 	// Sign up, which is what a new player does, and which proves the keyboard
 	// reaches the goroutine the menu is running on.
-	for _, line := range []string{
-		"2\r", "Queru\r", "ábrete-sésamo\r", "ábrete-sésamo\r", "\r",
+	//
+	// The list is driven with the arrows and the form with lines, so the keys
+	// are sent as they are pressed: down and enter to take the second row, then
+	// a line each for the name, the password twice and the email nobody gave.
+	// A digit would do for the row as well, but the arrows are the way it is
+	// meant to be driven and so the way it is tested.
+	for _, keys := range []string{
+		"\x1b[B", "\r", "Queru\r", "ábrete-sésamo\r", "ábrete-sésamo\r", "\r",
 	} {
 		time.Sleep(300 * time.Millisecond)
 
-		_, err = in.Write([]byte(line))
+		_, err = in.Write([]byte(keys))
 		require.NoError(t, err)
 	}
 
@@ -492,8 +509,15 @@ func TestAClientIsDrawnToAndItsKeyArrives(t *testing.T) {
 		return strings.Contains(readSoFar(out), "ZX plus3")
 	}, 15*time.Second, 50*time.Millisecond, "the machines were never offered: %s", readSoFar(out))
 
-	// And the player leaves from it, which ends the session.
-	_, err = in.Write([]byte("q\r"))
+	// And the player leaves from it with Ctrl+C, which ends the session.
+	//
+	// This catalogue holds one work, so the machines are the first question
+	// there is and there is nothing behind them: escape and Ctrl+C both mean
+	// leaving here. Ctrl+C is the one sent because it is the longer path —
+	// through the model's interrupt, the key channel and the menu's escape —
+	// and the only one that cannot be tested anywhere but over a real
+	// connection.
+	_, err = in.Write([]byte{0x03})
 	require.NoError(t, err)
 
 	require.Eventually(t, func() bool {

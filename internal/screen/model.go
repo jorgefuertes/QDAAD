@@ -154,10 +154,8 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 // key is what a keypress means, which depends on what the adventure asked for.
 func (m *model) key(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
-	// The one key that always means the same thing, and the way out the
-	// warning promises.
 	if msg.String() == "ctrl+c" {
-		return m, tea.Quit
+		return m.interrupt()
 	}
 
 	// Nothing else reaches the adventure while the warning is up. A window too
@@ -172,35 +170,19 @@ func (m *model) key(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case wantKey:
 		m.want = wantNothing
 
-		return m, send(m.screen.keys, struct{}{})
+		return m, send(m.screen.keys, keyOf(msg))
 
 	case wantLine, wantSecret:
 		secret := m.want == wantSecret
 
 		switch msg.String() {
 		case "enter":
-			line := m.typed
-			m.typed = ""
-			m.want = wantNothing
-
 			// The machine echoes nothing — the interpreter of the period drew
-			// each character as it was typed — so the line is put on the
-			// canvas here, where the prompt left the cursor.
-			//
-			// A secret is not put there at all. What typedOver drew while it
-			// was being typed was stars, and a line that appeared in full the
-			// moment it was entered would undo the whole point of them.
-			m.screen.draw(func(c *canvas) {
-				if secret {
-					c.print("\n")
-
-					return
-				}
-
-				c.print(line + "\n")
-			})
-
-			return m, send(m.screen.lines, line)
+			// each character as it was typed — so the line goes on the canvas
+			// where the prompt left the cursor. A secret does not, because
+			// what was drawn while it was typed was stars and a line that
+			// appeared in full at the end would undo them. See enter.
+			return m, m.enter(m.typed, secret)
 
 		case "backspace":
 			if m.typed != "" {
@@ -217,6 +199,76 @@ func (m *model) key(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	}
 
 	return m, nil
+}
+
+// interrupt is what Ctrl+C does, which is not one thing.
+//
+// It used to be tea.Quit always, and that is the right answer only where
+// nothing is waiting: it closes the session, and on a server a player who
+// meant "leave this game" would lose their connection with it.
+//
+// So it is whatever the thing waiting would understand:
+//
+//   - A list is waiting for a key, so it gets escape, which it already reads
+//     as the screen before this one. On the first screen of a menu that is
+//     leaving, which is where Ctrl+C still ends a session.
+//   - An adventure is waiting for an order, so it gets the order that ends a
+//     game — see Screen.Interrupt, and note that the word is the caller's.
+//     The game is then left the way it expects to be left: it asks whether
+//     the player is sure and prints its own farewell.
+//   - Where nothing is waiting, there is nobody to tell and quitting is all
+//     that is left. It is a narrow window — between a turn being answered and
+//     the next being asked for — and the way out of a game that has stopped
+//     responding.
+func (m *model) interrupt() (tea.Model, tea.Cmd) {
+	// Before the adventure has started, or behind the warning, there is
+	// nothing to interrupt and the warning promises this.
+	if !m.started || m.showing || !m.fits() {
+		return m, tea.Quit
+	}
+
+	switch {
+	case m.want == wantKey:
+		m.want = wantNothing
+
+		return m, send(m.screen.keys, Key{Code: KeyEscape})
+
+	case m.want.typing():
+		line, said := m.screen.interrupting()
+		if !said {
+			// Nothing to say in the player's stead. An empty line is what a
+			// menu reads as "never mind", and what an adventure answers with
+			// its own "I did not understand".
+			line = ""
+		}
+
+		return m, m.enter(line, m.want == wantSecret)
+
+	default:
+		return m, tea.Quit
+	}
+}
+
+// enter sends a line as though the player had typed it and pressed return.
+//
+// Shared by the key that does that and by the interrupt that stands in for it,
+// because the two have to leave the screen in the same state: the machine
+// echoes nothing, so what was entered is put on the canvas here.
+func (m *model) enter(line string, secret bool) tea.Cmd {
+	m.typed = ""
+	m.want = wantNothing
+
+	m.screen.draw(func(c *canvas) {
+		if secret {
+			c.print("\n")
+
+			return
+		}
+
+		c.print(line + "\n")
+	})
+
+	return send(m.screen.lines, line)
 }
 
 // send hands something to the adventure's goroutine from a command rather than

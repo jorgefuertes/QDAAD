@@ -19,11 +19,27 @@ type Chosen struct {
 	Entry *catalogue.Entry
 }
 
+// The three questions, in order, as the levels of a walk.
+const (
+	levelWork = iota
+	levelPort
+	levelPart
+	levels
+)
+
 // ChooseAdventure walks the player down the tree and gives back what they
 // landed on, or nothing if they left.
 //
-// Each screen can go back to the one above, which is what makes it bearable: a
-// player who picks the wrong machine should not have to leave and reconnect.
+// Each screen goes back to the one above with escape, which is what makes it
+// bearable: a player who picks the wrong machine should not have to leave and
+// reconnect. On the first screen there is nothing above, so escape is leaving —
+// that is the only way out of the menu and the reason no list has a row for it.
+//
+// Written as a walk over levels rather than as nested loops because a question
+// that was never put is not a screen to go back to. One work, or one machine
+// that fits, is not a question and is not asked; nested loops would step back
+// into it, find nothing to draw, and come straight down again — which from the
+// player's seat is a key that does nothing.
 func ChooseAdventure(to Terminal, cat *catalogue.Catalogue, player *Player) (*Chosen, bool) {
 	m := newMenu(to, player.Language)
 
@@ -35,51 +51,78 @@ func ChooseAdventure(to Terminal, cat *catalogue.Catalogue, player *Player) (*Ch
 		return nil, false
 	}
 
-	for {
-		work, ok := chooseWork(m, works, player)
+	var (
+		// asked is which levels actually put a list up, which is where escape
+		// can land.
+		asked [levels]bool
+		work  catalogue.Work
+		port  catalogue.Port
+	)
+
+	// up is the last screen before this one that asked something. Where there
+	// is none, escape has nothing behind it and means leaving.
+	up := func(from int) (int, bool) {
+		for level := from - 1; level >= levelWork; level-- {
+			if asked[level] {
+				return level, true
+			}
+		}
+
+		return levelWork, false
+	}
+
+	for level := levelWork; ; {
+		var asks, back, ok bool
+
+		switch level {
+		case levelWork:
+			work, asks, ok = chooseWork(m, works, player)
+
+		case levelPort:
+			port, asks, back, ok = choosePort(m, cat.Ports(player.Language, work.Work), work, to)
+
+		case levelPart:
+			var entry *catalogue.Entry
+
+			entry, asks, back, ok = choosePart(m, cat.Parts(player.Language, work.Work, port), work, port)
+			if ok && !back {
+				return &Chosen{Entry: entry}, true
+			}
+		}
+
 		if !ok {
 			return nil, false
 		}
 
-		for {
-			ports := cat.Ports(player.Language, work.Work)
+		asked[level] = asks
 
-			port, back, ok := choosePort(m, ports, work, to)
-			if !ok {
-				return nil, false
-			}
+		if !back {
+			level++
 
-			if back {
-				break
-			}
-
-			parts := cat.Parts(player.Language, work.Work, port)
-
-			entry, back, ok := choosePart(m, parts, work, port)
-			if !ok {
-				return nil, false
-			}
-
-			if back {
-				continue
-			}
-
-			return &Chosen{Entry: entry}, true
+			continue
 		}
+
+		above, there := up(level)
+		if !there {
+			return nil, false
+		}
+
+		level = above
 	}
 }
 
+// What each screen gives back: the choice, whether it was asked for at all,
+// whether escape was pressed, and whether the player is still there.
+
 // chooseWork is the first question: which adventure.
-func chooseWork(m *menu, works []catalogue.Work, player *Player) (catalogue.Work, bool) {
+func chooseWork(m *menu, works []catalogue.Work, player *Player) (
+	work catalogue.Work, asked, ok bool,
+) {
 	// One adventure is not a question, and a server with one is the ordinary
 	// case: the example trees hold La Aventura Original and nothing else.
 	if len(works) == 1 {
-		return works[0], true
+		return works[0], false, true
 	}
-
-	m.heading(m.t.welcome)
-	m.line("%s", player.Name)
-	m.blank()
 
 	choices := make([]choice, 0, len(works))
 
@@ -92,12 +135,14 @@ func chooseWork(m *menu, works []catalogue.Work, player *Player) (catalogue.Work
 		choices = append(choices, c)
 	}
 
-	chosen := m.ask(m.t.chooseWork, choices, m.t.quit)
+	// The first screen of the menu, so escape here is leaving: there is
+	// nothing behind it to go back to.
+	chosen := m.ask(m.t.chooseWork, []string{player.Name}, choices)
 	if chosen < 0 {
-		return catalogue.Work{}, false
+		return catalogue.Work{}, true, false
 	}
 
-	return works[chosen], true
+	return works[chosen], true, true
 }
 
 // choosePort is the second: which machine's edition.
@@ -107,9 +152,9 @@ func chooseWork(m *menu, works []catalogue.Work, player *Player) (catalogue.Work
 // player who knows the Spectrum edition exists and cannot see it has no way of
 // finding out why.
 func choosePort(m *menu, ports []catalogue.Port, work catalogue.Work, to Terminal) (
-	port catalogue.Port, back, ok bool,
+	port catalogue.Port, asked, back, ok bool,
 ) {
-	width, height := to.Size()
+	width, height := window(to)
 
 	choices := make([]choice, 0, len(ports))
 
@@ -129,50 +174,40 @@ func choosePort(m *menu, ports []catalogue.Port, work catalogue.Work, to Termina
 
 	// One machine and it fits: nothing to ask.
 	if len(choices) == 1 && !choices[0].cannot {
-		return ports[0], false, true
+		return ports[0], false, false, true
 	}
 
-	m.heading(work.Title)
-
-	// Where none of them fits, say so before the list rather than letting the
+	// Where none of them fits, say so above the list rather than letting the
 	// player find out by picking one.
 	//
 	// It is not a rare case. Eighty by twenty-five is the commonest window
 	// there is and the smallest screen here wants twenty-six rows, so a player
 	// who has not resized anything meets this first: every edition refused,
-	// one at a time, with no hint that the answer is to drag the window
-	// bigger. The adventures are still listed, because a player should be able
-	// to see what is here before they go and make room for it.
+	// with no hint that the answer is to drag the window bigger. The
+	// adventures are still listed, because a player should be able to see what
+	// is here before they go and make room for it.
+	var lines []string
 	if noneFit(choices) {
-		m.line("%s", m.t.noneFit)
-		m.blank()
+		lines = append(lines, m.t.noneFit)
 	}
 
-	chosen := m.ask(m.t.choosePort, choices, m.t.back, m.t.quit)
-
-	switch which, isExtra := extra(chosen); {
-	case chosen == chosenGone:
-		return catalogue.Port{}, false, false
-	case isExtra && which == 0:
-		return catalogue.Port{}, true, true
-	case isExtra:
-		return catalogue.Port{}, false, false
+	switch chosen := m.ask(work.Title+" — "+m.t.choosePort, lines, choices); chosen {
+	case chosenGone:
+		return catalogue.Port{}, true, false, false
+	case chosenBack:
+		return catalogue.Port{}, true, true, true
+	default:
+		return ports[chosen], true, false, true
 	}
-
-	return ports[chosen], false, true
 }
 
 // choosePart is the third: which part of the story.
 func choosePart(m *menu, parts []*catalogue.Entry, work catalogue.Work, port catalogue.Port) (
-	entry *catalogue.Entry, back, ok bool,
+	entry *catalogue.Entry, asked, back, ok bool,
 ) {
 	if len(parts) == 1 {
-		return parts[0], false, true
+		return parts[0], false, false, true
 	}
-
-	m.heading(work.Title)
-	m.line("%s", port.String())
-	m.blank()
 
 	choices := make([]choice, 0, len(parts))
 
@@ -185,18 +220,14 @@ func choosePart(m *menu, parts []*catalogue.Entry, work catalogue.Work, port cat
 		choices = append(choices, choice{label: label})
 	}
 
-	chosen := m.ask(m.t.choosePart, choices, m.t.back, m.t.quit)
-
-	switch which, isExtra := extra(chosen); {
-	case chosen == chosenGone:
-		return nil, false, false
-	case isExtra && which == 0:
-		return nil, true, true
-	case isExtra:
-		return nil, false, false
+	switch chosen := m.ask(work.Title+" — "+port.String(), nil, choices); chosen {
+	case chosenGone:
+		return nil, true, false, false
+	case chosenBack:
+		return nil, true, true, true
+	default:
+		return parts[chosen], true, false, true
 	}
-
-	return parts[chosen], false, true
 }
 
 // noneFit says whether every edition on offer is too big for the window.
@@ -208,6 +239,32 @@ func noneFit(choices []choice) bool {
 	}
 
 	return len(choices) > 0
+}
+
+// The frame drawn round a machine's screen: two columns either side and a row
+// above and below. screen.frameWide and screen.frameTall, not imported because
+// they are that package's own and small; if they change, this is the other
+// place to change.
+const (
+	frameWide = 4
+	frameTall = 2
+)
+
+// window is how big the player's terminal is.
+//
+// Not what Size gives back, which is the canvas — the terminal with the frame
+// already taken off, see screen.settle. The frame goes back on here so that
+// both halves of "needs 46×26, your window is 80×25" are the terminal's own
+// numbers: that is the one a player can compare with what their emulator says,
+// and the one they can act on.
+//
+// Getting this wrong is not cosmetic. Comparing a canvas against a size that
+// has the frame in it counts the frame twice, and refuses an edition that fits
+// by exactly the four columns and two rows the frame takes.
+func window(to Terminal) (width, height int) {
+	width, height = to.Size()
+
+	return width + frameWide, height + frameTall
 }
 
 // needs is how big a terminal a machine's screen wants, frame and all.
@@ -222,11 +279,7 @@ func needs(machine arch.Machine) (width, height int, known bool) {
 		return 0, 0, false
 	}
 
-	// Two columns either side and one row top and bottom, which is
-	// screen.frameWide and screen.frameTall. Not imported because they are
-	// that package's own and small; if they change, this line is the other
-	// place to change.
-	return cols + 4, rows + 2, true
+	return cols + frameWide, rows + frameTall, true
 }
 
 // Loading is what is said while an adventure is opened, which on a half-megabyte

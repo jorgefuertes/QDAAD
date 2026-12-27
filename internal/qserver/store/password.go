@@ -46,21 +46,22 @@ const passwordCost = bcrypt.DefaultCost
 // truncated — and a player whose 80-character passphrase is checked on its
 // first 72 characters has a password they do not have. Said rather than cut.
 const (
-	minPassword = 8
-	maxPassword = 72
+	// MinPassword and MaxPassword are exported so that a screen can say the
+	// numbers in its own words rather than printing this package's.
+	MinPassword = 8
+	MaxPassword = 72
 )
 
 // CheckPassword says whether one can be used, and why not when it cannot.
 func CheckPassword(password string) error {
-	if utf8.RuneCountInString(password) < minPassword {
-		return fmt.Errorf("%w: at least %d characters", ErrBadPassword, minPassword)
+	if utf8.RuneCountInString(password) < MinPassword {
+		return ErrPasswordShort
 	}
 
 	// Bytes and not runes, because bcrypt's limit is bytes: a passphrase of
 	// forty accented letters is eighty bytes and would be cut.
-	if len(password) > maxPassword {
-		return fmt.Errorf("%w: at most %d bytes, and accented letters are two apiece",
-			ErrBadPassword, maxPassword)
+	if len(password) > MaxPassword {
+		return ErrPasswordLong
 	}
 
 	return nil

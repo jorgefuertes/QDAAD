@@ -3,6 +3,8 @@ package tui
 import (
 	"strings"
 	"testing"
+
+	"github.com/jorgefuertes/QDAAD/internal/screen"
 )
 
 // fake is a Terminal that keeps what was printed and answers from a script.
@@ -21,11 +23,23 @@ type fake struct {
 	at      int
 	// keys counts the presses AnyKey waited for.
 	keys int
+	// keypresses are what Key gives back, in order, for the lists that are
+	// driven with the arrows. Separate from answers because they are a
+	// different kind of thing: a list takes presses and a form takes lines,
+	// and a test that mixed them would be unreadable.
+	keypresses []screen.Key
+	atKey      int
+
 	// width and height are what Size says.
 	width, height int
 	// cleared counts the screens that were cleared, for the tests that care
 	// that one question did not get printed under another.
 	cleared int
+	// ink and paper are the colours being written in, and inverted is what was
+	// printed while the paper was not the screen's own. A highlight is nothing
+	// but that, so it is the only way to test one without a terminal.
+	ink, paper int
+	inverted   []string
 	// window, winAt and winSize are the last arrangement asked for, so that a
 	// test can say the menu took the whole screen back before clearing it.
 	window  int
@@ -37,7 +51,60 @@ func newFake(answers ...string) *fake {
 	return &fake{answers: answers, width: 80, height: 25}
 }
 
-func (f *fake) Print(text string) { f.said.WriteString(text) }
+// pressing is a fake driven by keys rather than by lines, for the lists.
+//
+// The keys are written the way a player would describe them — "down down
+// enter" — because a test that reads as what somebody did is a test whose
+// failure says what they did.
+func pressing(keys ...screen.Key) *fake {
+	f := newFake()
+	f.keypresses = keys
+
+	return f
+}
+
+// The keys those tests are written with.
+var (
+	up     = screen.Key{Code: screen.KeyUp}
+	down   = screen.Key{Code: screen.KeyDown}
+	enter  = screen.Key{Code: screen.KeyEnter}
+	escape = screen.Key{Code: screen.KeyEscape}
+	home   = screen.Key{Code: screen.KeyHome}
+	end    = screen.Key{Code: screen.KeyEnd}
+)
+
+func typed(r rune) screen.Key { return screen.Key{Code: screen.KeyRune, Rune: r} }
+
+// Key answers from the script of keypresses. When it runs out it says there is
+// nobody left to ask, which is what a player disconnecting looks like.
+func (f *fake) Key() (screen.Key, bool) {
+	if f.atKey >= len(f.keypresses) {
+		return screen.Key{}, false
+	}
+
+	key := f.keypresses[f.atKey]
+	f.atKey++
+
+	return key, true
+}
+
+// pressed says every key in the script was used, which catches a test that
+// thought it was pressing something nobody was waiting for.
+func (f *fake) pressed(t *testing.T) {
+	t.Helper()
+
+	if f.atKey != len(f.keypresses) {
+		t.Fatalf("%d of %d keys were used", f.atKey, len(f.keypresses))
+	}
+}
+
+func (f *fake) Print(text string) {
+	f.said.WriteString(text)
+
+	if f.paper != paperDark {
+		f.inverted = append(f.inverted, text)
+	}
+}
 
 func (f *fake) Input() (string, bool) {
 	if f.at >= len(f.answers) {
@@ -71,8 +138,8 @@ func (f *fake) Secret() (string, bool) {
 
 func (f *fake) AnyKey()          { f.keys++ }
 func (f *fake) Cls()             { f.cleared++; f.said.WriteString("\f") }
-func (f *fake) Ink(int)          {}
-func (f *fake) Paper(int)        {}
+func (f *fake) Ink(c int)        { f.ink = c }
+func (f *fake) Paper(c int)      { f.paper = c }
 func (f *fake) Border(int)       {}
 func (f *fake) Size() (int, int) { return f.width, f.height }
 

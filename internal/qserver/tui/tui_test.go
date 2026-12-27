@@ -11,6 +11,7 @@ import (
 	"github.com/jorgefuertes/QDAAD/internal/definitions/language"
 	"github.com/jorgefuertes/QDAAD/internal/pack"
 	"github.com/jorgefuertes/QDAAD/internal/qserver/store"
+	"github.com/jorgefuertes/QDAAD/internal/screen"
 	"github.com/stretchr/testify/require"
 )
 
@@ -81,39 +82,153 @@ func TestAMenuTakesTheWholeScreenBackBeforeClearingIt(t *testing.T) {
 	require.Equal(t, 1, f.cleared)
 }
 
-// A choice is made by its number, and anything that is not one of them is said
-// and asked again rather than taken for something.
-func TestWhatIsNotAChoiceIsSaidAndAskedAgain(t *testing.T) {
-	f := newFake("qué", "99", "0", "-1", "2")
+// A list is driven with the arrows and taken with enter, and the highlight
+// says which row is yours.
+func TestAListIsDrivenWithTheArrows(t *testing.T) {
+	three := []choice{{label: "Uno"}, {label: "Dos"}, {label: "Tres"}}
+
+	f := pressing(down, down, enter)
 	m := newMenu(f, language.LanguageSpanish)
 
-	chosen := m.ask("Elija", []choice{{label: "Uno"}, {label: "Dos"}})
+	require.Equal(t, 2, m.ask("Elija", nil, three))
+	f.pressed(t)
 
-	require.Equal(t, 1, chosen, "the fifth answer is the second choice")
-	require.Equal(t, 4, strings.Count(f.transcript(), m.t.notAnOption),
-		"each of the four wrong answers should have been answered")
-	f.used(t)
-}
-
-// The choices that are not in the list are picked by a letter, so that "back"
-// does not move when the list above it changes length.
-func TestTheWayBackIsALetterAndNotANumber(t *testing.T) {
-	f := newFake("b")
-	m := newMenu(f, language.LanguageSpanish)
-
-	chosen := m.ask("Elija", []choice{{label: "Uno"}}, m.t.back, m.t.quit)
-
-	which, isExtra := extra(chosen)
-	require.True(t, isExtra)
-	require.Equal(t, 0, which, "b is the first extra, which is Volver")
-
-	// And the second, by its own letter, in either case.
-	f = newFake("Q")
+	// Up as well, and the marker moves with it: the last screen drawn before
+	// enter is the one the player was looking at.
+	f = pressing(down, down, up, enter)
 	m = newMenu(f, language.LanguageSpanish)
 
-	which, isExtra = extra(m.ask("Elija", []choice{{label: "Uno"}}, m.t.back, m.t.quit))
-	require.True(t, isExtra)
-	require.Equal(t, 1, which, "q is the second extra, which is Salir")
+	require.Equal(t, 1, m.ask("Elija", nil, three))
+	require.Contains(t, f.last(), "> Dos")
+	require.NotContains(t, f.last(), "> Uno")
+
+	// It stops at the ends rather than wrapping: a player holding an arrow
+	// down should know where they are.
+	f = pressing(up, up, up, enter)
+	m = newMenu(f, language.LanguageSpanish)
+
+	require.Equal(t, 0, m.ask("Elija", nil, three))
+
+	f = pressing(down, down, down, down, enter)
+	m = newMenu(f, language.LanguageSpanish)
+
+	require.Equal(t, 2, m.ask("Elija", nil, three))
+
+	// And the ends have keys of their own.
+	f = pressing(end, enter)
+	m = newMenu(f, language.LanguageSpanish)
+
+	require.Equal(t, 2, m.ask("Elija", nil, three))
+
+	f = pressing(end, home, enter)
+	m = newMenu(f, language.LanguageSpanish)
+
+	require.Equal(t, 0, m.ask("Elija", nil, three))
+}
+
+// The highlight is a block from the marker to the end of the row, and every
+// row is as wide as the longest one: a block that starts at the margin, or
+// that stops where its own text happens to stop, is a ragged edge down the
+// middle of the screen.
+func TestTheHighlightIsABlockFromTheMarkerToTheEnd(t *testing.T) {
+	f := pressing(enter)
+	m := newMenu(f, language.LanguageSpanish)
+
+	m.ask("Elija", nil, []choice{
+		{label: "Uno"}, {label: "Dos y pico"}, {label: "Tres"},
+	})
+
+	// Two for the marker, ten for the longest label, one space after it.
+	require.Equal(t, []string{"> Uno        "}, f.inverted)
+
+	// A note is part of the row and so part of what the longest row is.
+	f = pressing(enter)
+	m = newMenu(f, language.LanguageSpanish)
+
+	m.ask("Elija", nil, []choice{
+		{label: "Uno"}, {label: "Dos", note: "2 partes"},
+	})
+
+	// "Dos  (2 partes)" is fifteen, and the marker and the space make eighteen.
+	require.Equal(t, []string{"> Uno             "}, f.inverted)
+	require.Contains(t, f.last(), "  Dos  (2 partes)")
+}
+
+// A digit takes the row it names outright, because somebody who can see the
+// list is quicker than the arrows.
+func TestADigitTakesItsRow(t *testing.T) {
+	three := []choice{{label: "Uno"}, {label: "Dos"}, {label: "Tres"}}
+
+	f := pressing(typed('3'))
+	m := newMenu(f, language.LanguageSpanish)
+
+	require.Equal(t, 2, m.ask("Elija", nil, three))
+	f.pressed(t)
+
+	// A digit off the end is ignored rather than taken for something.
+	f = pressing(typed('9'), typed('0'), enter)
+	m = newMenu(f, language.LanguageSpanish)
+
+	require.Equal(t, 0, m.ask("Elija", nil, three))
+	f.pressed(t)
+
+	// And j and k move, for anybody who learnt them somewhere else.
+	f = pressing(typed('j'), typed('j'), typed('k'), enter)
+	m = newMenu(f, language.LanguageSpanish)
+
+	require.Equal(t, 1, m.ask("Elija", nil, three))
+}
+
+// Escape is the screen before this one, and there is no row for it: a way out
+// that moves when the list changes length is one nobody learns.
+func TestEscapeGoesBack(t *testing.T) {
+	f := pressing(down, escape)
+	m := newMenu(f, language.LanguageSpanish)
+
+	require.Equal(t, chosenBack, m.ask("Elija", nil,
+		[]choice{{label: "Uno"}, {label: "Dos"}}))
+	f.pressed(t)
+
+	// Nothing in the list says "back" or "leave": those were rows once and
+	// are keys now.
+	require.NotContains(t, f.transcript(), "Volver")
+	require.NotContains(t, f.transcript(), "Salir")
+}
+
+// A row that cannot be taken is shown, skipped by the arrows, and refused by
+// enter: a highlight that lands on something unchoosable looks broken.
+func TestARowThatCannotBeTakenIsSkipped(t *testing.T) {
+	choices := []choice{
+		{label: "Cabe"},
+		{label: "No cabe", cannot: true, note: "no cabe"},
+		{label: "Cabe también"},
+	}
+
+	// The highlight starts on the first takeable row and steps over the one
+	// in the middle.
+	f := pressing(down, enter)
+	m := newMenu(f, language.LanguageSpanish)
+
+	require.Equal(t, 2, m.ask("Elija", nil, choices))
+	f.pressed(t)
+
+	// It is still listed, with its reason, because a player who knows an
+	// edition exists and cannot see it has no way of finding out why.
+	require.Contains(t, f.transcript(), "No cabe")
+
+	// A digit cannot take it either.
+	f = pressing(typed('2'), enter)
+	m = newMenu(f, language.LanguageSpanish)
+
+	require.Equal(t, 0, m.ask("Elija", nil, choices))
+
+	// And where the first row is one of them, the highlight starts past it.
+	f = pressing(enter)
+	m = newMenu(f, language.LanguageSpanish)
+
+	require.Equal(t, 1, m.ask("Elija", nil, []choice{
+		{label: "No cabe", cannot: true}, {label: "Cabe"},
+	}))
 }
 
 // A player who disconnects mid-question is a player who disconnected, and
@@ -122,12 +237,14 @@ func TestAPlayerWhoGoesAwayMidQuestion(t *testing.T) {
 	f := newFake() // no answers at all
 
 	m := newMenu(f, language.LanguageSpanish)
-	require.Equal(t, chosenGone, m.ask("Elija", []choice{{label: "Uno"}}))
+	require.Equal(t, chosenGone, m.ask("Elija", nil, []choice{{label: "Uno"}}))
 
 	_, in := SignIn(newFake(), newStore(t), language.LanguageSpanish)
-	require.False(t, in)
+	require.False(t, in, "nobody was there to choose")
 
-	_, in = SignIn(newFake("1"), newStore(t), language.LanguageSpanish)
+	// And one that chose "sign in" and then went away before typing a name.
+	asked := pressing(enter)
+	_, in = SignIn(asked, newStore(t), language.LanguageSpanish)
 	require.False(t, in, "it asked for a name and nobody was there")
 }
 
@@ -136,7 +253,8 @@ func TestSigningUpAndThenIn(t *testing.T) {
 	db := newStore(t)
 
 	// Sign up: the second choice, a name, a password twice, an address.
-	f := newFake("2", "Queru", "ábrete-sésamo", "ábrete-sésamo", "jorge@example.com")
+	f := newFake("Queru", "ábrete-sésamo", "ábrete-sésamo", "jorge@example.com")
+	f.keypresses = []screen.Key{down, enter} // the second row: sign up
 
 	player, in := SignIn(f, db, language.LanguageSpanish)
 	require.True(t, in, "the sign-up should have gone through: %s", f.last())
@@ -153,7 +271,8 @@ func TestSigningUpAndThenIn(t *testing.T) {
 	require.Contains(t, f.transcript(), "jorge@example.com")
 
 	// Now sign in with it.
-	again := newFake("1", "queru", "ábrete-sésamo")
+	again := newFake("queru", "ábrete-sésamo")
+	again.keypresses = []screen.Key{enter} // the first row: sign in
 
 	player, in = SignIn(again, db, language.LanguageSpanish)
 	require.True(t, in, "%s", again.last())
@@ -169,11 +288,13 @@ func TestAWrongPasswordAndAnUnknownNameLookTheSame(t *testing.T) {
 	_, err := db.CreateUser("Queru", "", "ábrete-sésamo")
 	require.NoError(t, err)
 
-	wrong := newFake("1", "queru", "no-es-esa")
+	wrong := newFake("queru", "no-es-esa")
+	wrong.keypresses = []screen.Key{enter}
 	_, in := SignIn(wrong, db, language.LanguageSpanish)
 	require.False(t, in)
 
-	unknown := newFake("1", "nadie", "no-es-esa")
+	unknown := newFake("nadie", "no-es-esa")
+	unknown.keypresses = []screen.Key{enter}
 	_, in = SignIn(unknown, db, language.LanguageSpanish)
 	require.False(t, in)
 
@@ -193,43 +314,72 @@ func TestASignUpThatIsRefusedSaysWhy(t *testing.T) {
 	require.NoError(t, err)
 
 	// A name somebody has.
-	taken := newFake("2", "queru")
+	taken := newFake("queru")
+	taken.keypresses = []screen.Key{down, enter}
 	_, in := SignIn(taken, db, language.LanguageSpanish)
 	require.False(t, in)
 	require.Contains(t, taken.transcript(), texts[language.LanguageSpanish].taken)
 
-	// A name that is not one. The reason is the store's own and reads as a
-	// sentence: three to twenty-four characters.
-	short := newFake("2", "ab")
+	// A name that is not one, refused in the player's own language. The
+	// store's words are English, because the code is, and a Spanish screen
+	// that answered in English would be a Spanish screen with a hole in it.
+	short := newFake("ab")
+	short.keypresses = []screen.Key{down, enter}
 	_, in = SignIn(short, db, language.LanguageSpanish)
 	require.False(t, in)
-	require.Contains(t, short.transcript(), "24")
+	require.Contains(t, short.transcript(), texts[language.LanguageSpanish].badName)
+
+	inEnglish := newFake("ab")
+	inEnglish.keypresses = []screen.Key{down, enter}
+	_, in = SignIn(inEnglish, db, language.LanguageEnglish)
+	require.False(t, in)
+	require.Contains(t, inEnglish.transcript(), texts[language.LanguageEnglish].badName)
+
+	// A name the server keeps for itself, which is a different why and so a
+	// different sentence.
+	ours := newFake("admin")
+	ours.keypresses = []screen.Key{down, enter}
+	_, in = SignIn(ours, db, language.LanguageSpanish)
+	require.False(t, in)
+	require.Contains(t, ours.transcript(), texts[language.LanguageSpanish].reservedName)
 
 	// Two passwords that are not the same.
-	mismatch := newFake("2", "Alguien", "ábrete-sésamo", "ábrete-sesamo")
+	mismatch := newFake("Alguien", "ábrete-sésamo", "ábrete-sesamo")
+	mismatch.keypresses = []screen.Key{down, enter}
 	_, in = SignIn(mismatch, db, language.LanguageSpanish)
 	require.False(t, in)
 	require.Contains(t, mismatch.transcript(), texts[language.LanguageSpanish].noMatch)
 
 	// A password too short to be one.
-	weak := newFake("2", "Alguien", "corta")
+	weak := newFake("Alguien", "corta")
+	weak.keypresses = []screen.Key{down, enter}
 	_, in = SignIn(weak, db, language.LanguageSpanish)
 	require.False(t, in)
 	require.Contains(t, weak.transcript(), "8")
 }
 
-// One language is not a question, and two are asked in both.
+// The language is asked first and asked always, because it is the language of
+// the screens and not only of the games.
 func TestChoosingALanguage(t *testing.T) {
-	// One: nothing is asked and nothing is drawn.
-	f := newFake()
+	// A catalogue with adventures in one language still asks, and the other
+	// language is shown and refused rather than left out: a player who picks it
+	// would get a menu they read with nothing in it to play.
+	f := pressing(down, down, enter)
 
-	got, ok := ChooseLanguage(f, []language.Language{language.LanguageEnglish})
+	got, ok := ChooseLanguage(f, []language.Language{language.LanguageSpanish})
 	require.True(t, ok)
-	require.Equal(t, language.LanguageEnglish, got)
-	require.Empty(t, f.transcript())
+	require.Equal(t, language.LanguageSpanish, got,
+		"the arrow should not have landed on the language with nothing in it")
+
+	// The row is English and so is its reason: "English (sin aventuras)" is
+	// half a sentence in each language and the person it is for reads the
+	// other half.
+	said := f.transcript()
+	require.Contains(t, said,
+		"English  ("+texts[language.LanguageEnglish].noAdventures+")")
 
 	// Two: asked in both, because the player has not said which they read.
-	both := newFake("2")
+	both := pressing(down, enter)
 
 	got, ok = ChooseLanguage(both, []language.Language{
 		language.LanguageSpanish, language.LanguageEnglish,
@@ -268,7 +418,7 @@ func TestPickingAnAdventure(t *testing.T) {
 	player := &Player{Name: "Queru", Language: language.LanguageSpanish}
 
 	// One work, so no question about that. Two machines, then two parts.
-	f := newFake("2", "2")
+	f := pressing(down, enter, down, enter)
 	f.width, f.height = 120, 50
 
 	chosen, ok := ChooseAdventure(f, cat, player)
@@ -297,8 +447,11 @@ func TestAMachineThatWillNotFitIsShownAndRefused(t *testing.T) {
 
 	// A window the Spectrum fits in and the PCW does not: a +3 wants 46 by 26
 	// and a PCW 94 by 34, frames and all.
-	f := newFake("1", "2")
-	f.width, f.height = 80, 30
+	//
+	// Size is the canvas and not the terminal — the frame is already off it —
+	// so this is a terminal of 80 by 30.
+	f := pressing(enter, down, enter)
+	f.width, f.height = 80-frameWide, 30-frameTall
 
 	chosen, ok := ChooseAdventure(f, cat, player)
 	require.True(t, ok, "%s", f.last())
@@ -332,8 +485,8 @@ func TestTheCommonestWindowFitsNothingAndSaysSo(t *testing.T) {
 
 	// Nothing fits, so the only way on is out. The player is not trapped:
 	// "back" and "leave" are always there.
-	f := newFake("q")
-	f.width, f.height = 80, 25
+	f := pressing(escape)
+	f.width, f.height = 80-frameWide, 25-frameTall
 
 	_, ok := ChooseAdventure(f, cat, player)
 	require.False(t, ok)
@@ -349,9 +502,10 @@ func TestTheCommonestWindowFitsNothingAndSaysSo(t *testing.T) {
 	require.Contains(t, f.transcript(), "PC vga256")
 
 	// And one row more is enough for the Spectrum, which is the whole point of
-	// saying what it needs.
-	bigger := newFake("2")
-	bigger.width, bigger.height = 80, 26
+	// saying what it needs: 46 by 26 is what it asked for and 46 by 26 is what
+	// it gets. A menu that counted the frame twice would refuse this.
+	bigger := pressing(enter)
+	bigger.width, bigger.height = 80-frameWide, 26-frameTall
 
 	chosen, ok := ChooseAdventure(bigger, cat, player)
 	require.True(t, ok, "%s", bigger.last())

@@ -122,6 +122,10 @@ type Screen struct {
 	// DrawsWith.
 	protocol atomic.Int32
 
+	// interrupt is the line Ctrl+C stands for where something is waiting for
+	// one, or nothing. See Interrupt.
+	interrupt atomic.Pointer[string]
+
 	// drawings are the release's pictures, by the name it gave them, and
 	// nothing where the adventure was opened without one. See Picture.
 	drawings map[string][]byte
@@ -129,7 +133,7 @@ type Screen struct {
 	// lines carries what the player typed, and keys a bare keypress for
 	// ANYKEY. Both are unbuffered: the adventure is meant to wait.
 	lines chan string
-	keys  chan struct{}
+	keys  chan Key
 
 	// over is closed when the player has gone — Ctrl+C, the window closing, a
 	// connection dropping. Every wait selects on it, so a goroutine blocked
@@ -153,7 +157,7 @@ func New() *Screen {
 	s := &Screen{
 		canvas: newCanvas(MinWidth, MinHeight),
 		lines:  make(chan string),
-		keys:   make(chan struct{}),
+		keys:   make(chan Key),
 		over:   make(chan struct{}),
 	}
 
@@ -654,14 +658,68 @@ func (s *Screen) InputWithin(limit time.Duration) (string, bool, bool) {
 }
 
 // AnyKey is vm.Console: wait for a keypress.
-func (s *Screen) AnyKey() {
-	if !s.send(wantMsg{what: wantKey}) {
+//
+// Which key it was is thrown away, because no adventure has ever wanted to
+// know: ANYKEY is a pause with a key at the end of it.
+func (s *Screen) AnyKey() { _, _ = s.Key() }
+
+// Interrupt is what Ctrl+C stands for where the adventure is waiting for a
+// line: the order it sends in the player's stead, or nothing to leave it
+// meaning what it meant.
+//
+// # Why this is a caller's to decide
+//
+// Because what Ctrl+C should do depends on what is on the screen, and this
+// package cannot know. In an adventure it should be the order that ends a
+// game — FIN in Spanish, QUIT in English, and the adventure's own word either
+// way — so that the game is left the way the game expects to be left, with
+// its "are you sure" and its score. In a menu it should go back a screen. On
+// a terminal with nothing running it can only mean quit.
+//
+// The word is not chosen here because the word is the adventure's: a console
+// does not know what language it is printing, and guessing would mean sending
+// FIN to an English game, where it is not a verb.
+//
+// Said nothing, Ctrl+C quits, which is what it did before any of this and
+// what the small-window warning still promises.
+func (s *Screen) Interrupt(line string) {
+	if line == "" {
+		s.interrupt.Store(nil)
+
 		return
 	}
 
+	s.interrupt.Store(&line)
+}
+
+// interrupting is the line Ctrl+C stands for, and whether there is one.
+func (s *Screen) interrupting() (string, bool) {
+	line := s.interrupt.Load()
+	if line == nil {
+		return "", false
+	}
+
+	return *line, true
+}
+
+// Key waits for a keypress and says which one it was.
+//
+// For the menu in front of the adventures, which is a list with a highlight
+// in it and needs the arrows. Nothing in vm asks for this; see keys.go for
+// why the type is this package's own.
+//
+// The second result is false when there is nobody left to ask, which is the
+// same answer Input gives and means the same thing.
+func (s *Screen) Key() (Key, bool) {
+	if !s.send(wantMsg{what: wantKey}) {
+		return Key{}, false
+	}
+
 	select {
-	case <-s.keys:
+	case key := <-s.keys:
+		return key, true
 	case <-s.over:
+		return Key{}, false
 	}
 }
 

@@ -16,23 +16,37 @@ import "github.com/jorgefuertes/QDAAD/internal/definitions/language"
 type text struct {
 	// The first screen, before anybody has signed in.
 	welcome  string
-	chooseAt string
+	driving  string
 	language string
 	choose   string
+	// noAdventures marks a language the menu speaks and the catalogue holds
+	// nothing in. Said in the language it is about, not in the screen's: see
+	// ChooseLanguage.
+	noAdventures string
 
 	// Signing in and signing up.
-	signIn      string
-	signUp      string
-	name        string
-	password    string
-	again       string
-	email       string
-	emailWhy    string
-	noMatch     string
-	wrong       string
-	welcomeBack string
-	signedUp    string
-	taken       string
+	signIn   string
+	signUp   string
+	name     string
+	password string
+	again    string
+	email    string
+	emailWhy string
+	noMatch  string
+	wrong    string
+	// What the store refuses a sign-up for, said here rather than taken from
+	// the error: the store's words are English because the code is, and a
+	// Spanish screen that answers in English is a Spanish screen with a hole
+	// in it. See reason.
+	badName      string
+	reservedName string
+	shortPass    string
+	longPass     string
+	badEmail     string
+	welcomeBack  string
+	signedUp     string
+	taken        string
+	emailTaken   string
 
 	// The menu proper.
 	nothingHere string
@@ -47,11 +61,11 @@ type text struct {
 	yourWindow  string
 
 	// Getting about.
-	back        string
-	quit        string
-	notAnOption string
-	anyKey      string
-	bye         string
+	// disconnect is a row, and only on the first screen: everywhere else
+	// escape goes back. See SignIn.
+	disconnect string
+	anyKey     string
+	bye        string
 
 	// Playing.
 	loading   string
@@ -65,23 +79,32 @@ type text struct {
 
 var texts = map[language.Language]text{
 	language.LanguageSpanish: {
-		welcome:  "QDAAD — aventuras conversacionales",
-		chooseAt: "Elija con el número y pulse INTRO.",
-		language: "Idioma",
-		choose:   "Elija",
+		welcome:      "QDAAD — aventuras conversacionales",
+		driving:      "Elige con cursores e Intro. Esc para salir.",
+		language:     "Idioma",
+		choose:       "Elija",
+		noAdventures: "no hay aventuras disponibles",
 
-		signIn:      "Entrar",
-		signUp:      "Registrarse",
-		name:        "Nombre",
-		password:    "Clave",
-		again:       "Repita la clave",
-		email:       "Correo (puede dejarlo en blanco)",
-		emailWhy:    "Sin correo no podremos enviarle una clave nueva si la olvida.",
-		noMatch:     "Las dos claves no son la misma.",
-		wrong:       "Ese nombre y esa clave no concuerdan.",
+		signIn:   "Entrar",
+		signUp:   "Registrarse",
+		name:     "Nombre",
+		password: "Clave",
+		again:    "Repita la clave",
+		email:    "Correo (puede dejarlo en blanco)",
+		emailWhy: "Sin correo no podremos enviarle una clave nueva si la olvida.",
+		noMatch:  "Las dos claves no son la misma.",
+		wrong:    "Ese nombre y esa clave no concuerdan.",
+		badName: "Un nombre son de 3 a 24 letras, cifras, espacios, " +
+			"guiones o guiones bajos, y empieza por letra o cifra.",
+		reservedName: "Ese nombre está reservado.",
+		shortPass:    "La clave ha de tener al menos %d caracteres.",
+		longPass:     "La clave no puede pasar de %d bytes, y una letra acentuada son dos.",
+		badEmail:     "Eso no es una dirección de correo.",
+
 		welcomeBack: "Bienvenido de nuevo",
 		signedUp:    "Queda registrado",
 		taken:       "Ese nombre ya es de alguien.",
+		emailTaken:  "Ese correo ya es de alguien.",
 
 		nothingHere: "No hay ninguna aventura en este idioma.",
 		chooseWork:  "Aventura",
@@ -94,11 +117,9 @@ var texts = map[language.Language]text{
 		needs:       "necesita",
 		yourWindow:  "su ventana es de",
 
-		back:        "Volver",
-		quit:        "Salir",
-		notAnOption: "Eso no es una de las opciones.",
-		anyKey:      "Pulse una tecla.",
-		bye:         "Hasta la próxima.",
+		disconnect: "Desconectar",
+		anyKey:     "Pulse una tecla.",
+		bye:        "Hasta la próxima.",
 
 		takenOver:  "Otra conexión se ha quedado con esta partida.",
 		stillSaved: "Su partida está guardada: vuelva a elegirla para seguir.",
@@ -108,23 +129,32 @@ var texts = map[language.Language]text{
 	},
 
 	language.LanguageEnglish: {
-		welcome:  "QDAAD — text adventures",
-		chooseAt: "Choose by number and press ENTER.",
-		language: "Language",
-		choose:   "Choose",
+		welcome:      "QDAAD — text adventures",
+		driving:      "Arrows and Enter to choose. Esc to go back.",
+		language:     "Language",
+		choose:       "Choose",
+		noAdventures: "no adventures available",
 
-		signIn:      "Sign in",
-		signUp:      "Sign up",
-		name:        "Name",
-		password:    "Password",
-		again:       "Password again",
-		email:       "Email (you may leave this blank)",
-		emailWhy:    "Without an address we cannot send you a new password if you forget it.",
-		noMatch:     "Those two are not the same password.",
-		wrong:       "That is not a name and a password we know.",
+		signIn:   "Sign in",
+		signUp:   "Sign up",
+		name:     "Name",
+		password: "Password",
+		again:    "Password again",
+		email:    "Email (you may leave this blank)",
+		emailWhy: "Without an address we cannot send you a new password if you forget it.",
+		noMatch:  "Those two are not the same password.",
+		wrong:    "That is not a name and a password we know.",
+		badName: "A name is 3 to 24 letters, digits, spaces, " +
+			"hyphens or underscores, and starts with a letter or a digit.",
+		reservedName: "That name is kept for the server.",
+		shortPass:    "A password is at least %d characters.",
+		longPass:     "A password is at most %d bytes, and an accented letter is two.",
+		badEmail:     "That is not an email address.",
+
 		welcomeBack: "Welcome back",
 		signedUp:    "You are signed up",
 		taken:       "Somebody already has that name.",
+		emailTaken:  "Somebody already has that address.",
 
 		nothingHere: "There is nothing in that language here.",
 		chooseWork:  "Adventure",
@@ -137,11 +167,9 @@ var texts = map[language.Language]text{
 		needs:       "needs",
 		yourWindow:  "your window is",
 
-		back:        "Back",
-		quit:        "Leave",
-		notAnOption: "That is not one of the choices.",
-		anyKey:      "Press a key.",
-		bye:         "Come back soon.",
+		disconnect: "Disconnect",
+		anyKey:     "Press a key.",
+		bye:        "Come back soon.",
 
 		takenOver:  "Another connection has taken this game over.",
 		stillSaved: "Your game is saved: pick it again to carry on.",

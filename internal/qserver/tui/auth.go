@@ -2,6 +2,7 @@ package tui
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 
 	"github.com/jorgefuertes/QDAAD/internal/definitions/language"
@@ -14,39 +15,66 @@ import (
 // player's own language, including the words "name" and "password", so asking
 // which language has to come before asking anything else.
 
-// Languages are the ones offered, which is what the catalogue holds something
-// in. A server with only Spanish adventures does not ask.
+// speaks is the languages the menu itself is written in, in the order they are
+// offered. See text.go, which is where a new one is added.
+var speaks = []language.Language{language.LanguageSpanish, language.LanguageEnglish}
+
+// ChooseLanguage is the first question of all: which language this player
+// reads.
+//
+// Asked before anything else is drawn, and asked always — even on a server with
+// adventures in one language — because it is the language of the screens and
+// not only of the games: everything after this is in it, down to the words
+// "name" and "password".
+//
+// The offered ones are what the catalogue holds something in, and a language
+// the menu speaks that is not among them is shown and refused rather than left
+// out. A player who picks it would get a menu they read and nothing in it to
+// play, which is worse than being told there is nothing.
+//
+// That the two are one language — the screens' and the games' — is the thing
+// this conflates, and it is deliberate for now: an English menu over a Spanish
+// catalogue is a second language to carry about and nobody has asked for it.
 func ChooseLanguage(to Terminal, offered []language.Language) (language.Language, bool) {
-	switch len(offered) {
-	case 0:
-		// Nothing to play in any language. Said in Spanish, which is the
-		// default and all there is to go on.
-		m := newMenu(to, language.LanguageSpanish)
+	// Drawn in Spanish, which is the default, because the player has not told
+	// us which they read yet. The rows say it in their own language anyway.
+	m := newMenu(to, language.LanguageSpanish)
+
+	if len(offered) == 0 {
+		// Nothing to play in any language at all.
 		m.heading(m.t.welcome)
 		m.problem(m.t.nothingHere)
 
 		return language.LanguageSpanish, false
-
-	case 1:
-		// One language is not a question.
-		return offered[0], true
 	}
 
-	// Drawn in both, because the player has not told us which they read yet.
-	m := newMenu(to, language.LanguageSpanish)
-	m.heading("QDAAD")
-
-	choices := make([]choice, 0, len(offered))
+	has := map[language.Language]bool{}
 	for _, l := range offered {
-		choices = append(choices, choice{label: inOwnLanguage(l)})
+		has[l] = true
 	}
 
-	chosen := m.ask("Idioma / Language", choices)
-	if chosen == chosenGone {
+	choices := make([]choice, 0, len(speaks))
+
+	for _, l := range speaks {
+		c := choice{label: inOwnLanguage(l)}
+		if !has[l] {
+			c.cannot = true
+			// In the language of the row and not of the screen, the same way
+			// the label is: "English (sin aventuras)" is half a sentence in
+			// each, and the person it is for reads the other half.
+			c.note = say(l).noAdventures
+		}
+
+		choices = append(choices, c)
+	}
+
+	// Escape here is leaving: there is no screen before the first one.
+	chosen := m.ask("QDAAD", []string{"Idioma / Language"}, choices)
+	if chosen < 0 {
 		return language.LanguageSpanish, false
 	}
 
-	return offered[chosen], true
+	return speaks[chosen], true
 }
 
 // inOwnLanguage is what a language is called in itself, which is how a person
@@ -70,19 +98,18 @@ func inOwnLanguage(l language.Language) string {
 func SignIn(to Terminal, db store.Store, l language.Language) (*Player, bool) {
 	m := newMenu(to, l)
 
+	// Leaving is a row here and nowhere else. This is the first screen a player
+	// sees and the only one with nothing behind it, so it is the only one that
+	// has to offer a way out; everywhere else escape goes back, and back from
+	// here would be back to nothing.
+	choices := []choice{
+		{label: m.t.signIn},
+		{label: m.t.signUp},
+		{label: m.t.disconnect},
+	}
+
 	for {
-		m.heading(m.t.welcome)
-		m.line("%s", m.t.chooseAt)
-		m.blank()
-
-		chosen := m.ask(m.t.choose,
-			[]choice{{label: m.t.signIn}, {label: m.t.signUp}},
-			m.t.quit)
-
-		switch chosen {
-		case chosenGone:
-			return nil, false
-
+		switch m.ask(m.t.welcome, nil, choices) {
 		case 0:
 			player, ok, gone := signIn(m, db, l)
 			if gone {
@@ -104,7 +131,8 @@ func SignIn(to Terminal, db store.Store, l language.Language) (*Player, bool) {
 			}
 
 		default:
-			// The only extra is "leave".
+			// The third row, escape, or the player having gone: all three are
+			// the end of the session.
 			return nil, false
 		}
 	}
@@ -160,7 +188,7 @@ func signUp(m *menu, db store.Store, l language.Language) (player *Player, ok, g
 	// Checked before the password is asked for, so that somebody whose name is
 	// taken is told now rather than after typing a password twice.
 	if err := store.CheckName(name); err != nil {
-		m.problem(reason(err))
+		m.problem(m.reason(err))
 
 		return nil, false, false
 	}
@@ -177,7 +205,7 @@ func signUp(m *menu, db store.Store, l language.Language) (player *Player, ok, g
 	}
 
 	if err := store.CheckPassword(password); err != nil {
-		m.problem(reason(err))
+		m.problem(m.reason(err))
 
 		return nil, false, false
 	}
@@ -211,7 +239,7 @@ func signUp(m *menu, db store.Store, l language.Language) (player *Player, ok, g
 		case errors.Is(err, store.ErrNameTaken):
 			m.problem(m.t.taken)
 		default:
-			m.problem(reason(err))
+			m.problem(m.reason(err))
 		}
 
 		return nil, false, false
@@ -223,12 +251,36 @@ func signUp(m *menu, db store.Store, l language.Language) (player *Player, ok, g
 	return &Player{Name: user.Name, Language: l}, true, false
 }
 
-// reason is an error as a player should read it.
+// reason is an error as a player should read it, in their own language.
 //
-// The store's errors are written to be read — "a name is 3 to 24 letters,
-// digits, spaces…" — so what this does is take off the sentinel in front,
-// which is for code and not for people.
-func reason(err error) string {
+// The store's errors are written to be read, and written in English, because
+// the code is: a Spanish player told "a name is 3 to 24 letters" is looking at
+// a hole in their own screen. So each sentinel has words here, and the error
+// itself is the fallback for whatever has none — a database that will not
+// open has no translation and should still say something.
+//
+// The order matters: ErrNameReserved wraps ErrBadName and ErrPasswordShort
+// wraps ErrBadPassword, so the narrow ones have to be asked about first.
+func (m *menu) reason(err error) string {
+	switch {
+	case errors.Is(err, store.ErrNameReserved):
+		return m.t.reservedName
+	case errors.Is(err, store.ErrNameTaken):
+		return m.t.taken
+	case errors.Is(err, store.ErrBadName):
+		return m.t.badName
+	case errors.Is(err, store.ErrPasswordShort):
+		return fmt.Sprintf(m.t.shortPass, store.MinPassword)
+	case errors.Is(err, store.ErrPasswordLong):
+		return fmt.Sprintf(m.t.longPass, store.MaxPassword)
+	case errors.Is(err, store.ErrEmailTaken):
+		return m.t.emailTaken
+	case errors.Is(err, store.ErrBadEmail):
+		return m.t.badEmail
+	}
+
+	// Nothing here says it, so what the store said, without the sentinel in
+	// front of it: that part is for code and not for people.
 	said := err.Error()
 
 	if _, after, found := strings.Cut(said, ": "); found {

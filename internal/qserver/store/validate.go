@@ -43,12 +43,11 @@ func CheckName(name string) error {
 	name = strings.TrimSpace(name)
 
 	if !nameShape.MatchString(name) {
-		return fmt.Errorf("%w: a name is 3 to 24 letters, digits, spaces, "+
-			"underscores or hyphens, and starts with a letter or a digit", ErrBadName)
+		return ErrNameShape
 	}
 
 	if reserved[NameKey(name)] {
-		return fmt.Errorf("%w: %q is kept for the server", ErrBadName, name)
+		return ErrNameReserved
 	}
 
 	return nil

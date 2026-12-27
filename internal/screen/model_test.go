@@ -378,3 +378,67 @@ func TestTheLineIsKeptOnceItIsEntered(t *testing.T) {
 	require.Contains(t, m.screen.canvas.text(), "SUR")
 	require.Empty(t, m.typed)
 }
+
+// Ctrl+C is whatever the thing waiting for a key would understand, because on
+// a server quitting the program is quitting the connection: a player who meant
+// "leave this game" would lose the session with it.
+func TestCtrlCIsAnswerEnoughForWhateverIsWaiting(t *testing.T) {
+	// A list is waiting for a key, so it gets escape — which is already what it
+	// reads as the screen before this one.
+	m := &model{start: func() {}, screen: New()}
+	m.Update(tea.WindowSizeMsg{Width: MinWidth, Height: MinHeight})
+	m.want = wantKey
+
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl})
+	require.NotNil(t, cmd)
+
+	go cmd()
+	require.Equal(t, Key{Code: KeyEscape}, <-m.screen.keys)
+	require.Equal(t, wantNothing, m.want)
+
+	// An adventure is waiting for an order, so it gets the order that ends a
+	// game. The word is the caller's: it comes out of the adventure's own
+	// vocabulary, because one sent a word its parser has never heard would
+	// print "I do not understand" at somebody who asked to leave.
+	m = &model{start: func() {}, screen: New()}
+	m.Update(tea.WindowSizeMsg{Width: MinWidth, Height: MinHeight})
+	m.screen.Interrupt("FIN")
+	m.want = wantLine
+	m.typed = "COGER SA"
+
+	_, cmd = m.Update(tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl})
+	require.NotNil(t, cmd)
+
+	go cmd()
+	require.Equal(t, "FIN", <-m.screen.lines)
+	require.Empty(t, m.typed, "the half-typed order went with it")
+	require.Contains(t, m.screen.canvas.text(), "FIN",
+		"the order has to be drawn, because the machine echoes nothing")
+
+	// With nothing to say in the player's stead, an empty line: a menu reads
+	// that as "never mind" and an adventure answers it with its own words.
+	m = &model{start: func() {}, screen: New()}
+	m.Update(tea.WindowSizeMsg{Width: MinWidth, Height: MinHeight})
+	m.want = wantLine
+
+	_, cmd = m.Update(tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl})
+	require.NotNil(t, cmd)
+
+	go cmd()
+	require.Empty(t, <-m.screen.lines)
+}
+
+// And where nothing is waiting, there is nobody to tell and quitting is all
+// that is left.
+//
+// A narrow window — between one turn being answered and the next being asked
+// for — and the way out of a game that has stopped responding.
+func TestCtrlCWithNothingWaitingQuits(t *testing.T) {
+	m := &model{start: func() {}, screen: New()}
+	m.Update(tea.WindowSizeMsg{Width: MinWidth, Height: MinHeight})
+	m.screen.Interrupt("FIN")
+
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl})
+	require.NotNil(t, cmd)
+	require.IsType(t, tea.QuitMsg{}, cmd())
+}

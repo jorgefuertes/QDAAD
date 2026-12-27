@@ -27,6 +27,7 @@ package store
 
 import (
 	"errors"
+	"fmt"
 	"time"
 )
 
@@ -149,4 +150,19 @@ var (
 	ErrBadName        = errors.New("that is not a name this takes")
 	ErrBadEmail       = errors.New("that is not an address")
 	ErrBadPassword    = errors.New("that is not a password this takes")
+)
+
+// Why a name or a password was refused, each wrapping its own kind.
+//
+// Two layers rather than one message, because the message is English — the
+// code is — and a screen in another language has to be able to tell the whys
+// apart to say them in its own. errors.Is still finds the kind, so a caller
+// that only wants "bad name" is unaffected.
+var (
+	ErrNameShape = fmt.Errorf("%w: a name is 3 to 24 letters, digits, spaces, "+
+		"underscores or hyphens, and starts with a letter or a digit", ErrBadName)
+	ErrNameReserved  = fmt.Errorf("%w: that name is kept for the server", ErrBadName)
+	ErrPasswordShort = fmt.Errorf("%w: at least %d characters", ErrBadPassword, MinPassword)
+	ErrPasswordLong  = fmt.Errorf("%w: at most %d bytes, and an accented letter is two",
+		ErrBadPassword, MaxPassword)
 )

@@ -2,10 +2,10 @@ package tui
 
 import (
 	"fmt"
-	"strconv"
 	"strings"
 
 	"github.com/jorgefuertes/QDAAD/internal/definitions/language"
+	"github.com/jorgefuertes/QDAAD/internal/screen"
 )
 
 // The pieces every screen in here is made of: a heading, a numbered list, a
@@ -16,8 +16,11 @@ import (
 // and because the adventures choose their own the moment one starts.
 
 const (
-	inkWhite  = 7
-	paperBlue = 1
+	inkWhite = 7
+	// inkGrey is what a row nobody can choose is written in. Seven is white
+	// and five is cyan; this is DAAD's own numbering and the dim one in it is
+	// the same white without its bright bit, which is what a Spectrum did.
+	inkGrey   = 5
 	paperDark = 0
 )
 
@@ -88,86 +91,220 @@ type choice struct {
 	cannot bool
 }
 
-// ask prints a numbered list and reads a choice out of it.
+// ask draws a list with one row highlighted and moves the highlight until
+// something is chosen.
 //
-// The result is an index into the list, or one of the two below. A line that
-// is not a number, or a number that is not on the list, is said and asked
-// again rather than taken for something: a menu that does the wrong thing
-// because somebody typed a letter is worse than one that asks twice.
-func (m *menu) ask(question string, choices []choice, extras ...string) int {
+// # Why the whole screen is redrawn for a keypress
+//
+// Because it is a screen of a few hundred cells and it is simpler than
+// anything else. The alternative is remembering where each row landed and
+// repainting two of them, which is a cursor address and an off-by-one for
+// every list that ever grows a line above it. A frame goes out either way.
+//
+// # What drives it
+//
+// The arrows and enter, which is what was asked for; j and k, because
+// somebody will; the digits, because a player who knows the list is quicker
+// typing 3 than pressing down twice; home and end for a list of nineteen
+// machines. And escape, which goes back to the screen before this one — the
+// row for that is not in the list, because a way out that moves when the list
+// changes length is one nobody learns.
+func (m *menu) ask(title string, lines []string, choices []choice) int {
+	if len(choices) == 0 {
+		return chosenBack
+	}
+
+	at := firstTakeable(choices)
+
 	for {
-		for i, c := range choices {
-			row := fmt.Sprintf("%2d. %s", i+1, c.label)
+		m.draw(title, lines, choices, at)
 
-			if c.note != "" {
-				row += "  (" + c.note + ")"
-			}
-
-			m.line("%s", row)
-		}
-
-		for i, extra := range extras {
-			m.line("%2s. %s", extraKeys[i], extra)
-		}
-
-		m.blank()
-		m.to.Print("  " + question + ": ")
-
-		line, more := m.to.Input()
+		key, more := m.to.Key()
 		if !more {
 			return chosenGone
 		}
 
-		line = strings.TrimSpace(line)
+		switch key.Code {
+		case screen.KeyUp:
+			at = step(choices, at, -1)
 
-		// The extras first, because they are letters and a number could never
-		// be one of them.
-		for i, key := range extraKeys[:min(len(extras), len(extraKeys))] {
-			if strings.EqualFold(line, key) {
-				return chosenExtra - i
+		case screen.KeyDown:
+			at = step(choices, at, +1)
+
+		case screen.KeyHome:
+			at = firstTakeable(choices)
+
+		case screen.KeyEnd:
+			at = lastTakeable(choices)
+
+		case screen.KeyEnter:
+			if !choices[at].cannot {
+				return at
 			}
-		}
 
-		if n, err := strconv.Atoi(line); err == nil && n >= 1 && n <= len(choices) {
-			if choices[n-1].cannot {
-				m.blank()
-				m.line("%s", choices[n-1].note)
-				m.blank()
+		case screen.KeyEscape:
+			return chosenBack
 
-				continue
+		case screen.KeyRune:
+			switch key.Rune {
+			case 'k', 'K':
+				at = step(choices, at, -1)
+			case 'j', 'J':
+				at = step(choices, at, +1)
+			case ' ':
+				if !choices[at].cannot {
+					return at
+				}
+			default:
+				// A digit is the row it names, chosen outright: somebody who
+				// can see the list is faster than the arrows.
+				if n := int(key.Rune - '1'); n >= 0 && n < len(choices) && !choices[n].cannot {
+					return n
+				}
 			}
 
-			return n - 1
+		case screen.KeyOther:
+			// A function key or a modifier on its own. Ignored rather than
+			// treated as a choice.
 		}
-
-		m.blank()
-		m.line("%s", m.t.notAnOption)
-		m.blank()
 	}
 }
 
-// extraKeys are the letters the choices that are not in the list are picked
-// by. Letters rather than numbers so that "back" never moves when the list
-// above it changes length, which is what makes a menu learnable.
-var extraKeys = []string{"b", "q"}
+// draw puts the whole screen up: the heading, whatever goes above the list,
+// the list with its highlight, and the line that says how to drive it.
+func (m *menu) draw(title string, lines []string, choices []choice, at int) {
+	m.heading(title)
+
+	for _, line := range lines {
+		m.line("%s", line)
+	}
+
+	if len(lines) > 0 {
+		m.blank()
+	}
+
+	width := rowWidth(choices)
+
+	for i, c := range choices {
+		m.row(c, i == at, width)
+	}
+
+	m.blank()
+	m.line("%s", m.t.driving)
+}
+
+// row is one line of the list, highlighted or not.
+//
+// The highlight is the screen's colours the other way round, which is what a
+// machine of 1989 would have done and what reads at a glance on a terminal
+// whose palette we do not know. A marker as well, because a player on a
+// terminal that lost the colours somewhere still has to be able to see which
+// row is theirs.
+//
+// It begins at the marker and not at the margin, and every row is padded to the
+// same width: a block that starts a column early, or that ends where its own
+// text happens to end, is a ragged edge down the middle of the screen.
+func (m *menu) row(c choice, on bool, width int) {
+	marker := "  "
+	if on {
+		marker = "> "
+	}
+
+	said := marker + rowText(c)
+	said += strings.Repeat(" ", max(0, width-runeLen(said)))
+
+	// The margin, outside the highlight.
+	m.to.Print("  ")
+
+	// A row that cannot be taken is dimmer than the rest, and still shown: a
+	// player who knows an edition exists and cannot see it has no way of
+	// finding out why.
+	switch {
+	case on && c.cannot:
+		m.to.Paper(inkGrey)
+		m.to.Ink(paperDark)
+	case on:
+		m.to.Paper(inkWhite)
+		m.to.Ink(paperDark)
+	case c.cannot:
+		m.to.Ink(inkGrey)
+	}
+
+	m.to.Print(said)
+
+	// Put back before the newline, so that the colours do not run on to the
+	// line under it.
+	m.to.Paper(paperDark)
+	m.to.Ink(inkWhite)
+	m.to.Print("\n")
+}
+
+// rowText is what a row says: its label and whatever is not a choice after it.
+func rowText(c choice) string {
+	if c.note == "" {
+		return c.label
+	}
+
+	return c.label + "  (" + c.note + ")"
+}
+
+// rowWidth is how wide every row of a list is drawn: the longest of them and a
+// space, so that the highlight is a block and not a staircase.
+func rowWidth(choices []choice) int {
+	widest := 0
+	for _, c := range choices {
+		widest = max(widest, runeLen(rowText(c)))
+	}
+
+	// Two for the marker, one for the space after the longest row.
+	return 2 + widest + 1
+}
+
+// step moves the highlight, skipping the rows that cannot be taken and
+// stopping at the ends rather than wrapping.
+//
+// Stopping, because wrapping in a list of six machines means a player holding
+// down an arrow never knows where they are. Skipping, because a highlight that
+// lands on something it cannot choose is a highlight that looks broken.
+func step(choices []choice, at, by int) int {
+	for next := at + by; next >= 0 && next < len(choices); next += by {
+		if !choices[next].cannot {
+			return next
+		}
+	}
+
+	return at
+}
+
+func firstTakeable(choices []choice) int {
+	for i, c := range choices {
+		if !c.cannot {
+			return i
+		}
+	}
+
+	// Every row refused. The highlight sits on the first anyway, so that the
+	// screen does not look like it lost it; enter does nothing there.
+	return 0
+}
+
+func lastTakeable(choices []choice) int {
+	for i := len(choices) - 1; i >= 0; i-- {
+		if !choices[i].cannot {
+			return i
+		}
+	}
+
+	return 0
+}
 
 // What ask gives back besides an index.
 const (
 	// chosenGone is the player having left mid-question.
 	chosenGone = -1
-	// chosenExtra is the first extra, chosenExtra-1 the second, and so on
-	// downwards. Negative so that nothing can be mistaken for an index.
-	chosenExtra = -2
+	// chosenBack is escape: the screen before this one.
+	chosenBack = -2
 )
-
-// extra says which of the extras was picked, counting from nought.
-func extra(chosen int) (int, bool) {
-	if chosen > chosenExtra {
-		return 0, false
-	}
-
-	return chosenExtra - chosen, true
-}
 
 // askLine prints a prompt and reads a line, trimmed.
 func (m *menu) askLine(prompt string) (string, bool) {

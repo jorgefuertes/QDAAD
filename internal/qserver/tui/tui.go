@@ -20,6 +20,7 @@ package tui
 
 import (
 	"github.com/jorgefuertes/QDAAD/internal/definitions/language"
+	"github.com/jorgefuertes/QDAAD/internal/screen"
 )
 
 // Terminal is everything the menu asks of the screen it is drawn on.
@@ -35,6 +36,9 @@ type Terminal interface {
 	AnyKey()
 	// Secret is a line that is not drawn as it is typed. See screen.Secret.
 	Secret() (string, bool)
+	// Key is a single keypress and which one it was, for the lists that are
+	// driven with the arrows. See screen.Key.
+	Key() (screen.Key, bool)
 
 	// And the few parts of vm.Display a menu has any use for.
 	//

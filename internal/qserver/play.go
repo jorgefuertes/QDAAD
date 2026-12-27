@@ -2,10 +2,12 @@ package qserver
 
 import (
 	"fmt"
+	"strings"
 
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/jorgefuertes/QDAAD/internal/catalogue"
+	"github.com/jorgefuertes/QDAAD/internal/ddbfile"
 	"github.com/jorgefuertes/QDAAD/internal/definitions/arch"
 	"github.com/jorgefuertes/QDAAD/internal/pack"
 	"github.com/jorgefuertes/QDAAD/internal/qserver/tui"
@@ -107,6 +109,39 @@ func (p *conn) drawnWith() string {
 	}
 }
 
+// quitWord is the order this adventure ends on, taken from its own
+// vocabulary, or nothing where it has none of them.
+//
+// Asked of the database rather than assumed, because the word is the
+// adventure's and not ours. The candidates are the ones DAAD's own templates
+// use — FIN in the Spanish one, QUIT and END in the English — and an
+// adventure that knows none of them gets nothing, which leaves Ctrl+C meaning
+// quit. Sending a word the parser does not have would print "I do not
+// understand" at somebody who asked to leave.
+//
+// The verb's number is not checked against the tables, and could not usefully
+// be: which condact a verb reaches is the adventure's own processes, and an
+// author who wired FIN to something else wired it there on purpose.
+func quitWord(release *session.Release) string {
+	words := map[string]bool{}
+
+	for _, entry := range release.Database.Vocabulary() {
+		// Verbs only. The same letters can be a noun elsewhere in the table
+		// and a noun on its own is not an order.
+		if entry.Kind == ddbfile.KindVerb {
+			words[strings.ToUpper(entry.Word)] = true
+		}
+	}
+
+	for _, candidate := range []string{"FIN", "QUIT", "END"} {
+		if words[candidate] {
+			return candidate
+		}
+	}
+
+	return ""
+}
+
 // one opens an adventure and plays it to its end.
 //
 // The end is the adventure finishing, the player quitting it, or the player
@@ -147,6 +182,14 @@ func (p *conn) one(player *tui.Player, entry *catalogue.Entry) error {
 	// player who leaves a Spectrum game picks their next adventure inside a
 	// 42-column box.
 	defer p.screen.Machine(0, 0, 0)
+
+	// What Ctrl+C means while this adventure is up: the order that ends it,
+	// so that the game is left the way it expects to be left rather than by
+	// the connection going away. Put back to nothing afterwards, where Ctrl+C
+	// is the menu's to read.
+	p.screen.Interrupt(quitWord(release))
+
+	defer p.screen.Interrupt("")
 
 	// The screen with its saved games in the database rather than in a folder
 	// beside a file. It is what vm is handed, and vm finds the five methods of
