@@ -1193,11 +1193,16 @@ sentence.
 QDAAD Adventure Authoring System
 BUILD TIMESTAMP: 1798039230
 COMPILER: 1.0.18
+WORK: la-aventura-original
 TITLE: La Aventura Original I: La Búsqueda
 PART: 1
+PARTS: 2
 AUTHOR: Andrés Samudio
 COMPANY: Aventuras AD
 COPYRIGHT: (C) 1989 Aventuras AD, S.L.
+LANGUAGE: spanish
+MACHINE: zx
+SUBTARGET: plus3
 ---
 ```
 
@@ -1207,6 +1212,20 @@ it, which a bare `.tar.gz` cannot: a title, who wrote it, which part it is, and
 which version of these tools built it — that last one being what says which
 player can read it back. `qrun --info` reads it out and stops, without
 unpacking a thing.
+
+`WORK` is which adventure this is, as against which part of it or which machine
+it was built for. The two parts of La Aventura Original are titled "La Búsqueda"
+and "El Encuentro", so their titles say they are two things and nothing says
+they are one; and the same part built for a Spectrum and for an Amiga has the
+same title twice. Anything holding more than one adventure at a time groups them
+by this, which is why it is written the way a filename is rather than as prose.
+
+`LANGUAGE`, `MACHINE` and `SUBTARGET` are what the part was built for, and they
+come from the build rather than from a flag — a header that could be told to
+disagree with its own database would be a way to write one that lies about which
+interpreter to run. The first two can be had back out of byte 1 of the database
+by unpacking the archive; the subtarget cannot be had back at all, and before it
+was written here two releases that differed only by it looked identical.
 
 The header has no declared length and no padding: it ends at the first line
 that is nothing but `---`, and the gzip begins on the byte after it. None of
@@ -1220,14 +1239,28 @@ source says it the way it says its font:
 ; qdaad: author=Andrés Samudio
 ; qdaad: company=Aventuras AD
 ; qdaad: copyright=(C) 1989 Aventuras AD, S.L.
+; qdaad: work=la-aventura-original
+; qdaad: part=1
+; qdaad: parts=2
 ```
 
-`--title`, `--author`, `--company` and `--copyright` win over those, the way
-`--loading` does, because the source knows what the adventure is and the person
-packaging knows what this build of it is for.
+`--title`, `--author`, `--company`, `--copyright`, `--work` and `--parts` win
+over those, the way `--loading` does, because the source knows what the
+adventure is and the person packaging knows what this build of it is for.
 
-It is still a tar. The header is a fixed block, so the archive starts at an
-offset you can type:
+The last three can also be stated as directives, for a source that would rather
+say them in its own grammar than in a comment the scanner never sees:
+
+```text
+#work "la-aventura-original"
+#part 1
+#parts 2
+```
+
+Where a source does both, the directive wins and the comment fills in around it.
+
+It is still a tar. The header has no declared length, so the archive starts
+after the line that ends it:
 
 ```sh
 tail -c +$(($(grep -abm1 '^---$' GAME.qdb | cut -d: -f1) + 5)) GAME.qdb | tar xzf -

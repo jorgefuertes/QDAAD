@@ -354,15 +354,24 @@ imprime nada y sigue, que es mejor que lo que sustituye y peor que una frase.
 QDAAD Adventure Authoring System
 BUILD TIMESTAMP: 1798039230
 COMPILER: 1.0.18
+WORK: la-aventura-original
 TITLE: La Aventura Original I: La Búsqueda
 PART: 1
+PARTS: 2
 AUTHOR: Andrés Samudio
 COMPANY: Aventuras AD
 COPYRIGHT: (C) 1989 Aventuras AD, S.L.
+LANGUAGE: spanish
+MACHINE: zx
+SUBTARGET: plus3
 ---
 ```
 
 Texto plano, una línea de tres guiones y detrás la release como un tar comprimido. La cabecera está para que un fichero pueda decir lo que lleva antes de que nada lo abra, que es lo que un `.tar.gz` pelado no puede: el título, quién lo escribió, qué parte es y con qué versión de estas herramientas se hizo —esto último es lo que dice qué jugador puede leerlo—. `qrun --info` la lee y para, sin desempaquetar nada.
+
+`WORK` es qué aventura es, frente a qué parte de ella o para qué máquina se compiló. Las dos partes de La Aventura Original se titulan «La Búsqueda» y «El Encuentro», así que sus títulos dicen que son dos cosas y nada dice que sean una; y la misma parte compilada para un Spectrum y para un Amiga lleva el mismo título dos veces. Cualquier cosa que tenga más de una aventura a la vez las agrupa por esto, que es por lo que se escribe como se escribe un nombre de fichero y no como prosa.
+
+`LANGUAGE`, `MACHINE` y `SUBTARGET` son para qué se compiló la parte, y salen de la compilación y no de una opción: una cabecera a la que se pudiera mandar contradecir a su propia base de datos sería una forma de escribir una que miente sobre qué intérprete hay que arrancar. Los dos primeros se pueden recuperar del byte 1 de la base de datos desempaquetando el archivo; el subtarget no se puede recuperar de ninguna forma, y antes de escribirse aquí dos releases que sólo se diferenciaban en él se veían idénticas.
 
 La cabecera no tiene longitud declarada ni relleno: acaba en la primera línea que es sólo `---`, y el gzip empieza en el byte siguiente. Ninguno de los valores puede llevar un salto de línea, así que esa línea no puede ser otra cosa.
 
@@ -373,11 +382,24 @@ Cómo se llama la aventura y quién la escribió es de la aventura, así que lo 
 ; qdaad: author=Andrés Samudio
 ; qdaad: company=Aventuras AD
 ; qdaad: copyright=(C) 1989 Aventuras AD, S.L.
+; qdaad: work=la-aventura-original
+; qdaad: part=1
+; qdaad: parts=2
 ```
 
-`--title`, `--author`, `--company` y `--copyright` ganan a eso, como hace `--loading`, porque el fuente sabe qué aventura es y quien empaqueta sabe para qué es esta compilación de ella.
+`--title`, `--author`, `--company`, `--copyright`, `--work` y `--parts` ganan a eso, como hace `--loading`, porque el fuente sabe qué aventura es y quien empaqueta sabe para qué es esta compilación de ella.
 
-Sigue siendo un tar. La cabecera es un bloque fijo, así que el archivo empieza en un desplazamiento que se puede teclear:
+Las tres últimas se pueden poner también como directivas, para un fuente que prefiera decirlas en su propia gramática y no en un comentario que el escáner no llega a ver:
+
+```text
+#work "la-aventura-original"
+#part 1
+#parts 2
+```
+
+Cuando un fuente hace las dos cosas, gana la directiva y el comentario rellena alrededor.
+
+Sigue siendo un tar. La cabecera no tiene longitud declarada, así que el archivo empieza después de la línea que la cierra:
 
 ```sh
 tail -c +$(($(grep -abm1 '^---$' GAME.qdb | cut -d: -f1) + 5)) GAME.qdb | tar xzf -
