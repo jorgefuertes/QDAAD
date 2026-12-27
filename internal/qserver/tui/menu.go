@@ -237,6 +237,26 @@ func Loading(to Terminal, player *Player, entry *catalogue.Entry) {
 	m.line("%s…", m.t.loading)
 }
 
+// TakenOver says that somebody else is playing this game now.
+//
+// Its own screen, and said rather than left to be guessed at: a game that
+// stopped at a prompt for no visible reason is a game that looks broken. What
+// happened is almost always this player themselves, in another window or
+// through a connection that had not noticed it was dead.
+//
+// The position is safe and says so, because that is the first thing anybody
+// would want to know.
+func TakenOver(to Terminal, player *Player) {
+	m := newMenu(to, player.Language)
+	m.heading(m.t.welcome)
+	m.line("%s", m.t.takenOver)
+	m.blank()
+	m.line("%s", m.t.stillSaved)
+	m.blank()
+	m.line("%s", m.t.anyKey)
+	to.AnyKey()
+}
+
 // Goodbye is the last thing a player sees.
 //
 // On a clean screen, because what is behind it is somebody's game and a

@@ -305,6 +305,38 @@ func TestAStalePositionIsMovedAsideAndNotDestroyed(t *testing.T) {
 	require.ErrorIs(t, s.Forget("queru", game, "nothing", "x"), ErrNoSuchPosition)
 }
 
+// A game belongs to the session that claimed it last.
+//
+// Nothing refuses, so there is no race to lose: the write is the claim, and
+// the session that was holding it finds out when it next asks.
+func TestAGameBelongsToWhoeverClaimedItLast(t *testing.T) {
+	s := open(t)
+
+	const game = "la-aventura-original/1/zx/plus3/spanish"
+
+	// A game nobody has claimed is nobody's to lose, which is what a game that
+	// was never claimed looks like.
+	require.True(t, s.Holds("queru", game, "cualquiera"),
+		"an unclaimed game should not be refused to anybody")
+
+	require.NoError(t, s.Claim("Queru", game, "la-primera"))
+	require.True(t, s.Holds("queru", game, "la-primera"))
+	require.False(t, s.Holds("queru", game, "la-segunda"))
+
+	// And the newest takes it.
+	require.NoError(t, s.Claim("queru", game, "la-segunda"))
+	require.False(t, s.Holds("Queru", game, "la-primera"))
+	require.True(t, s.Holds("QUERU", game, "la-segunda"))
+
+	// Per game and per player, not per either on its own.
+	const other = "la-aventura-original/2/zx/plus3/spanish"
+
+	require.True(t, s.Holds("queru", other, "la-primera"),
+		"claiming one game took another")
+	require.True(t, s.Holds("otro", game, "la-primera"),
+		"one player's claim bound another player")
+}
+
 // A second server on one state directory is refused with a sentence, rather
 // than waiting for a lock that is never coming.
 func TestOneStateDirectoryOneServer(t *testing.T) {

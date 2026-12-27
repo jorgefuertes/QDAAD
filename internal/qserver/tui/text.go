@@ -57,6 +57,10 @@ type text struct {
 	loading   string
 	newGame   string
 	continued string
+	// takenOver and stillSaved are the two lines a player sees when another
+	// connection has claimed the game they were in. See TakenOver.
+	takenOver  string
+	stillSaved string
 }
 
 var texts = map[language.Language]text{
@@ -96,9 +100,11 @@ var texts = map[language.Language]text{
 		anyKey:      "Pulse una tecla.",
 		bye:         "Hasta la próxima.",
 
-		loading:   "Cargando",
-		newGame:   "Partida nueva",
-		continued: "Continúa donde lo dejó",
+		takenOver:  "Otra conexión se ha quedado con esta partida.",
+		stillSaved: "Su partida está guardada: vuelva a elegirla para seguir.",
+		loading:    "Cargando",
+		newGame:    "Partida nueva",
+		continued:  "Continúa donde lo dejó",
 	},
 
 	language.LanguageEnglish: {
@@ -137,9 +143,11 @@ var texts = map[language.Language]text{
 		anyKey:      "Press a key.",
 		bye:         "Come back soon.",
 
-		loading:   "Loading",
-		newGame:   "A new game",
-		continued: "Carry on where you left off",
+		takenOver:  "Another connection has taken this game over.",
+		stillSaved: "Your game is saved: pick it again to carry on.",
+		loading:    "Loading",
+		newGame:    "A new game",
+		continued:  "Carry on where you left off",
 	},
 }
 

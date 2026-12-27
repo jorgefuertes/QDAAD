@@ -32,6 +32,10 @@ var (
 	// "<game>/<name>" -> Position. Nested so that everything one player has
 	// can be walked, and dropped, without touching anybody else's.
 	bucketGames = []byte("games")
+	// bucketLeases is "<NameKey>/<game>" -> Lease: which session a game
+	// belongs to. Flat, because it is only ever read and written by that one
+	// key. See Lease.
+	bucketLeases = []byte("leases")
 )
 
 var keySchema = []byte("schema")
@@ -86,7 +90,9 @@ func Open(path string) (Store, error) {
 // prepare makes the buckets and checks the schema.
 func (s *boltStore) prepare() error {
 	return s.db.Update(func(tx *bolt.Tx) error {
-		for _, name := range [][]byte{bucketMeta, bucketUsers, bucketEmails, bucketGames} {
+		for _, name := range [][]byte{
+			bucketMeta, bucketUsers, bucketEmails, bucketGames, bucketLeases,
+		} {
 			if _, err := tx.CreateBucketIfNotExists(name); err != nil {
 				return err
 			}
@@ -360,6 +366,51 @@ func (s *boltStore) Forget(user, game, name, why string) error {
 		return games.Delete([]byte(gameKey(game, name)))
 	})
 }
+
+// Claim takes a game over for one session.
+//
+// The newest always wins; see Lease for why that is the right answer of the
+// three available. Nothing here refuses, so there is no race to lose: the
+// write is the claim.
+func (s *boltStore) Claim(user, game, session string) error {
+	lease := Lease{Session: session, Since: time.Now().UTC()}
+
+	return s.db.Update(func(tx *bolt.Tx) error {
+		return put(tx.Bucket(bucketLeases), leaseKey(user, game), &lease)
+	})
+}
+
+// Holds says whether a game is still this session's.
+//
+// Asked before every write of an autosave, which is what makes it the
+// heartbeat as well as the check: a session that has been taken over finds out
+// at its next turn and there is nothing else to time out or poll.
+//
+// A game nobody has claimed is nobody's to lose, so that answers yes: it is
+// what a lease that was never taken looks like, and refusing there would mean
+// a player who cannot save because of a bookkeeping entry that does not exist.
+func (s *boltStore) Holds(user, game, session string) bool {
+	held := true
+
+	_ = s.db.View(func(tx *bolt.Tx) error {
+		var lease Lease
+
+		if err := get(tx.Bucket(bucketLeases), leaseKey(user, game), &lease, errNoLease); err != nil {
+			return nil
+		}
+
+		held = lease.Session == session
+
+		return nil
+	})
+
+	return held
+}
+
+// errNoLease is a game nobody has claimed, which is not a failure.
+var errNoLease = errors.New("no lease")
+
+func leaseKey(user, game string) string { return NameKey(user) + "/" + game }
 
 // gameKey is what a position is stored under inside a player's bucket: which
 // adventure, then which save of it.

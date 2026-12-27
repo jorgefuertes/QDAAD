@@ -32,6 +32,13 @@ type keeper struct {
 	// game is the adventure these positions belong to: the work, the part and
 	// the build, as one string. See catalogue.Key.
 	game string
+	// session is which connection this is, so that two of them on one game can
+	// be told apart. See store.Lease.
+	session string
+
+	// lost is set when another session has taken this game over, which is what
+	// stops this one writing on top of it.
+	lost atomic.Bool
 
 	// kept carries the position from the adventure's goroutine to the one that
 	// writes it. One deep, because what is wanted is the newest and not all of
@@ -53,19 +60,34 @@ type keeper struct {
 	trouble atomic.Pointer[string]
 }
 
-// newKeeper wraps a screen and starts the goroutine that writes.
-func newKeeper(s *screen.Screen, db store.Store, user, game string) *keeper {
+// newKeeper wraps a screen, takes the game over for this session, and starts
+// the goroutine that writes.
+func newKeeper(s *screen.Screen, db store.Store, user, game, session string) *keeper {
 	k := &keeper{
-		Screen: s, store: db, user: user, game: game,
+		Screen: s, store: db, user: user, game: game, session: session,
 		kept:  make(chan []byte, 1),
 		done:  make(chan struct{}),
 		wrote: make(chan struct{}),
+	}
+
+	// Claimed now rather than at the first turn, so that a session being
+	// displaced finds out before this one has written over anything.
+	if err := db.Claim(user, game, session); err != nil {
+		said := err.Error()
+		k.trouble.Store(&said)
 	}
 
 	go k.writing()
 
 	return k
 }
+
+// Lost says whether another connection has taken this game over.
+//
+// Asked by the session, which turns it into a sentence for the player and an
+// end to the game — see conn.one. It is the one way a game ends that is
+// nobody's mistake.
+func (k *keeper) Lost() bool { return k.lost.Load() }
 
 // Keep is vm.Keeper: the position at the top of a turn.
 //
@@ -126,6 +148,17 @@ func (k *keeper) writing() {
 }
 
 func (k *keeper) write(position []byte) {
+	// Whose game this is, asked before every write.
+	//
+	// That check is the heartbeat as well as the check, which is why there is
+	// no timer anywhere: a session that has been taken over finds out at its
+	// next turn, and one that never takes another turn never needed to know.
+	if !k.store.Holds(k.user, k.game, k.session) {
+		k.lost.Store(true)
+
+		return
+	}
+
 	err := k.store.Save(k.user, k.game, store.Autosave, store.Position{
 		At:    time.Now().UTC(),
 		Turns: int(k.turns.Load()),
@@ -176,6 +209,43 @@ func (k *keeper) Resume() ([]byte, bool) {
 // adventure it belongs to.
 func (k *keeper) Forget(why string) error {
 	return k.store.Forget(k.user, k.game, store.Autosave, why)
+}
+
+// The three waits of a console, written over the screen's own so that a game
+// that has been taken over ends instead of carrying on.
+//
+// "There is nobody to ask" is how vm.Console spells the end of a game and is
+// already handled everywhere: the machine sets finished, Run returns, and the
+// session is back at its menu with the screen still up. Nothing had to be
+// added to vm for this.
+//
+// What it costs is that the game ends at the next turn rather than at the
+// moment it was taken: the player is sitting in Input and finds out when they
+// press enter. Waking them sooner would mean reaching into the screen from
+// here, and what they would get is the same end a moment earlier.
+
+func (k *keeper) Input() (string, bool) {
+	if k.Lost() {
+		return "", false
+	}
+
+	return k.Screen.Input()
+}
+
+func (k *keeper) InputWithin(limit time.Duration) (string, bool, bool) {
+	if k.Lost() {
+		return "", false, false
+	}
+
+	return k.Screen.InputWithin(limit)
+}
+
+func (k *keeper) AnyKey() {
+	if k.Lost() {
+		return
+	}
+
+	k.Screen.AnyKey()
 }
 
 // The five of vm.Store, written over the screen's own.

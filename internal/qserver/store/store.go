@@ -63,7 +63,40 @@ type Store interface {
 	// objects, whose old position no longer fits anything.
 	Forget(user, game, name, why string) error
 
+	// Claim takes a game over for one session, and Holds says whether it is
+	// still that session's. See Lease.
+	Claim(user, game, session string) error
+	Holds(user, game, session string) bool
+
 	Close() error
+}
+
+// Lease is which session a game belongs to.
+//
+// # The case this exists for
+//
+// One player, two connections, one game. It happens: somebody reconnects
+// before the old session has noticed its TCP is dead, or opens a second
+// window and picks the same adventure again. Both would then be autosaving
+// over the same key, turn about, and the game would fork and collapse into
+// whichever wrote last — a player losing an afternoon with nothing said.
+//
+// # Why the newest wins
+//
+// Three answers were available and two are worse. Letting both write is the
+// silent loss above. Refusing the second is maddening when the first is a dead
+// connection that will not time out for another ten minutes, and the player is
+// sitting in front of the second.
+//
+// So the newest takes it, which is what any game of the last twenty years
+// does, and for the same reason: the player is a person and the new connection
+// is the one they are at. The old one is told and sent back to the menu.
+//
+// Two different games at once are fine and are not this: a lease is per game,
+// not per player.
+type Lease struct {
+	Session string    `json:"session"`
+	Since   time.Time `json:"since"`
 }
 
 // User is a player.

@@ -151,7 +151,8 @@ func (p *conn) one(player *tui.Player, entry *catalogue.Entry) error {
 	// The screen with its saved games in the database rather than in a folder
 	// beside a file. It is what vm is handed, and vm finds the five methods of
 	// a Store on it the same way it would find them on the screen.
-	keep := newKeeper(p.screen, p.server.store(), player.Name, entry.Key().String())
+	keep := newKeeper(p.screen, p.server.store(), player.Name, entry.Key().String(),
+		fmt.Sprintf("session-%d", p.id))
 	defer keep.stop()
 
 	// No watcher: a trace is qtest's, the same way qrun passes none.
@@ -181,6 +182,20 @@ func (p *conn) one(player *tui.Player, entry *catalogue.Entry) error {
 		// tell them.
 		p.server.cfg.Log.Error("[#%d] %s: the game could not be saved: %s",
 			p.id, player.Name, said)
+	}
+
+	// A game that was taken over by another connection ends here, and the
+	// player is told why: without a word, a game that stopped at a prompt for
+	// no visible reason is a game that looks broken.
+	if keep.Lost() {
+		p.server.cfg.Log.Info("[#%d] %s: another connection took %s over",
+			p.id, player.Name, entry.Work)
+
+		if term, drawable := any(p.screen).(tui.Terminal); drawable {
+			tui.TakenOver(term, player)
+		}
+
+		return nil
 	}
 
 	p.server.cfg.Log.Info("[#%d] %s finished with %s, part %d after %d turns",
