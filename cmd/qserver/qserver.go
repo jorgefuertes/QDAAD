@@ -110,6 +110,14 @@ func command() *cli.Command {
 					"adventure waiting at its prompt is idle, and so is a player reading.",
 			},
 			&cli.StringFlag{
+				Name:  "images",
+				Value: "auto",
+				Usage: "How pictures are drawn: auto, kitty, iterm2, sixel or half-blocks. " +
+					"Auto asks the terminal, which is right nearly always; name one when " +
+					"the asking does not get through and the drawings in texts come out " +
+					"as boxes.",
+			},
+			&cli.StringFlag{
 				Name:  "log-level",
 				Value: "info",
 				Usage: "debug, info, warning or error.",
@@ -185,6 +193,11 @@ func run(_ context.Context, cmd *cli.Command) error {
 			cmd.String("adventures"))
 	}
 
+	images, err := qserver.ParseImages(cmd.String("images"))
+	if err != nil {
+		return err
+	}
+
 	state := cmd.String("state")
 
 	db, err := store.Open(pathOr(cmd.String("database"), filepath.Join(state, "qserver.db")))
@@ -202,6 +215,7 @@ func run(_ context.Context, cmd *cli.Command) error {
 		MaxSessions: cmd.Int("max-sessions"),
 		MaxPerHost:  cmd.Int("max-per-host"),
 		IdleTimeout: cmd.Duration("idle-timeout"),
+		Images:      images,
 		Log:         logger{},
 	})
 	if err != nil {

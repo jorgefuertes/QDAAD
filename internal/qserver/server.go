@@ -65,6 +65,9 @@ type Config struct {
 	// player reading a long description says nothing for minutes. Anything
 	// short here would throw out the people who are paying attention.
 	IdleTimeout time.Duration
+	// Images is how pictures are drawn, where the operator said rather than
+	// leaving it to what the terminal answers. See Images.
+	Images Images
 
 	// Log is where the server says what it is doing. See internal/qserver's
 	// own rule about what never goes in it.

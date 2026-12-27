@@ -139,7 +139,7 @@ func (s *Server) handle(sess ssh.Session) {
 func (p *conn) play(pty ssh.Pty) error {
 	return p.screen.Play(func(console vm.Console) error {
 		return p.lobby(console)
-	}, Options(p.ssh, pty)...)
+	}, Options(p.ssh, pty, p.server.cfg.Images)...)
 }
 
 // watchShutdown tells the player the server is going down and lets the screen

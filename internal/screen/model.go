@@ -136,6 +136,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// place. A drawing of a room survives that; one of a key, which is a
 		// single cell, comes out as two coloured dots. See images.
 		m.sharp = msg.Protocol != tea.ImageProtocolHalfBlocks
+		m.screen.drawsWith(msg.Protocol)
 
 		return m, nil
 

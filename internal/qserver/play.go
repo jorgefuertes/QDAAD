@@ -3,6 +3,8 @@ package qserver
 import (
 	"fmt"
 
+	tea "charm.land/bubbletea/v2"
+
 	"github.com/jorgefuertes/QDAAD/internal/catalogue"
 	"github.com/jorgefuertes/QDAAD/internal/definitions/arch"
 	"github.com/jorgefuertes/QDAAD/internal/pack"
@@ -74,6 +76,37 @@ func (p *conn) lobby(console vm.Console) error {
 	}
 }
 
+// drawnWith is how this player's terminal turned out to draw pictures, for
+// the log.
+//
+// It is the first thing to look at when somebody says the drawings are
+// missing. Half blocks paint two coloured squares in a cell: a room survives
+// that and the little drawings a text prints do not, because each of those is
+// one cell and there is nothing a pair of squares can make of it. Kitty
+// graphics, iTerm2 and sixel all draw them properly.
+//
+// A terminal that has not answered yet says so rather than being reported as
+// half blocks, which would be a guess written down as a fact.
+func (p *conn) drawnWith() string {
+	protocol, said := p.screen.DrawsWith()
+	if !said {
+		return "nothing yet; the terminal has not answered"
+	}
+
+	switch protocol {
+	case tea.ImageProtocolKitty:
+		return "kitty graphics"
+	case tea.ImageProtocolITerm2:
+		return "iTerm2 inline images"
+	case tea.ImageProtocolSixel:
+		return "sixel"
+	case tea.ImageProtocolHalfBlocks:
+		return "half blocks, so the drawings in texts will be boxes"
+	default:
+		return fmt.Sprintf("image protocol %d", protocol)
+	}
+}
+
 // one opens an adventure and plays it to its end.
 //
 // The end is the adventure finishing, the player quitting it, or the player
@@ -124,8 +157,8 @@ func (p *conn) one(player *tui.Player, entry *catalogue.Entry) error {
 	machineVM.SetXMessages(release.XMessages)
 	machineVM.SetPictures(release.Pictures())
 
-	p.server.cfg.Log.Info("[#%d] %s started %s, part %d, on a %s",
-		p.id, player.Name, entry.Work, entry.Part, entry.Port())
+	p.server.cfg.Log.Info("[#%d] %s started %s, part %d, on a %s, drawing with %s",
+		p.id, player.Name, entry.Work, entry.Part, entry.Port(), p.drawnWith())
 
 	if err := machineVM.Run(); err != nil {
 		return err

@@ -212,6 +212,64 @@ type fakeSession struct {
 
 func (f fakeSession) Environ() []string { return f.environ }
 
+// An operator can say how pictures are drawn, for when asking the terminal
+// does not get an answer.
+//
+// The fall back when it does not is half blocks, and half blocks cannot draw
+// the little pictures a text prints in the middle of a sentence: each of those
+// is one cell, and a cell of half blocks is two coloured squares. A room
+// survives it and a key does not, so a player sees "Puedes ver Una botella ▫▫"
+// where the box should be a bottle.
+func TestAnOperatorCanSayHowPicturesAreDrawn(t *testing.T) {
+	for _, c := range []struct {
+		names []string
+		want  Images
+	}{
+		{[]string{"", "auto", "AUTO", " auto "}, ImagesAuto},
+		{[]string{"kitty", "Kitty"}, ImagesKitty},
+		{[]string{"iterm", "iterm2", "iTerm2"}, ImagesITerm2},
+		{[]string{"sixel"}, ImagesSixel},
+		{[]string{"half", "half-blocks", "halfblocks", "blocks"}, ImagesHalfBlocks},
+	} {
+		for _, name := range c.names {
+			got, err := ParseImages(name)
+
+			require.NoError(t, err, "%q", name)
+			require.Equal(t, c.want, got, "%q", name)
+		}
+	}
+
+	_, err := ParseImages("png")
+	require.ErrorContains(t, err, "auto, kitty, iterm2, sixel or half-blocks")
+
+	// Auto says nothing, which is what leaves Bubble Tea to ask the terminal.
+	// Everything else says what it is, and that is what an operator whose
+	// players lose their glyphs is paying for.
+	_, said := ImagesAuto.protocol()
+	require.False(t, said)
+
+	for _, c := range []struct {
+		images Images
+		want   tea.ImageProtocol
+	}{
+		{ImagesKitty, tea.ImageProtocolKitty},
+		{ImagesITerm2, tea.ImageProtocolITerm2},
+		{ImagesSixel, tea.ImageProtocolSixel},
+		{ImagesHalfBlocks, tea.ImageProtocolHalfBlocks},
+	} {
+		protocol, said := c.images.protocol()
+
+		require.True(t, said, "%v", c.images)
+		require.Equal(t, c.want, protocol)
+
+		// And none of them is the fall back, which is the whole point: a
+		// protocol that was named is a protocol that is used.
+		if c.images != ImagesHalfBlocks {
+			require.NotEqual(t, tea.ImageProtocolHalfBlocks, protocol)
+		}
+	}
+}
+
 // resized remembers what it was told, for the forwarding test.
 type resized struct {
 	mu   sync.Mutex

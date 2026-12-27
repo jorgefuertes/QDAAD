@@ -37,6 +37,15 @@ type Terminal interface {
 	Secret() (string, bool)
 
 	// And the few parts of vm.Display a menu has any use for.
+	//
+	// The window ones are not decoration. DAAD's CLS clears the window that is
+	// current and not the screen, and the window that is current when a menu
+	// is drawn is whichever one the adventure left behind — which for La
+	// Aventura Original is a box of six lines under a picture. A menu that
+	// only cleared that would be drawn over the room the player just left.
+	Window(n int)
+	WinAt(line, col int)
+	WinSize(lines, cols int)
 	Cls()
 	Ink(colour int)
 	Paper(colour int)

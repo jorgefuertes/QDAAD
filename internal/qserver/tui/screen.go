@@ -31,8 +31,27 @@ func newMenu(to Terminal, l language.Language) *menu {
 	return &menu{to: to, t: say(l)}
 }
 
-// heading clears the screen and puts a title on it.
+// heading takes the screen back, clears it, and puts a title on it.
+//
+// Taking it back is the first three calls and they are the ones that matter.
+// What comes before a menu is an adventure, and an adventure leaves the screen
+// arranged the way it wants it: a window of six lines at the foot, under a
+// picture, in whatever colours it chose. CLS clears the window that is current
+// and nothing else — DAAD's own behaviour, see canvas.cls — so a menu that
+// only cleared would be drawn into that box with the room still above it.
+//
+// The size asked for is the terminal's whole, which is more than the canvas
+// has where a machine's screen is smaller. That is not a mistake and not a
+// special case: DAAD clips every window to the screen, which is the one thing
+// an adventure relies on without ever saying so, and the clipping is the
+// canvas's own. See Screen.Machine.
 func (m *menu) heading(title string) {
+	width, height := m.to.Size()
+
+	m.to.Window(0)
+	m.to.WinAt(0, 0)
+	m.to.WinSize(max(height, 1), max(width, 1))
+
 	m.to.Paper(paperDark)
 	m.to.Ink(inkWhite)
 	m.to.Border(paperDark)

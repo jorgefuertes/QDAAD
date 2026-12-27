@@ -26,6 +26,11 @@ type fake struct {
 	// cleared counts the screens that were cleared, for the tests that care
 	// that one question did not get printed under another.
 	cleared int
+	// window, winAt and winSize are the last arrangement asked for, so that a
+	// test can say the menu took the whole screen back before clearing it.
+	window  int
+	winAt   [2]int
+	winSize [2]int
 }
 
 func newFake(answers ...string) *fake {
@@ -70,6 +75,13 @@ func (f *fake) Ink(int)          {}
 func (f *fake) Paper(int)        {}
 func (f *fake) Border(int)       {}
 func (f *fake) Size() (int, int) { return f.width, f.height }
+
+// The window calls are remembered rather than ignored, because what they do is
+// the difference between a menu on a clear screen and a menu drawn into the
+// six-line box an adventure left behind.
+func (f *fake) Window(n int)            { f.window = n }
+func (f *fake) WinAt(line, col int)     { f.winAt = [2]int{line, col} }
+func (f *fake) WinSize(lines, cols int) { f.winSize = [2]int{lines, cols} }
 
 // transcript is everything the player saw, as one string.
 func (f *fake) transcript() string { return f.said.String() }

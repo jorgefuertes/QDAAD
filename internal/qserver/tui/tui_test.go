@@ -50,6 +50,37 @@ func TestAHeadingIsUnderlinedToItsOwnWidth(t *testing.T) {
 	require.Equal(t, 1, f.cleared, "a heading clears the screen it is at the top of")
 }
 
+// A menu takes the whole screen back before it clears it.
+//
+// What comes before one is an adventure, and an adventure arranges the screen
+// to suit itself: La Aventura Original plays in a window of six lines at the
+// foot, under its picture. DAAD's CLS clears the window that is current and
+// nothing else, so a menu that only cleared would be drawn into that box with
+// the room the player just left still above it.
+func TestAMenuTakesTheWholeScreenBackBeforeClearingIt(t *testing.T) {
+	f := newFake()
+	f.width, f.height = 96, 38
+
+	// What an adventure leaves behind: a small window, somewhere down the
+	// screen, that is not window nought.
+	f.Window(1)
+	f.WinAt(18, 1)
+	f.WinSize(6, 40)
+
+	m := newMenu(f, language.LanguageSpanish)
+	m.heading("Una Obra")
+
+	require.Equal(t, 0, f.window, "the menu is drawn in window nought")
+	require.Equal(t, [2]int{0, 0}, f.winAt, "at the top left")
+	require.Equal(t, [2]int{38, 96}, f.winSize, "and as big as the terminal")
+
+	// The order matters: the window has to be the whole screen before the
+	// clear, or the clear only takes the adventure's box.
+	said := f.transcript()
+	require.Contains(t, said, "\f", "it should have cleared")
+	require.Equal(t, 1, f.cleared)
+}
+
 // A choice is made by its number, and anything that is not one of them is said
 // and asked again rather than taken for something.
 func TestWhatIsNotAChoiceIsSaidAndAskedAgain(t *testing.T) {

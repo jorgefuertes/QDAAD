@@ -1,6 +1,7 @@
 package qserver
 
 import (
+	"fmt"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -25,10 +26,70 @@ import (
 // What is left is fifty lines, against a dependency that brings a logger and a
 // middleware framework for them.
 
+// Images is how pictures are to be drawn, where that is not to be worked out
+// from the terminal's own answer.
+//
+// Auto is right nearly always and is what qrun does. The reason for the rest
+// is that the working out is a question asked of the terminal and an answer
+// read back, and a question can go unanswered: through a multiplexer that
+// swallows it, a client that does not implement it, a link slow enough that
+// the reply misses its window. What happens then is a fall back to half
+// blocks, which draws a room well enough and cannot draw a glyph at all —
+// those are one cell each, and a cell of half blocks is two coloured squares.
+//
+// So an operator who knows what their players connect with can say so.
+type Images int
+
+// The ways a picture can be drawn, by the names a person would type.
+const (
+	ImagesAuto Images = iota
+	ImagesKitty
+	ImagesITerm2
+	ImagesSixel
+	ImagesHalfBlocks
+)
+
+// ParseImages reads one of the names above.
+func ParseImages(name string) (Images, error) {
+	switch strings.ToLower(strings.TrimSpace(name)) {
+	case "", "auto":
+		return ImagesAuto, nil
+	case "kitty":
+		return ImagesKitty, nil
+	case "iterm", "iterm2":
+		return ImagesITerm2, nil
+	case "sixel":
+		return ImagesSixel, nil
+	case "half", "halfblocks", "half-blocks", "blocks":
+		return ImagesHalfBlocks, nil
+	default:
+		return ImagesAuto, fmt.Errorf(
+			"%q is not a way of drawing pictures: auto, kitty, iterm2, sixel or half-blocks", name)
+	}
+}
+
+// protocol is the Bubble Tea option this stands for.
+func (i Images) protocol() (tea.ImageProtocol, bool) {
+	switch i {
+	case ImagesKitty:
+		return tea.ImageProtocolKitty, true
+	case ImagesITerm2:
+		return tea.ImageProtocolITerm2, true
+	case ImagesSixel:
+		return tea.ImageProtocolSixel, true
+	case ImagesHalfBlocks:
+		return tea.ImageProtocolHalfBlocks, true
+	case ImagesAuto:
+		return tea.ImageProtocolAuto, false
+	default:
+		return tea.ImageProtocolAuto, false
+	}
+}
+
 // Options are what a program needs to draw on the far end of an SSH session
 // rather than on a terminal here.
-func Options(sess ssh.Session, pty ssh.Pty) []tea.ProgramOption {
-	return []tea.ProgramOption{
+func Options(sess ssh.Session, pty ssh.Pty, images Images) []tea.ProgramOption {
+	options := []tea.ProgramOption{
 		// The only thing that stops the program when the client disappears.
 		//
 		// A closed connection does not end it by itself: the reader's EOF is
@@ -70,6 +131,14 @@ func Options(sess ssh.Session, pty ssh.Pty) []tea.ProgramOption {
 		// be a thing forty programs each react to.
 		tea.WithoutSignalHandler(),
 	}
+
+	// And the way of drawing pictures, where the operator said one rather than
+	// leaving it to the question and the answer. See Images.
+	if protocol, said := images.protocol(); said {
+		options = append(options, tea.WithImageProtocol(protocol))
+	}
+
+	return options
 }
 
 // environOf is the client's environment with its terminal in it.

@@ -116,6 +116,12 @@ type Screen struct {
 	// front of them needs. See resettle.
 	term atomic.Uint64
 
+	// protocol is how the terminal turned out to draw pictures, or below
+	// nought before it has answered. Written by the program's goroutine when
+	// the answer arrives and read by whoever wants to report it. See
+	// DrawsWith.
+	protocol atomic.Int32
+
 	// drawings are the release's pictures, by the name it gave them, and
 	// nothing where the adventure was opened without one. See Picture.
 	drawings map[string][]byte
@@ -144,12 +150,18 @@ type Screen struct {
 // not said how big it is yet: the first WindowSizeMsg arrives after the
 // program starts, and resize takes it from there.
 func New() *Screen {
-	return &Screen{
+	s := &Screen{
 		canvas: newCanvas(MinWidth, MinHeight),
 		lines:  make(chan string),
 		keys:   make(chan struct{}),
 		over:   make(chan struct{}),
 	}
+
+	// Below nought for "the terminal has not said", because nought is
+	// ImageProtocolAuto and that is a real answer.
+	s.protocol.Store(-1)
+
+	return s
 }
 
 // Machine says how much text the screen of the machine this adventure was
@@ -446,6 +458,29 @@ func packSize(width, height int) uint64 {
 
 func unpackSize(packed uint64) (width, height int) {
 	return int(uint32(packed >> 32)), int(uint32(packed)) //nolint:gosec // see packSize
+}
+
+// drawsWith records how the terminal turned out to draw pictures, which the
+// model learns from the terminal's own answer. The model's to call.
+func (s *Screen) drawsWith(protocol tea.ImageProtocol) { s.protocol.Store(int32(protocol)) }
+
+// DrawsWith is how pictures are being drawn on this screen, and whether the
+// terminal has said yet.
+//
+// Worth asking from outside because of what the answer costs a player. Kitty
+// graphics, iTerm2 and sixel all draw a picture; half blocks paint two
+// coloured squares in a cell, which is fine for a room and is nothing at all
+// for the little drawings a text prints in the middle of a sentence — those
+// are one cell each, and in half blocks they are left as the box that stands
+// in for them. A server that cannot say which of those a player got cannot
+// answer "why can I not see the glyphs".
+func (s *Screen) DrawsWith() (protocol tea.ImageProtocol, said bool) {
+	stored := s.protocol.Load()
+	if stored < 0 {
+		return tea.ImageProtocolHalfBlocks, false
+	}
+
+	return tea.ImageProtocol(stored), true
 }
 
 // Size is how big the terminal last said it was, nought before it has said.
