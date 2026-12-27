@@ -1,7 +1,10 @@
 package qserver
 
 import (
+	"strings"
+
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/colorprofile"
 	"github.com/gliderlabs/ssh"
 	"github.com/jorgefuertes/QDAAD/internal/screen"
 )
@@ -47,7 +50,12 @@ func Options(sess ssh.Session, pty ssh.Pty) []tea.ProgramOption {
 		// profile and the image protocol, and a daemon's own environment has
 		// no TERM at all — so without this every player would be drawn for
 		// whatever a service manager happened to export.
-		tea.WithEnvironment(append(sess.Environ(), "TERM="+pty.Term)),
+		tea.WithEnvironment(environOf(sess, pty)),
+
+		// And the colour, worked out from that environment rather than
+		// detected from the output. This is the option that makes the
+		// drawings appear; see colourOf.
+		tea.WithColorProfile(colourOf(environOf(sess, pty), pty.Term)),
 
 		// Because the output is not a TTY as far as Bubble Tea can tell, so it
 		// cannot ask how big it is and would start at nought by nought — which
@@ -62,6 +70,67 @@ func Options(sess ssh.Session, pty ssh.Pty) []tea.ProgramOption {
 		// be a thing forty programs each react to.
 		tea.WithoutSignalHandler(),
 	}
+}
+
+// environOf is the client's environment with its terminal in it.
+//
+// Nearly always just the TERM: OpenSSH sends no variables of its own unless it
+// is told to and the server is told to accept them, so Environ is usually
+// empty. The terminal's name arrives in the pty request instead, which is why
+// it is put in by hand.
+func environOf(sess ssh.Session, pty ssh.Pty) []string {
+	return append(sess.Environ(), "TERM="+pty.Term)
+}
+
+// colourOf is how much colour the client's terminal has.
+//
+// # Why this is asked rather than detected
+//
+// Because detecting it gives the wrong answer here, and the wrong answer is a
+// screen with no pictures on it.
+//
+// colorprofile.Detect decides whether there is a terminal by looking for a
+// file descriptor — output.(term.File) — and an ssh.Session has none. What it
+// returns for anything that is not a File is NoTTY, which means no colour at
+// all. Bubble Tea then picks how to draw images from that profile, and every
+// way of drawing one needs colour: kitty graphics is refused below ANSI256 and
+// half blocks are two coloured blocks in a cell. So an adventure played over
+// SSH drew all of its text and none of its drawings, on a terminal that would
+// have drawn them perfectly well.
+//
+// The environment is where the answer actually is. The client named its
+// terminal in the pty request, and both of the sources below read that name
+// without caring what the output is attached to.
+//
+// # Why the larger of the two
+//
+// They know different things. Env knows COLORTERM and the terminals that
+// announce themselves by name; Terminfo knows what this machine's database
+// says about the name. Measured: TERM=xterm-256color is ANSI256 to the first
+// and ANSI to the second, and TERM=xterm-ghostty is TrueColor to both. A
+// server on a stripped-down machine has no terminfo for a modern terminal at
+// all and gets nothing from the second, which is exactly when the first is
+// carrying the answer.
+//
+// Whatever this settles on is a floor and not a ceiling: a terminal that
+// answers the capability query with RGB or Tc is moved up to TrueColor by
+// Bubble Tea itself.
+func colourOf(environ []string, term string) colorprofile.Profile {
+	profile := max(colorprofile.Env(environ), colorprofile.Terminfo(term))
+
+	// A client that asked for a pty and named a terminal is a terminal, and
+	// anything written this century has 256 colours. Where neither source
+	// knows the name, that is a better guess than no colour — which is a game
+	// with no illustrations.
+	//
+	// Two names are taken at their word: "dumb", which is what a terminal
+	// calls itself when it means it, and nothing at all, which is a client
+	// that did not claim to be a terminal.
+	if profile >= colorprofile.ANSI256 || term == "" || strings.EqualFold(term, "dumb") {
+		return profile
+	}
+
+	return colorprofile.ANSI256
 }
 
 // windowOf is how big the client's window is, with a usable answer where it

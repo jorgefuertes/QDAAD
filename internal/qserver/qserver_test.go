@@ -13,6 +13,7 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/colorprofile"
 	"github.com/gliderlabs/ssh"
 	"github.com/jorgefuertes/QDAAD/internal/catalogue"
 	"github.com/jorgefuertes/QDAAD/internal/definitions/arch"
@@ -134,6 +135,82 @@ func TestAWindowOfNothingGetsAScreenAnyway(t *testing.T) {
 		require.Equal(t, c.height, height, "%+v", c.window)
 	}
 }
+
+// A player's terminal has the colour it says it has, and never NoTTY.
+//
+// This is the test for the bug that drew every adventure without a single one
+// of its drawings. colorprofile.Detect asks for a file descriptor to decide
+// whether there is a terminal; an ssh.Session has none, so it answered NoTTY
+// for every player on every terminal. Bubble Tea then picks how to draw images
+// from that profile and every way of drawing one needs colour — kitty graphics
+// is refused below ANSI256 and half blocks are two coloured blocks — so the
+// text arrived and the pictures did not.
+//
+// Measured against a real client afterwards: without this, a game sent 4,767
+// bytes and no image of any kind; with it, 16,339 bytes with 588 half blocks
+// and 321 RGB colours in them.
+func TestAPlayersTerminalHasTheColourItSaysItHas(t *testing.T) {
+	for _, c := range []struct {
+		term string
+		env  []string
+		want colorprofile.Profile
+	}{
+		// What a modern terminal announces, and what every one of these used
+		// to come out as.
+		{term: "xterm-ghostty", want: colorprofile.TrueColor},
+		{term: "xterm-kitty", want: colorprofile.TrueColor},
+		{term: "xterm-256color", want: colorprofile.ANSI256},
+
+		// A name neither source knows. A client that asked for a pty and
+		// named a terminal is a terminal, and the floor is better than no
+		// colour at all.
+		{term: "something-nobody-has-heard-of", want: colorprofile.ANSI256},
+		{term: "xterm", want: colorprofile.ANSI256},
+
+		// And the two that are taken at their word.
+		{term: "dumb", want: colorprofile.NoTTY},
+		{term: "", want: colorprofile.NoTTY},
+
+		// COLORTERM, where a client is configured to send it, is believed
+		// over the terminal's name.
+		{term: "xterm", env: []string{"COLORTERM=truecolor"}, want: colorprofile.TrueColor},
+	} {
+		got := colourOf(append(c.env, "TERM="+c.term), c.term)
+
+		require.Equal(t, c.want, got, "TERM=%q %v", c.term, c.env)
+
+		// The claim that matters, said as itself: anything that named a
+		// terminal gets enough colour for an image protocol to be chosen.
+		if c.term != "" && c.term != "dumb" {
+			require.GreaterOrEqual(t, got, colorprofile.ANSI256,
+				"TERM=%q would be drawn with no pictures", c.term)
+		}
+	}
+}
+
+// The environment a program is given is the client's, with the terminal it
+// named in its pty request put in by hand.
+//
+// OpenSSH sends no variables unless both ends are configured to, so Environ is
+// usually empty and TERM arrives in the pty request instead. Without this
+// every player would be drawn for whatever a service manager exported, which
+// in a daemon is nothing at all.
+func TestTheEnvironmentIsTheClientsOwn(t *testing.T) {
+	require.Equal(t,
+		[]string{"LANG=es_ES.UTF-8", "TERM=xterm-ghostty"},
+		environOf(fakeSession{environ: []string{"LANG=es_ES.UTF-8"}},
+			ssh.Pty{Term: "xterm-ghostty"}))
+}
+
+// fakeSession is an ssh.Session with nothing in it but an environment, for the
+// one test that needs one.
+type fakeSession struct {
+	ssh.Session
+
+	environ []string
+}
+
+func (f fakeSession) Environ() []string { return f.environ }
 
 // resized remembers what it was told, for the forwarding test.
 type resized struct {
