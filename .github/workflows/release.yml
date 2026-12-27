@@ -58,7 +58,7 @@ jobs:
         run: |
           set -e
           tar -xzf "dist/QDAAD_${GITHUB_REF_NAME}_Linux_amd64.tar.gz" -C dist
-          for tool in qdaad qundaad qpack qrun; do
+          for tool in qdaad qundaad qpack qrun qserver; do
             said=$("dist/QDAAD_${GITHUB_REF_NAME}_Linux_amd64/$tool" --version)
             echo "$said"
             case "$said" in

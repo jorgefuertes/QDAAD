@@ -22,11 +22,14 @@ LDFLAGS := -X github.com/jorgefuertes/QDAAD/internal/version.Version=$(VERSION)
 # so does the version, which is linked in and not a symbol.
 DIST_LDFLAGS := $(LDFLAGS) -s -w
 
-# The five tools a release is made of. qrun used to be missing from dist and
+# The six tools a release is made of. qrun used to be missing from dist and
 # not from build, so the downloads had three of the four this project was; and
 # qtest was inside qrun, which made the help of the one a reference manual for
 # the other.
-TOOLS := qdaad qundaad qpack qrun qtest
+#
+# qserver is here from the commit its directory appeared in, for that reason:
+# a tool that is built and not shipped is a tool nobody has.
+TOOLS := qdaad qundaad qpack qrun qtest qserver
 
 # Where a release goes, as a person reading the download page says it rather
 # than as Go spells it: OSX and not darwin. The architectures keep Go's own
